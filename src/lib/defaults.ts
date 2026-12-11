@@ -1,0 +1,150 @@
+import type { AccountingSettings, AppModuleMeta, CategoryConfig, TaxRateConfig, TransactionRecord } from '../types/accounting';
+
+export const APP_MODULES: AppModuleMeta[] = [
+  {
+    id: 'accounting',
+    name: '収支・会計',
+    subtitle: 'プール管理・確定申告・法人対応',
+  },
+  {
+    id: 'passkey_hub',
+    name: 'Passkey・連携',
+    subtitle: 'WebAuthn認証・Firebase状態',
+    badge: '準備中',
+  },
+];
+
+export const DEFAULT_TAX_RATES: TaxRateConfig[] = [
+  { id: 'tax-10', label: '10%（標準）', rate: 10, isDefault: true },
+  { id: 'tax-8', label: '8%（軽減）', rate: 8 },
+  { id: 'tax-0', label: '0%（非課税）', rate: 0 },
+];
+
+export const DEFAULT_CATEGORIES: CategoryConfig[] = [
+  {
+    id: 'cat-sales',
+    name: '売上・報酬',
+    type: 'income',
+    personalAccount: '売上高',
+    corporateAccount: '売上高',
+    color: '#0ea5e9',
+  },
+  {
+    id: 'cat-other-income',
+    name: '雑収入',
+    type: 'income',
+    personalAccount: '雑収入',
+    corporateAccount: '雑収入',
+    color: '#10b981',
+  },
+  {
+    id: 'cat-supplies',
+    name: '消耗品・機材',
+    type: 'expense',
+    personalAccount: '消耗品費',
+    corporateAccount: '消耗品費',
+    color: '#6366f1',
+  },
+  {
+    id: 'cat-travel',
+    name: '交通・移動',
+    type: 'expense',
+    personalAccount: '旅費交通費',
+    corporateAccount: '旅費交通費',
+    color: '#f59e0b',
+  },
+  {
+    id: 'cat-meeting',
+    name: '打合せ・飲食',
+    type: 'expense',
+    personalAccount: '会議費',
+    corporateAccount: '会議費',
+    color: '#ec4899',
+  },
+  {
+    id: 'cat-comm',
+    name: '通信・サーバー',
+    type: 'expense',
+    personalAccount: '通信費',
+    corporateAccount: '通信費',
+    color: '#8b5cf6',
+  },
+  {
+    id: 'cat-outsource',
+    name: '外注・委託',
+    type: 'expense',
+    personalAccount: '外注工賃',
+    corporateAccount: '外注費',
+    color: '#14b8a6',
+  },
+];
+
+export const DEFAULT_SETTINGS: AccountingSettings = {
+  mode: 'personal',
+  categories: DEFAULT_CATEGORIES,
+  taxRates: DEFAULT_TAX_RATES,
+};
+
+export const OWNER_LABELS: Record<'kazuhiro' | 'yu' | 'shared', string> = {
+  shared: '共通プール',
+  kazuhiro: 'かずひろ',
+  yu: 'ゆう',
+};
+
+export const SOURCE_LABELS: Record<'shared_pool' | 'kazuhiro' | 'yu', string> = {
+  shared_pool: '共通口座',
+  kazuhiro: 'かずひろ立替',
+  yu: 'ゆう立替',
+};
+
+export const PREVIEW_TRANSACTIONS: TransactionRecord[] = [
+  {
+    id: 'demo-1',
+    date: '2026-12-10',
+    type: 'income',
+    title: 'Web制作案件 12月分',
+    amount: 330000,
+    taxRate: 10,
+    isQualifiedInvoice: true,
+    categoryId: 'cat-sales',
+    owner: 'shared',
+    paymentSource: 'shared_pool',
+    status: 'confirmed',
+    createdBy: 'kazuhiro',
+    createdAt: Date.now() - 86400000 * 2,
+    updatedAt: Date.now() - 86400000 * 2,
+  },
+  {
+    id: 'demo-2',
+    date: '2026-12-09',
+    type: 'expense',
+    title: 'スターバックス 打合せ',
+    amount: 1480,
+    taxRate: 10,
+    isQualifiedInvoice: true,
+    categoryId: 'cat-meeting',
+    owner: 'yu',
+    paymentSource: 'yu',
+    status: 'pending',
+    aiConfidence: 0.94,
+    createdBy: 'yu',
+    createdAt: Date.now() - 86400000,
+    updatedAt: Date.now() - 86400000,
+  },
+  {
+    id: 'demo-3',
+    date: '2026-12-05',
+    type: 'expense',
+    title: 'Cloudflare / ドメイン更新',
+    amount: 4200,
+    taxRate: 10,
+    isQualifiedInvoice: false,
+    categoryId: 'cat-comm',
+    owner: 'shared',
+    paymentSource: 'shared_pool',
+    status: 'confirmed',
+    createdBy: 'kazuhiro',
+    createdAt: Date.now() - 86400000 * 5,
+    updatedAt: Date.now() - 86400000 * 5,
+  },
+];
