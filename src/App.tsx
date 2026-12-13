@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Calculator, Fingerprint, Menu } from 'lucide-react';
+import { Calculator, CheckSquare, Fingerprint, Menu } from 'lucide-react';
 import { BottomGlassNav, type AccountingTab } from './components/BottomGlassNav';
 import { FloatingModal } from './components/FloatingModal';
 import { HomeView } from './components/HomeView';
 import { PasskeyHubView } from './components/PasskeyHubView';
 import { ScanModal } from './components/ScanModal';
 import { SettingsView } from './components/SettingsView';
+import { TodoBottomNav } from './components/TodoBottomNav';
+import { TodoModal } from './components/TodoModal';
+import { TodoView, type AssigneeFilter } from './components/TodoView';
 import { TransactionsView, type TransactionFilter } from './components/TransactionsView';
 import {
   fetchSettings,
@@ -15,9 +18,16 @@ import {
   updateTransaction,
   uploadReceiptImage,
 } from './lib/accountingService';
-import { APP_MODULES, DEFAULT_SETTINGS, PREVIEW_TRANSACTIONS } from './lib/defaults';
+import {
+  APP_MODULES,
+  DEFAULT_SETTINGS,
+  PREVIEW_TODOS,
+  PREVIEW_TRANSACTIONS,
+} from './lib/defaults';
 import { isFirebaseConfigured } from './lib/firebase';
+import { deleteTodo, saveTodo, subscribeTodos, updateTodo } from './lib/todoService';
 import type { AccountingSettings, AppModuleId, TransactionRecord } from './types/accounting';
+import type { TodoFilterStatus, TodoItem } from './types/todo';
 
 export function App() {
   const [activeModule, setActiveModule] = useState<AppModuleId>('accounting');
@@ -36,6 +46,14 @@ export function App() {
   );
   const [settings, setSettings] = useState<AccountingSettings>(DEFAULT_SETTINGS);
 
+  const [todos, setTodos] = useState<TodoItem[]>(
+    isFirebaseConfigured ? [] : PREVIEW_TODOS
+  );
+  const [todoStatusFilter, setTodoStatusFilter] = useState<TodoFilterStatus>('active');
+  const [todoAssigneeFilter, setTodoAssigneeFilter] = useState<AssigneeFilter>('all');
+  const [todoModalOpen, setTodoModalOpen] = useState(false);
+  const [editingTodo, setEditingTodo] = useState<TodoItem | null>(null);
+
   useEffect(() => {
     if (!isFirebaseConfigured) return;
     void (async () => {
@@ -46,6 +64,13 @@ export function App() {
       setRecords(loadedRecords);
       setSettings(loadedSettings);
     })();
+
+    const unsubscribeTodos = subscribeTodos((items) => {
+      setTodos(items);
+    });
+    return () => {
+      if (unsubscribeTodos) unsubscribeTodos();
+    };
   }, []);
 
   const monthKey = `${year}-${String(month).padStart(2, '0')}`;
@@ -127,6 +152,58 @@ export function App() {
     setActiveTab(tab);
   };
 
+  const activeTodoCount = useMemo(
+    () => todos.filter((t) => !t.completed).length,
+    [todos]
+  );
+
+  const handleSaveTodo = async (item: TodoItem) => {
+    const exists = todos.some((t) => t.id === item.id);
+    if (isFirebaseConfigured) {
+      if (exists) {
+        await updateTodo(item.id, item);
+      } else {
+        await saveTodo(item);
+      }
+      return;
+    }
+    setTodos((prev) =>
+      exists ? prev.map((t) => (t.id === item.id ? item : t)) : [item, ...prev]
+    );
+  };
+
+  const handleToggleTodo = async (item: TodoItem) => {
+    const nextCompleted = !item.completed;
+    const now = Date.now();
+    if (isFirebaseConfigured) {
+      await updateTodo(item.id, {
+        completed: nextCompleted,
+        completedAt: nextCompleted ? now : undefined,
+      });
+      return;
+    }
+    setTodos((prev) =>
+      prev.map((t) =>
+        t.id === item.id
+          ? {
+              ...t,
+              completed: nextCompleted,
+              completedAt: nextCompleted ? now : undefined,
+              updatedAt: now,
+            }
+          : t
+      )
+    );
+  };
+
+  const handleDeleteTodo = async (id: string) => {
+    if (isFirebaseConfigured) {
+      await deleteTodo(id);
+      return;
+    }
+    setTodos((prev) => prev.filter((t) => t.id !== id));
+  };
+
   const currentModuleMeta = APP_MODULES.find((m) => m.id === activeModule);
 
   return (
@@ -203,6 +280,22 @@ export function App() {
               />
             )}
           </>
+        ) : activeModule === 'todo' ? (
+          <TodoView
+            items={todos}
+            statusFilter={todoStatusFilter}
+            assigneeFilter={todoAssigneeFilter}
+            onChangeAssigneeFilter={setTodoAssigneeFilter}
+            onToggleComplete={handleToggleTodo}
+            onOpenAdd={() => {
+              setEditingTodo(null);
+              setTodoModalOpen(true);
+            }}
+            onOpenEdit={(item) => {
+              setEditingTodo(item);
+              setTodoModalOpen(true);
+            }}
+          />
         ) : (
           <PasskeyHubView />
         )}
@@ -216,6 +309,27 @@ export function App() {
           pendingCount={pendingCount}
         />
       )}
+
+      {activeModule === 'todo' && (
+        <TodoBottomNav
+          activeStatus={todoStatusFilter}
+          onSelectStatus={setTodoStatusFilter}
+          onOpenAdd={() => {
+            setEditingTodo(null);
+            setTodoModalOpen(true);
+          }}
+          activeCount={activeTodoCount}
+        />
+      )}
+
+      {/* ToDo追加・編集モーダル */}
+      <TodoModal
+        open={todoModalOpen}
+        initialItem={editingTodo}
+        onClose={() => setTodoModalOpen(false)}
+        onSave={handleSaveTodo}
+        onDelete={handleDeleteTodo}
+      />
 
       {/* レシートスキャンモーダル */}
       <ScanModal
@@ -235,7 +349,12 @@ export function App() {
         <div className="space-y-3">
           {APP_MODULES.map((mod) => {
             const isSelected = activeModule === mod.id;
-            const Icon = mod.id === 'accounting' ? Calculator : Fingerprint;
+            const Icon =
+              mod.id === 'accounting'
+                ? Calculator
+                : mod.id === 'todo'
+                  ? CheckSquare
+                  : Fingerprint;
             return (
               <button
                 key={mod.id}

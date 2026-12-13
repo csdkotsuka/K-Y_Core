@@ -1,10 +1,16 @@
 import type { AccountingSettings, AppModuleMeta, CategoryConfig, TaxRateConfig, TransactionRecord } from '../types/accounting';
+import type { TodoAssignee, TodoItem, TodoPriority } from '../types/todo';
 
 export const APP_MODULES: AppModuleMeta[] = [
   {
     id: 'accounting',
     name: '収支・会計',
     subtitle: 'プール管理・確定申告・法人対応',
+  },
+  {
+    id: 'todo',
+    name: 'ふたりToDo',
+    subtitle: '共有タスク・買い物・やること',
   },
   {
     id: 'passkey_hub',
@@ -146,5 +152,53 @@ export const PREVIEW_TRANSACTIONS: TransactionRecord[] = [
     createdBy: 'kazuhiro',
     createdAt: Date.now() - 86400000 * 5,
     updatedAt: Date.now() - 86400000 * 5,
+  },
+];
+
+export const TODO_ASSIGNEE_LABELS: Record<TodoAssignee, string> = {
+  shared: 'ふたり',
+  kazuhiro: 'かずひろ',
+  yu: 'ゆう',
+};
+
+export const TODO_PRIORITY_LABELS: Record<TodoPriority, string> = {
+  high: '優先・高',
+  normal: '通常',
+  low: '低め',
+};
+
+export const PREVIEW_TODOS: TodoItem[] = [
+  {
+    id: 'todo-demo-1',
+    title: '税理士さんに12月分の領収書を送る',
+    completed: false,
+    assignee: 'shared',
+    priority: 'high',
+    dueDate: '2026-12-20',
+    memo: 'スキャン済みのPDFをまとめて共有',
+    createdBy: 'kazuhiro',
+    createdAt: Date.now() - 3600000 * 5,
+    updatedAt: Date.now() - 3600000 * 5,
+  },
+  {
+    id: 'todo-demo-2',
+    title: 'コピー用紙とインクを買う',
+    completed: false,
+    assignee: 'yu',
+    priority: 'normal',
+    createdBy: 'yu',
+    createdAt: Date.now() - 3600000 * 12,
+    updatedAt: Date.now() - 3600000 * 12,
+  },
+  {
+    id: 'todo-demo-3',
+    title: 'Firebaseプロジェクトを作成する',
+    completed: true,
+    assignee: 'kazuhiro',
+    priority: 'normal',
+    createdBy: 'kazuhiro',
+    createdAt: Date.now() - 86400000,
+    updatedAt: Date.now() - 3600000 * 2,
+    completedAt: Date.now() - 3600000 * 2,
   },
 ];
