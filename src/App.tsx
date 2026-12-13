@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
 import { BookOpen, Calculator, CheckSquare, Fingerprint, Menu } from 'lucide-react';
 import { BottomGlassNav, type AccountingTab } from './components/BottomGlassNav';
 import { FloatingModal } from './components/FloatingModal';
 import { GuideBottomNav } from './components/GuideBottomNav';
 import { GuideView } from './components/GuideView';
 import { HomeView } from './components/HomeView';
+import { LoginView } from './components/LoginView';
 import { PasskeyHubView } from './components/PasskeyHubView';
 import { ScanModal } from './components/ScanModal';
 import { SettingsView } from './components/SettingsView';
@@ -26,7 +28,7 @@ import {
   PREVIEW_TODOS,
   PREVIEW_TRANSACTIONS,
 } from './lib/defaults';
-import { isFirebaseConfigured } from './lib/firebase';
+import { auth, isFirebaseConfigured } from './lib/firebase';
 import type { GuideCategory } from './lib/guideData';
 import { deleteTodo, saveTodo, subscribeTodos, updateTodo } from './lib/todoService';
 import type { AccountingSettings, AppModuleId, TransactionRecord } from './types/accounting';
@@ -77,6 +79,9 @@ export function App() {
       : 'かずひろ＆ゆうアプリ';
   }, [activeModule]);
 
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState<boolean>(!isFirebaseConfigured || !auth);
+
   const [activeTab, setActiveTab] = useState<AccountingTab>('home');
   const [scanOpen, setScanOpen] = useState(false);
   const [listFilter, setListFilter] = useState<TransactionFilter>('all');
@@ -100,23 +105,49 @@ export function App() {
   const [guideCategory, setGuideCategory] = useState<GuideCategory>('all');
 
   useEffect(() => {
+    if (!isFirebaseConfigured || !auth) {
+      setAuthReady(true);
+      return;
+    }
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setAuthUser(user);
+      setAuthReady(true);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
     if (!isFirebaseConfigured) return;
+    if (!authUser) {
+      setRecords([]);
+      setSettings(DEFAULT_SETTINGS);
+      setTodos([]);
+      return;
+    }
+    let cancelled = false;
     void (async () => {
-      const [loadedRecords, loadedSettings] = await Promise.all([
-        fetchTransactions(),
-        fetchSettings(),
-      ]);
-      setRecords(loadedRecords);
-      setSettings(loadedSettings);
+      try {
+        const [loadedRecords, loadedSettings] = await Promise.all([
+          fetchTransactions(),
+          fetchSettings(),
+        ]);
+        if (!cancelled) {
+          setRecords(loadedRecords);
+          setSettings(loadedSettings);
+        }
+      } catch (err) {
+        console.error('Firestore load error:', err);
+      }
     })();
 
     const unsubscribeTodos = subscribeTodos((items) => {
       setTodos(items);
     });
     return () => {
+      cancelled = true;
       if (unsubscribeTodos) unsubscribeTodos();
     };
-  }, []);
+  }, [authUser]);
 
   const monthKey = `${year}-${String(month).padStart(2, '0')}`;
   const monthLabel = `${year}年${month}月`;
@@ -251,6 +282,20 @@ export function App() {
 
   const currentModuleMeta = APP_MODULES.find((m) => m.id === activeModule);
 
+  if (isFirebaseConfigured && !authReady) {
+    return (
+      <div className="mx-auto flex min-h-dvh max-w-md items-center justify-center px-4">
+        <div className="liquid-glass rounded-3xl px-6 py-5 text-base font-bold text-slate-700">
+          認証状態を確認中...
+        </div>
+      </div>
+    );
+  }
+
+  if (isFirebaseConfigured && !authUser) {
+    return <LoginView />;
+  }
+
   return (
     <div className="mx-auto min-h-dvh max-w-md px-4 pb-32 pt-4">
       {/* ヘッダー（ハンバーガーメニュー） */}
@@ -347,7 +392,7 @@ export function App() {
             onSelectCategory={setGuideCategory}
           />
         ) : (
-          <PasskeyHubView />
+          <PasskeyHubView user={authUser} />
         )}
       </main>
 
