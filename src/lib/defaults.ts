@@ -18,6 +18,11 @@ export const APP_MODULES: AppModuleMeta[] = [
     subtitle: 'iCloudカレンダー共有・予定管理',
   },
   {
+    id: 'album',
+    name: 'アルバム',
+    subtitle: 'ふたりの写真・イベント連携',
+  },
+  {
     id: 'guide',
     name: 'Mac & iPhoneガイド',
     subtitle: 'フォルダ・ショートカット・困ったとき',

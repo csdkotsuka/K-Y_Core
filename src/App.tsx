@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { BookOpen, Calculator, Calendar, CheckSquare, Fingerprint, Menu } from 'lucide-react';
+import { BookOpen, Calculator, Calendar, CheckSquare, Fingerprint, Images, Menu } from 'lucide-react';
+import { AlbumBottomNav, type AlbumFilter } from './components/AlbumBottomNav';
+import { AlbumUploadModal } from './components/AlbumUploadModal';
+import { AlbumView } from './components/AlbumView';
 import { BottomGlassNav, type AccountingTab } from './components/BottomGlassNav';
 import { CalendarBottomNav } from './components/CalendarBottomNav';
 import { CalendarEventModal } from './components/CalendarEventModal';
@@ -32,6 +35,12 @@ import {
   PREVIEW_TRANSACTIONS,
 } from './lib/defaults';
 import {
+  deletePhoto,
+  subscribePhotos,
+  updatePhoto,
+  uploadAlbumPhotos,
+} from './lib/albumService';
+import {
   createICloudEvent,
   deleteICloudEvent,
   fetchICloudCalendars,
@@ -42,6 +51,7 @@ import { auth, isFirebaseConfigured } from './lib/firebase';
 import type { GuideCategory } from './lib/guideData';
 import { deleteTodo, saveTodo, subscribeTodos, updateTodo } from './lib/todoService';
 import type { AccountingSettings, AppModuleId, TransactionRecord } from './types/accounting';
+import type { PhotoItem } from './types/album';
 import type {
   CalendarEvent,
   CreateCalendarEventPayload,
@@ -54,6 +64,7 @@ const MODULE_PATHS: Record<AppModuleId, string> = {
   accounting: '/',
   todo: '/todo',
   calendar: '/calendar',
+  album: '/album',
   guide: '/guide',
   passkey_hub: '/passkey',
 };
@@ -62,6 +73,7 @@ function getModuleFromPathname(pathname: string): AppModuleId {
   const clean = pathname.replace(/\/+$/, '') || '/';
   if (clean === '/todo') return 'todo';
   if (clean === '/calendar') return 'calendar';
+  if (clean === '/album') return 'album';
   if (clean === '/guide') return 'guide';
   if (clean === '/passkey') return 'passkey_hub';
   return 'accounting';
@@ -139,6 +151,11 @@ export function App() {
   const [editingCalendarEvent, setEditingCalendarEvent] = useState<CalendarEvent | null>(null);
   const [calendarViewMode, setCalendarViewMode] = useState<CalendarViewMode>('month');
 
+  const [photos, setPhotos] = useState<PhotoItem[]>([]);
+  const [albumFilter, setAlbumFilter] = useState<AlbumFilter>('all');
+  const [albumUploadOpen, setAlbumUploadOpen] = useState(false);
+  const [albumTargetEvent, setAlbumTargetEvent] = useState<CalendarEvent | null>(null);
+
   useEffect(() => {
     if (!isFirebaseConfigured || !auth) {
       setAuthReady(true);
@@ -157,6 +174,7 @@ export function App() {
       setRecords([]);
       setSettings(DEFAULT_SETTINGS);
       setTodos([]);
+      setPhotos([]);
       return;
     }
     let cancelled = false;
@@ -178,9 +196,13 @@ export function App() {
     const unsubscribeTodos = subscribeTodos((items) => {
       setTodos(items);
     });
+    const unsubscribePhotos = subscribePhotos((items) => {
+      setPhotos(items);
+    });
     return () => {
       cancelled = true;
       if (unsubscribeTodos) unsubscribeTodos();
+      if (unsubscribePhotos) unsubscribePhotos();
     };
   }, [authUser]);
 
@@ -428,6 +450,32 @@ export function App() {
     await refreshCalendarEvents(selectedCalendarUrl, calYear, calMonth);
   };
 
+  const handleUploadPhotos = async (params: {
+    files: File[];
+    takenDate: string;
+    caption?: string;
+    event?: CalendarEvent | null;
+  }) => {
+    if (!authUser) return;
+    await uploadAlbumPhotos({
+      files: params.files,
+      takenDate: params.takenDate,
+      caption: params.caption,
+      eventUid: params.event?.uid,
+      eventTitle: params.event?.title,
+      eventDate: params.event?.date,
+      uploadedBy: authUser.email || authUser.uid,
+    });
+  };
+
+  const handleUpdatePhotoCaption = async (id: string, caption?: string) => {
+    await updatePhoto(id, { caption });
+  };
+
+  const handleDeletePhoto = async (item: PhotoItem) => {
+    await deletePhoto(item);
+  };
+
   const currentModuleMeta = APP_MODULES.find((m) => m.id === activeModule);
 
   if (isFirebaseConfigured && !authReady) {
@@ -548,11 +596,27 @@ export function App() {
             events={calendarEvents}
             loading={calendarLoading}
             error={calendarError}
+            photos={photos}
+            onOpenAddEventPhoto={(ev) => {
+              setAlbumTargetEvent(ev);
+              setAlbumUploadOpen(true);
+            }}
             onEditEvent={(ev) => {
               setEditingCalendarEvent(ev);
               setCalendarModalOpen(true);
             }}
             onDeleteEvent={handleDeleteCalendarEvent}
+          />
+        ) : activeModule === 'album' ? (
+          <AlbumView
+            photos={photos}
+            filter={albumFilter}
+            onUpdateCaption={handleUpdatePhotoCaption}
+            onDeletePhoto={handleDeletePhoto}
+            onOpenUpload={() => {
+              setAlbumTargetEvent(null);
+              setAlbumUploadOpen(true);
+            }}
           />
         ) : activeModule === 'guide' ? (
           <GuideView
@@ -602,12 +666,36 @@ export function App() {
         />
       )}
 
+      {activeModule === 'album' && (
+        <AlbumBottomNav
+          filter={albumFilter}
+          onChangeFilter={setAlbumFilter}
+          onOpenUpload={() => {
+            setAlbumTargetEvent(null);
+            setAlbumUploadOpen(true);
+          }}
+          totalCount={photos.length}
+        />
+      )}
+
       {activeModule === 'guide' && (
         <GuideBottomNav
           activeCategory={guideCategory}
           onSelectCategory={setGuideCategory}
         />
       )}
+
+      {/* アルバム写真アップロードモーダル */}
+      <AlbumUploadModal
+        open={albumUploadOpen}
+        fixedEvent={albumTargetEvent}
+        availableEvents={calendarEvents}
+        onClose={() => {
+          setAlbumUploadOpen(false);
+          setAlbumTargetEvent(null);
+        }}
+        onUpload={handleUploadPhotos}
+      />
 
       {/* iCloud カレンダー予定追加・編集モーダル */}
       <CalendarEventModal
@@ -658,9 +746,11 @@ export function App() {
                   ? CheckSquare
                   : mod.id === 'calendar'
                     ? Calendar
-                    : mod.id === 'guide'
-                      ? BookOpen
-                      : Fingerprint;
+                    : mod.id === 'album'
+                      ? Images
+                      : mod.id === 'guide'
+                        ? BookOpen
+                        : Fingerprint;
             return (
               <button
                 key={mod.id}

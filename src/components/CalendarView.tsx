@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calendar as CalendarIcon,
   Clock,
+  ImagePlus,
   MapPin,
   Navigation,
   Pencil,
   Trash2,
 } from 'lucide-react';
 import { FloatingModal } from './FloatingModal';
+import type { PhotoItem } from '../types/album';
 import type { CalendarEvent, ICloudCalendar } from '../types/calendar';
 
 export type CalendarViewMode = 'month' | 'week';
@@ -25,6 +27,8 @@ interface CalendarViewProps {
   events: CalendarEvent[];
   loading: boolean;
   error: string | null;
+  photos: PhotoItem[];
+  onOpenAddEventPhoto: (event: CalendarEvent) => void;
   onEditEvent: (event: CalendarEvent) => void;
   onDeleteEvent: (eventUrl: string) => Promise<void>;
 }
@@ -79,11 +83,14 @@ export function CalendarView({
   events,
   loading,
   error,
+  photos,
+  onOpenAddEventPhoto,
   onEditEvent,
   onDeleteEvent,
 }: CalendarViewProps) {
   const [detailEvent, setDetailEvent] = useState<CalendarEvent | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [previewPhoto, setPreviewPhoto] = useState<PhotoItem | null>(null);
   const weekScrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -577,6 +584,50 @@ export function CalendarView({
               </div>
             )}
 
+            {/* このイベントの写真（アルバム連携） */}
+            {(() => {
+              const eventPhotos = photos.filter((p) => p.eventUid === detailEvent.uid);
+              return (
+                <div className="rounded-2xl bg-slate-900/5 p-3.5">
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-xs font-extrabold text-slate-600">
+                      この予定の写真（{eventPhotos.length}枚）
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = detailEvent;
+                        setDetailEvent(null);
+                        onOpenAddEventPhoto(target);
+                      }}
+                      className="flex items-center gap-1 rounded-full bg-slate-900 px-3 py-1.5 text-xs font-extrabold text-white transition active:scale-95"
+                    >
+                      <ImagePlus className="h-3.5 w-3.5" />
+                      写真を追加
+                    </button>
+                  </div>
+                  {eventPhotos.length > 0 && (
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {eventPhotos.map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => setPreviewPhoto(p)}
+                          className="aspect-square overflow-hidden rounded-xl bg-slate-200"
+                        >
+                          <img
+                            src={p.url}
+                            alt={p.caption || detailEvent.title}
+                            className="h-full w-full object-cover"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
             <div className="space-y-2.5 pt-1">
               <button
                 type="button"
@@ -601,6 +652,28 @@ export function CalendarView({
                 {deleting ? '削除中...' : 'この予定を iCloud から削除'}
               </button>
             </div>
+          </div>
+        )}
+      </FloatingModal>
+
+      {/* イベント写真拡大モーダル */}
+      <FloatingModal
+        open={Boolean(previewPhoto)}
+        onClose={() => setPreviewPhoto(null)}
+        title="写真"
+      >
+        {previewPhoto && (
+          <div className="space-y-3">
+            <img
+              src={previewPhoto.url}
+              alt={previewPhoto.caption || previewPhoto.takenDate}
+              className="max-h-[60dvh] w-full rounded-2xl bg-slate-100 object-contain"
+            />
+            {previewPhoto.caption && (
+              <div className="text-sm font-bold text-slate-700">
+                {previewPhoto.caption}
+              </div>
+            )}
           </div>
         )}
       </FloatingModal>

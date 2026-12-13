@@ -69,7 +69,13 @@ export interface ReceiptScanResult {
   memo?: string;
 }
 
-export type AppModuleId = 'accounting' | 'todo' | 'calendar' | 'guide' | 'passkey_hub';
+export type AppModuleId =
+  | 'accounting'
+  | 'todo'
+  | 'calendar'
+  | 'album'
+  | 'guide'
+  | 'passkey_hub';
 
 export interface AppModuleMeta {
   id: AppModuleId;
