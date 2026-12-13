@@ -23,16 +23,16 @@ export function isPasskeySupported(): boolean {
 function formatPasskeyError(err: unknown): string {
   if (err instanceof WebAuthnError) {
     if (err.code === 'ERROR_CEREMONY_ABORTED' || err.name === 'NotAllowedError') {
-      return '生体認証・Passkey 操作がキャンセルされました。';
+      return `生体認証・Passkey 操作が中断されました（${err.code}: ${err.message}）。`;
     }
     if (err.code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED') {
       return 'この端末の Passkey はすでに登録されています。';
     }
-    return `Passkey エラー: ${err.message}`;
+    return `Passkey エラー (${err.code}): ${err.message}`;
   }
   if (err instanceof Error) {
     if (err.name === 'NotAllowedError') {
-      return '生体認証・Passkey 操作がキャンセルされました。';
+      return `生体認証・Passkey 操作が許可されませんでした（${err.message}）。`;
     }
     return err.message;
   }
