@@ -21,7 +21,6 @@ export const APP_MODULES: AppModuleMeta[] = [
     id: 'passkey_hub',
     name: 'Passkey・連携',
     subtitle: 'WebAuthn認証・Firebase状態',
-    badge: '準備中',
   },
 ];
 

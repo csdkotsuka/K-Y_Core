@@ -495,13 +495,6 @@ export function App() {
                       </span>
                     )}
                   </div>
-                  <div
-                    className={`mt-0.5 text-xs font-bold ${
-                      isSelected ? 'text-slate-300' : 'text-slate-500'
-                    }`}
-                  >
-                    {mod.subtitle}
-                  </div>
                 </div>
               </button>
             );
