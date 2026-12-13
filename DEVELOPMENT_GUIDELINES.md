@@ -17,4 +17,5 @@
   - Passkey（WebAuthn）ログインへ移行可能な認証基盤を維持する。
 
 ## 3. 開発フロー
-- **開発後はプッシュする**: 実装・ビルド確認が完了したら、GitHubリポジトリ（`https://github.com/csdkotsuka/K-Y_Core.git`）へコミット＆プッシュする。
+- **毎回このファイルを最初に確認する**: 開発・修正の作業を始める前に、必ずこの `DEVELOPMENT_GUIDELINES.md` を確認してルールを踏襲する。
+- **開発後は必ずプッシュする**: 実装・ビルド確認（`npm run build`）が完了したら、毎回必ず GitHub リポジトリ（`https://github.com/csdkotsuka/K-Y_Core.git` の `main` ブランチ）へコミット＆プッシュし、Cloudflare Workers への自動デプロイまで完了させる。
