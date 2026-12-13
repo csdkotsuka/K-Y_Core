@@ -4,7 +4,7 @@ import { BookOpen, Calculator, Calendar, CheckSquare, Fingerprint, Menu } from '
 import { BottomGlassNav, type AccountingTab } from './components/BottomGlassNav';
 import { CalendarBottomNav } from './components/CalendarBottomNav';
 import { CalendarEventModal } from './components/CalendarEventModal';
-import { CalendarView } from './components/CalendarView';
+import { CalendarView, type CalendarViewMode } from './components/CalendarView';
 import { FloatingModal } from './components/FloatingModal';
 import { GuideBottomNav } from './components/GuideBottomNav';
 import { GuideView } from './components/GuideView';
@@ -137,6 +137,7 @@ export function App() {
   const [calendarError, setCalendarError] = useState<string | null>(null);
   const [calendarModalOpen, setCalendarModalOpen] = useState(false);
   const [editingCalendarEvent, setEditingCalendarEvent] = useState<CalendarEvent | null>(null);
+  const [calendarViewMode, setCalendarViewMode] = useState<CalendarViewMode>('month');
 
   useEffect(() => {
     if (!isFirebaseConfigured || !auth) {
@@ -372,7 +373,24 @@ export function App() {
     void refreshCalendarEvents(selectedCalendarUrl, calYear, calMonth);
   }, [authUser, activeModule, selectedCalendarUrl, calYear, calMonth, refreshCalendarEvents]);
 
-  const handleCalPrevMonth = () => {
+  const shiftSelectedWeek = (deltaDays: number) => {
+    const [y, m, d] = calSelectedDate.split('-').map(Number);
+    const dt = new Date(y, m - 1, d + deltaDays);
+    const ny = dt.getFullYear();
+    const nm = dt.getMonth() + 1;
+    const nd = dt.getDate();
+    setCalSelectedDate(
+      `${ny}-${String(nm).padStart(2, '0')}-${String(nd).padStart(2, '0')}`
+    );
+    setCalYear(ny);
+    setCalMonth(nm);
+  };
+
+  const handleCalPrev = () => {
+    if (calendarViewMode === 'week') {
+      shiftSelectedWeek(-7);
+      return;
+    }
     const nextY = calMonth === 1 ? calYear - 1 : calYear;
     const nextM = calMonth === 1 ? 12 : calMonth - 1;
     setCalYear(nextY);
@@ -380,7 +398,11 @@ export function App() {
     setCalSelectedDate(`${nextY}-${String(nextM).padStart(2, '0')}-01`);
   };
 
-  const handleCalNextMonth = () => {
+  const handleCalNext = () => {
+    if (calendarViewMode === 'week') {
+      shiftSelectedWeek(7);
+      return;
+    }
     const nextY = calMonth === 12 ? calYear + 1 : calYear;
     const nextM = calMonth === 12 ? 1 : calMonth + 1;
     setCalYear(nextY);
@@ -518,6 +540,8 @@ export function App() {
             month={calMonth}
             selectedDate={calSelectedDate}
             onSelectDate={setCalSelectedDate}
+            viewMode={calendarViewMode}
+            onChangeViewMode={setCalendarViewMode}
             calendars={calendars}
             selectedCalendarUrl={selectedCalendarUrl}
             onSelectCalendar={setSelectedCalendarUrl}
@@ -563,8 +587,9 @@ export function App() {
 
       {activeModule === 'calendar' && (
         <CalendarBottomNav
-          onPrevMonth={handleCalPrevMonth}
-          onNextMonth={handleCalNextMonth}
+          viewMode={calendarViewMode}
+          onPrev={handleCalPrev}
+          onNext={handleCalNext}
           onOpenAdd={() => {
             setEditingCalendarEvent(null);
             setCalendarModalOpen(true);

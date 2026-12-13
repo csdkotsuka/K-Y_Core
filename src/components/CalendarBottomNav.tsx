@@ -1,24 +1,27 @@
 import { ChevronLeft, ChevronRight, Plus, RefreshCw } from 'lucide-react';
 import { GlassBottomBar, type GlassBottomBarItem } from './BottomGlassNav';
+import type { CalendarViewMode } from './CalendarView';
 
 interface CalendarBottomNavProps {
-  onPrevMonth: () => void;
-  onNextMonth: () => void;
+  viewMode: CalendarViewMode;
+  onPrev: () => void;
+  onNext: () => void;
   onOpenAdd: () => void;
   onRefresh: () => void;
 }
 
 export function CalendarBottomNav({
-  onPrevMonth,
-  onNextMonth,
+  viewMode,
+  onPrev,
+  onNext,
   onOpenAdd,
   onRefresh,
 }: CalendarBottomNavProps) {
   const items: GlassBottomBarItem[] = [
-    { id: 'prev', label: '前月', icon: ChevronLeft },
+    { id: 'prev', label: viewMode === 'week' ? '前週' : '前月', icon: ChevronLeft },
     { id: 'add', label: '予定追加', icon: Plus },
     { id: 'refresh', label: '更新', icon: RefreshCw },
-    { id: 'next', label: '翌月', icon: ChevronRight },
+    { id: 'next', label: viewMode === 'week' ? '翌週' : '翌月', icon: ChevronRight },
   ];
 
   return (
@@ -27,8 +30,8 @@ export function CalendarBottomNav({
       items={items}
       activeId="add"
       onSelect={(id) => {
-        if (id === 'prev') onPrevMonth();
-        else if (id === 'next') onNextMonth();
+        if (id === 'prev') onPrev();
+        else if (id === 'next') onNext();
         else if (id === 'add') onOpenAdd();
         else if (id === 'refresh') onRefresh();
       }}
