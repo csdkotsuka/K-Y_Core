@@ -1,0 +1,25 @@
+export interface MessageAttachment {
+  url: string;
+  storagePath: string;
+  name: string;
+  mimeType: string;
+  size: number;
+  isImage: boolean;
+}
+
+export interface ChatMessage {
+  id: string;
+  text: string;
+  senderUid: string;
+  senderEmail: string;
+  senderName: string;
+  attachment?: MessageAttachment;
+  createdAt: number;
+}
+
+export interface MessageNotificationSettings {
+  enabled: boolean;
+  startTime: string; // HH:mm
+  endTime: string; // HH:mm
+  updatedAt: number;
+}

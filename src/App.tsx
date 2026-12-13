@@ -1,6 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { BookOpen, Calculator, Calendar, CheckSquare, Fingerprint, Images, Menu } from 'lucide-react';
+import {
+  BookOpen,
+  Calculator,
+  Calendar,
+  CheckSquare,
+  Fingerprint,
+  Images,
+  Menu,
+  MessageCircle,
+} from 'lucide-react';
 import { AlbumBottomNav, type AlbumFilter } from './components/AlbumBottomNav';
 import { AlbumUploadModal } from './components/AlbumUploadModal';
 import { AlbumView } from './components/AlbumView';
@@ -13,6 +22,8 @@ import { GuideBottomNav } from './components/GuideBottomNav';
 import { GuideView } from './components/GuideView';
 import { HomeView } from './components/HomeView';
 import { LoginView } from './components/LoginView';
+import { MessagesBottomNav, type MessagesTab } from './components/MessagesBottomNav';
+import { MessagesView } from './components/MessagesView';
 import { PasskeyHubView } from './components/PasskeyHubView';
 import { ScanModal } from './components/ScanModal';
 import { SettingsView } from './components/SettingsView';
@@ -49,6 +60,15 @@ import {
 } from './lib/calendarApi';
 import { auth, isFirebaseConfigured } from './lib/firebase';
 import type { GuideCategory } from './lib/guideData';
+import {
+  DEFAULT_NOTIFICATION_SETTINGS,
+  deleteMessage,
+  fetchNotificationSettings,
+  isWithinNotificationWindow,
+  saveNotificationSettings,
+  sendMessage,
+  subscribeMessages,
+} from './lib/messageService';
 import { deleteTodo, saveTodo, subscribeTodos, updateTodo } from './lib/todoService';
 import type { AccountingSettings, AppModuleId, TransactionRecord } from './types/accounting';
 import type { PhotoItem } from './types/album';
@@ -58,6 +78,7 @@ import type {
   ICloudCalendar,
   UpdateCalendarEventPayload,
 } from './types/calendar';
+import type { ChatMessage, MessageNotificationSettings } from './types/message';
 import type { TodoFilterStatus, TodoItem } from './types/todo';
 
 const MODULE_PATHS: Record<AppModuleId, string> = {
@@ -65,6 +86,7 @@ const MODULE_PATHS: Record<AppModuleId, string> = {
   todo: '/todo',
   calendar: '/calendar',
   album: '/album',
+  messages: '/messages',
   guide: '/guide',
   passkey_hub: '/passkey',
 };
@@ -74,6 +96,7 @@ function getModuleFromPathname(pathname: string): AppModuleId {
   if (clean === '/todo') return 'todo';
   if (clean === '/calendar') return 'calendar';
   if (clean === '/album') return 'album';
+  if (clean === '/messages') return 'messages';
   if (clean === '/guide') return 'guide';
   if (clean === '/passkey') return 'passkey_hub';
   return 'accounting';
@@ -156,6 +179,20 @@ export function App() {
   const [albumUploadOpen, setAlbumUploadOpen] = useState(false);
   const [albumTargetEvent, setAlbumTargetEvent] = useState<CalendarEvent | null>(null);
 
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messagesTab, setMessagesTab] = useState<MessagesTab>('chat');
+  const [notificationSettings, setNotificationSettings] =
+    useState<MessageNotificationSettings>(DEFAULT_NOTIFICATION_SETTINGS);
+  const lastSeenMsgIdRef = useRef<string | null>(null);
+  const messagesInitializedRef = useRef(false);
+  const notificationSettingsRef = useRef<MessageNotificationSettings>(
+    DEFAULT_NOTIFICATION_SETTINGS
+  );
+
+  useEffect(() => {
+    notificationSettingsRef.current = notificationSettings;
+  }, [notificationSettings]);
+
   useEffect(() => {
     if (!isFirebaseConfigured || !auth) {
       setAuthReady(true);
@@ -175,18 +212,24 @@ export function App() {
       setSettings(DEFAULT_SETTINGS);
       setTodos([]);
       setPhotos([]);
+      setMessages([]);
+      setNotificationSettings(DEFAULT_NOTIFICATION_SETTINGS);
+      messagesInitializedRef.current = false;
+      lastSeenMsgIdRef.current = null;
       return;
     }
     let cancelled = false;
     void (async () => {
       try {
-        const [loadedRecords, loadedSettings] = await Promise.all([
+        const [loadedRecords, loadedSettings, loadedNotifSettings] = await Promise.all([
           fetchTransactions(),
           fetchSettings(),
+          fetchNotificationSettings(authUser.uid),
         ]);
         if (!cancelled) {
           setRecords(loadedRecords);
           setSettings(loadedSettings);
+          setNotificationSettings(loadedNotifSettings);
         }
       } catch (err) {
         console.error('Firestore load error:', err);
@@ -199,10 +242,34 @@ export function App() {
     const unsubscribePhotos = subscribePhotos((items) => {
       setPhotos(items);
     });
+    const unsubscribeMessages = subscribeMessages((items) => {
+      setMessages(items);
+      const latest = items[items.length - 1];
+      if (!messagesInitializedRef.current) {
+        messagesInitializedRef.current = true;
+        lastSeenMsgIdRef.current = latest?.id || null;
+        return;
+      }
+      if (latest && latest.id !== lastSeenMsgIdRef.current) {
+        lastSeenMsgIdRef.current = latest.id;
+        if (
+          latest.senderUid !== authUser.uid &&
+          typeof window !== 'undefined' &&
+          'Notification' in window &&
+          Notification.permission === 'granted' &&
+          isWithinNotificationWindow(notificationSettingsRef.current)
+        ) {
+          new Notification(latest.senderName || '新着メッセージ', {
+            body: latest.text || (latest.attachment ? `添付: ${latest.attachment.name}` : ''),
+          });
+        }
+      }
+    });
     return () => {
       cancelled = true;
       if (unsubscribeTodos) unsubscribeTodos();
       if (unsubscribePhotos) unsubscribePhotos();
+      if (unsubscribeMessages) unsubscribeMessages();
     };
   }, [authUser]);
 
@@ -476,6 +543,31 @@ export function App() {
     await deletePhoto(item);
   };
 
+  const handleSendMessage = async (text: string, file?: File | null) => {
+    if (!authUser) return;
+    const email = authUser.email || '';
+    const senderName =
+      authUser.displayName ||
+      (email ? email.split('@')[0] : 'メンバー');
+    await sendMessage({
+      text,
+      file,
+      senderUid: authUser.uid,
+      senderEmail: email,
+      senderName,
+    });
+  };
+
+  const handleDeleteMessage = async (msg: ChatMessage) => {
+    await deleteMessage(msg);
+  };
+
+  const handleSaveNotificationSettings = async (next: MessageNotificationSettings) => {
+    if (!authUser) return;
+    setNotificationSettings(next);
+    await saveNotificationSettings(authUser.uid, next);
+  };
+
   const currentModuleMeta = APP_MODULES.find((m) => m.id === activeModule);
 
   if (isFirebaseConfigured && !authReady) {
@@ -618,6 +710,16 @@ export function App() {
               setAlbumUploadOpen(true);
             }}
           />
+        ) : activeModule === 'messages' ? (
+          <MessagesView
+            tab={messagesTab}
+            currentUid={authUser?.uid || ''}
+            messages={messages}
+            notificationSettings={notificationSettings}
+            onSendMessage={handleSendMessage}
+            onDeleteMessage={handleDeleteMessage}
+            onSaveNotificationSettings={handleSaveNotificationSettings}
+          />
         ) : activeModule === 'guide' ? (
           <GuideView
             activeCategory={guideCategory}
@@ -675,6 +777,13 @@ export function App() {
             setAlbumUploadOpen(true);
           }}
           totalCount={photos.length}
+        />
+      )}
+
+      {activeModule === 'messages' && (
+        <MessagesBottomNav
+          activeTab={messagesTab}
+          onSelectTab={setMessagesTab}
         />
       )}
 
@@ -748,9 +857,11 @@ export function App() {
                     ? Calendar
                     : mod.id === 'album'
                       ? Images
-                      : mod.id === 'guide'
-                        ? BookOpen
-                        : Fingerprint;
+                      : mod.id === 'messages'
+                        ? MessageCircle
+                        : mod.id === 'guide'
+                          ? BookOpen
+                          : Fingerprint;
             return (
               <button
                 key={mod.id}

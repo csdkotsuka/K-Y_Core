@@ -23,6 +23,11 @@ export const APP_MODULES: AppModuleMeta[] = [
     subtitle: 'ふたりの写真・イベント連携',
   },
   {
+    id: 'messages',
+    name: 'メッセージ',
+    subtitle: 'ふたりのチャット・ファイル共有',
+  },
+  {
     id: 'guide',
     name: 'Mac & iPhoneガイド',
     subtitle: 'フォルダ・ショートカット・困ったとき',

@@ -74,6 +74,7 @@ export type AppModuleId =
   | 'todo'
   | 'calendar'
   | 'album'
+  | 'messages'
   | 'guide'
   | 'passkey_hub';
 
