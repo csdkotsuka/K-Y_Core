@@ -4,7 +4,6 @@ import {
   Fingerprint,
   LogOut,
   Plus,
-  ShieldCheck,
   Trash2,
   UserCheck,
 } from 'lucide-react';
@@ -61,7 +60,7 @@ export function PasskeyHubView({ user }: PasskeyHubViewProps) {
       const created = await registerPasskey(user, labelInput.trim() || undefined);
       setPasskeys((prev) => [...prev, created]);
       setLabelInput('');
-      setStatusMessage('この端末の Passkey を登録しました。次回から Passkey でログインできます。');
+      setStatusMessage('Passkey登録完了');
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Passkey の登録に失敗しました。');
     } finally {
@@ -103,11 +102,6 @@ export function PasskeyHubView({ user }: PasskeyHubViewProps) {
             </div>
           </div>
 
-          <div className="mt-4 rounded-2xl bg-slate-900/5 px-3.5 py-2.5 text-xs font-semibold text-slate-600">
-            <span className="font-bold text-slate-500">UID: </span>
-            <code className="break-all select-all">{user.uid}</code>
-          </div>
-
           <button
             type="button"
             onClick={handleLogout}
@@ -126,9 +120,9 @@ export function PasskeyHubView({ user }: PasskeyHubViewProps) {
           </div>
           <div>
             <h2 className="text-xl font-black text-slate-900">Passkey ログイン</h2>
-            <div className="text-sm font-bold text-slate-500">
-              {passkeySupported ? 'WebAuthn / Face ID 対応' : 'このブラウザは未対応です'}
-            </div>
+            {!passkeySupported && (
+              <div className="text-sm font-bold text-slate-500">このブラウザは未対応です</div>
+            )}
           </div>
         </div>
 
@@ -204,20 +198,6 @@ export function PasskeyHubView({ user }: PasskeyHubViewProps) {
             </div>
           </div>
         )}
-      </section>
-
-      <section className="liquid-glass rounded-3xl p-6">
-        <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-700">
-            <ShieldCheck className="h-7 w-7" />
-          </div>
-          <div>
-            <h3 className="text-lg font-extrabold text-slate-900">Firebase 連携状態</h3>
-            <div className="text-sm font-bold text-slate-600">
-              {isFirebaseConfigured ? '接続設定済み（ブラウザ非保存）' : '未設定（メモリ内プレビュー中）'}
-            </div>
-          </div>
-        </div>
       </section>
     </div>
   );
