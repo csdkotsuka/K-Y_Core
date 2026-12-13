@@ -298,7 +298,7 @@ export async function handlePasskeyRequest(
         attestationType: 'none',
         excludeCredentials: existingIds.map((id) => ({ id })),
         authenticatorSelection: {
-          residentKey: 'required',
+          residentKey: 'preferred',
           userVerification: 'preferred',
         },
       });
