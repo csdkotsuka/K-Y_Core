@@ -21,5 +21,6 @@ export interface MessageNotificationSettings {
   enabled: boolean;
   startTime: string; // HH:mm
   endTime: string; // HH:mm
+  fcmTokens?: string[];
   updatedAt: number;
 }

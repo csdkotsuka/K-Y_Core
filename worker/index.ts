@@ -1,4 +1,5 @@
 import { handleCalendarRequest, type CalendarEnv } from './calendar';
+import { handleNotifyRequest } from './notify';
 import { handlePasskeyRequest } from './passkey';
 
 interface Env extends CalendarEnv {
@@ -136,6 +137,11 @@ export default {
     const calendarResponse = await handleCalendarRequest(request, env, url.pathname, url);
     if (calendarResponse) {
       return calendarResponse;
+    }
+
+    const notifyResponse = await handleNotifyRequest(request, env, url.pathname);
+    if (notifyResponse) {
+      return notifyResponse;
     }
 
     return env.ASSETS.fetch(request);

@@ -69,6 +69,7 @@ import {
   sendMessage,
   subscribeMessages,
 } from './lib/messageService';
+import { registerPushToken, triggerPushNotify } from './lib/pushClient';
 import { deleteTodo, saveTodo, subscribeTodos, updateTodo } from './lib/todoService';
 import type { AccountingSettings, AppModuleId, TransactionRecord } from './types/accounting';
 import type { PhotoItem } from './types/album';
@@ -230,6 +231,13 @@ export function App() {
           setRecords(loadedRecords);
           setSettings(loadedSettings);
           setNotificationSettings(loadedNotifSettings);
+        }
+        if (
+          typeof window !== 'undefined' &&
+          'Notification' in window &&
+          Notification.permission === 'granted'
+        ) {
+          void registerPushToken(authUser.uid, false);
         }
       } catch (err) {
         console.error('Firestore load error:', err);
@@ -556,6 +564,11 @@ export function App() {
       senderEmail: email,
       senderName,
     });
+    void triggerPushNotify(
+      authUser,
+      senderName,
+      text.trim() || (file ? `添付: ${file.name}` : '新しいメッセージ')
+    );
   };
 
   const handleDeleteMessage = async (msg: ChatMessage) => {

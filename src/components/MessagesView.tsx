@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { FloatingModal } from './FloatingModal';
 import type { MessagesTab } from './MessagesBottomNav';
+import { registerPushToken } from '../lib/pushClient';
 import type { ChatMessage, MessageNotificationSettings } from '../types/message';
 
 interface MessagesViewProps {
@@ -103,9 +104,16 @@ export function MessagesView({
   };
 
   const handleRequestPermission = async () => {
-    if (typeof window === 'undefined' || !('Notification' in window)) return;
-    const res = await Notification.requestPermission();
-    setPermState(res);
+    setSettingsSavedMsg(null);
+    const result = await registerPushToken(currentUid, true);
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      setPermState(Notification.permission);
+    }
+    if (result.ok) {
+      setSettingsSavedMsg('この端末へのプッシュ通知を有効にしました。');
+    } else if (result.reason) {
+      setSettingsSavedMsg(result.reason);
+    }
   };
 
   const handleSaveSettings = async (e: FormEvent) => {
@@ -115,11 +123,15 @@ export function MessagesView({
     setSettingsSavedMsg(null);
     try {
       await onSaveNotificationSettings({
+        ...notificationSettings,
         enabled,
         startTime,
         endTime,
         updatedAt: Date.now(),
       });
+      if (permState === 'granted') {
+        await registerPushToken(currentUid, false);
+      }
       setSettingsSavedMsg('通知設定を保存しました。');
     } finally {
       setSavingSettings(false);
@@ -211,17 +223,19 @@ export function MessagesView({
                     : '未許可'}
             </span>
           </div>
-          {permState === 'default' && (
+          {(permState === 'default' || permState === 'granted') && (
             <button
               type="button"
               onClick={handleRequestPermission}
               className="w-full rounded-2xl bg-sky-500/15 px-4 py-3 text-sm font-extrabold text-sky-900 transition active:scale-[0.99]"
             >
-              ブラウザ通知を許可する
+              {permState === 'granted'
+                ? 'この端末のプッシュ通知を再登録する'
+                : 'プッシュ通知を許可する'}
             </button>
           )}
           <p className="text-xs font-semibold leading-relaxed text-slate-500">
-            ※ アプリを開いている間は設定した時間帯に通知が届きます。アプリを閉じた状態での iPhone プッシュ通知には、追加で Firebase Cloud Messaging（VAPID）設定が必要です。
+            ※ iPhone でアプリを閉じていても通知を受け取るには、Safari の共有ボタン →「ホーム画面に追加」から開いたアプリ上で「プッシュ通知を許可する」を押してください。
           </p>
         </section>
       </div>
