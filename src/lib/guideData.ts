@@ -71,6 +71,7 @@ export const GUIDE_QUICK_TAGS: GuideQuickTag[] = [
   { label: 'ウィジェット', query: 'ウィジェット' },
   { label: '楽天Link', query: '楽天Link' },
   { label: 'Remote', query: 'Remote' },
+  { label: 'パスワード', query: 'パスワード' },
 ];
 
 export const GUIDE_FLOW_ITEMS: GuideFlowItem[] = [
@@ -362,6 +363,18 @@ export const GUIDE_IPHONE_ITEMS: GuideCardItem[] = [
     ],
     keywords: 'Antigravity Remote Control リモートコントロール URL 渡し方 共有 スマホ',
   },
+  {
+    id: 'ip-password',
+    emoji: '🔐',
+    title: 'パスワードの作り方・保存',
+    subtitle: '覚えなくてOK！自動作成＆Mac/iPhoneで共有',
+    points: [
+      '1. Safari で新規登録するとき、パスワード欄をタップして出る「強力なパスワードを使用」を選ぶだけで安全に自動作成＆保存されます。',
+      '2. 自分で決める場合は、英語（大文字・小文字）・数字・記号を混ぜて12文字以上に（誕生日や使い回しはNG）。',
+      '3. 保存後は「パスワード」アプリ（鍵マーク）に入り、MacでもiPhoneでも Face ID / Touch ID で自動入力できます。',
+    ],
+    keywords: 'パスワード 作り方 作成 自動生成 強力なパスワード キーチェーン パスキー Face ID Touch ID Safari 保存',
+  },
 ];
 
 export const GUIDE_FAQS: GuideFaqItem[] = [
@@ -399,6 +412,13 @@ export const GUIDE_FAQS: GuideFaqItem[] = [
     answer:
       'しなくて大丈夫！画面を閉じるだけで「スリープ」になり、次開いたら1秒で使えます。調子が悪いときだけ「🍎 → 再起動」を。',
     keywords: '電源 切れない シャットダウン スリープ',
+  },
+  {
+    id: 'faq-password',
+    question: 'パスワードを新しく作りたい・見返したい時は？',
+    answer:
+      'Mac・iPhone 標準の「パスワード」アプリ（鍵アイコン）を開いて「＋」を押すと、強力なパスワードを自動作成して保存できます。保存済みの確認やコピー、対応サイトでの「パスキー」登録もここからできます。',
+    keywords: 'パスワード 作り方 作成 確認 忘れた パスキー 鍵 アプリ',
   },
   {
     id: 'faq-help',
