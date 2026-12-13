@@ -1,44 +1,44 @@
-import { Camera, Home, List, Settings } from 'lucide-react';
+import { Camera, Home, List, Settings, type LucideIcon } from 'lucide-react';
 
 export type AccountingTab = 'home' | 'scan' | 'list' | 'settings';
 
-interface BottomGlassNavProps {
-  activeTab: AccountingTab;
-  onSelectTab: (tab: AccountingTab) => void;
-  pendingCount: number;
+export interface GlassBottomBarItem {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  badge?: number;
 }
 
-export function BottomGlassNav({
-  activeTab,
-  onSelectTab,
-  pendingCount,
-}: BottomGlassNavProps) {
-  const items: Array<{
-    id: AccountingTab;
-    label: string;
-    icon: typeof Home;
-    badge?: number;
-  }> = [
-    { id: 'home', label: 'ホーム', icon: Home },
-    { id: 'scan', label: 'スキャン', icon: Camera },
-    { id: 'list', label: '明細', icon: List, badge: pendingCount > 0 ? pendingCount : undefined },
-    { id: 'settings', label: '設定', icon: Settings },
-  ];
+interface GlassBottomBarProps {
+  ariaLabel: string;
+  items: GlassBottomBarItem[];
+  activeId: string | null;
+  onSelect: (id: string) => void;
+}
 
+/**
+ * 共通の下部 Liquid Glass 透過ナビゲーションバー（デフォルト仕様）
+ */
+export function GlassBottomBar({
+  ariaLabel,
+  items,
+  activeId,
+  onSelect,
+}: GlassBottomBarProps) {
   return (
     <nav
-      aria-label="メインナビゲーション"
+      aria-label={ariaLabel}
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
     >
       <div className="liquid-glass-bar pointer-events-auto flex w-full max-w-md items-center justify-between gap-1 rounded-[28px] p-1.5">
         {items.map((item) => {
           const Icon = item.icon;
-          const isActive = activeTab === item.id;
+          const isActive = activeId === item.id;
           return (
             <button
               key={item.id}
               type="button"
-              onClick={() => onSelectTab(item.id)}
+              onClick={() => onSelect(item.id)}
               className={`relative flex min-h-[58px] flex-1 flex-col items-center justify-center gap-1 rounded-[22px] px-2 transition-all active:scale-95 ${
                 isActive
                   ? 'bg-slate-900 text-white shadow-md'
@@ -57,5 +57,38 @@ export function BottomGlassNav({
         })}
       </div>
     </nav>
+  );
+}
+
+interface BottomGlassNavProps {
+  activeTab: AccountingTab;
+  onSelectTab: (tab: AccountingTab) => void;
+  pendingCount: number;
+}
+
+export function BottomGlassNav({
+  activeTab,
+  onSelectTab,
+  pendingCount,
+}: BottomGlassNavProps) {
+  const items: GlassBottomBarItem[] = [
+    { id: 'home', label: 'ホーム', icon: Home },
+    { id: 'scan', label: 'スキャン', icon: Camera },
+    {
+      id: 'list',
+      label: '明細',
+      icon: List,
+      badge: pendingCount > 0 ? pendingCount : undefined,
+    },
+    { id: 'settings', label: '設定', icon: Settings },
+  ];
+
+  return (
+    <GlassBottomBar
+      ariaLabel="メインナビゲーション"
+      items={items}
+      activeId={activeTab}
+      onSelect={(id) => onSelectTab(id as AccountingTab)}
+    />
   );
 }

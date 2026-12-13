@@ -32,9 +32,50 @@ import { deleteTodo, saveTodo, subscribeTodos, updateTodo } from './lib/todoServ
 import type { AccountingSettings, AppModuleId, TransactionRecord } from './types/accounting';
 import type { TodoFilterStatus, TodoItem } from './types/todo';
 
+const MODULE_PATHS: Record<AppModuleId, string> = {
+  accounting: '/',
+  todo: '/todo',
+  guide: '/guide',
+  passkey_hub: '/passkey',
+};
+
+function getModuleFromPathname(pathname: string): AppModuleId {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  if (clean === '/todo') return 'todo';
+  if (clean === '/guide') return 'guide';
+  if (clean === '/passkey') return 'passkey_hub';
+  return 'accounting';
+}
+
 export function App() {
-  const [activeModule, setActiveModule] = useState<AppModuleId>('accounting');
+  const [activeModule, setActiveModule] = useState<AppModuleId>(() =>
+    getModuleFromPathname(window.location.pathname)
+  );
   const [menuOpen, setMenuOpen] = useState(false);
+
+  const navigateModule = (mod: AppModuleId) => {
+    setActiveModule(mod);
+    const targetPath = MODULE_PATHS[mod];
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({}, '', targetPath);
+    }
+    window.scrollTo({ top: 0 });
+  };
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setActiveModule(getModuleFromPathname(window.location.pathname));
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
+    const meta = APP_MODULES.find((m) => m.id === activeModule);
+    document.title = meta
+      ? `${meta.name} | かずひろ＆ゆうアプリ`
+      : 'かずひろ＆ゆうアプリ';
+  }, [activeModule]);
 
   const [activeTab, setActiveTab] = useState<AccountingTab>('home');
   const [scanOpen, setScanOpen] = useState(false);
@@ -234,7 +275,7 @@ export function App() {
         {!isFirebaseConfigured && (
           <button
             type="button"
-            onClick={() => setActiveModule('passkey_hub')}
+            onClick={() => navigateModule('passkey_hub')}
             className="rounded-full bg-amber-500/15 px-3 py-1.5 text-xs font-extrabold text-amber-900"
           >
             プレビュー中
@@ -378,7 +419,7 @@ export function App() {
                 key={mod.id}
                 type="button"
                 onClick={() => {
-                  setActiveModule(mod.id);
+                  navigateModule(mod.id);
                   setMenuOpen(false);
                 }}
                 className={`flex w-full items-center gap-3.5 rounded-2xl p-4 text-left transition active:scale-[0.98] ${
