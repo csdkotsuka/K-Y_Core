@@ -1,0 +1,56 @@
+rules_version = '2';
+
+// かずひろ＆ゆうアプリ用 Firestore セキュリティルール（テンプレート）
+// Firebase コンソール（Firestore Database > ルール）に貼り付ける前に、
+// isAllowedUser() 内のメールアドレスを実際の2名のメールアドレスに変更してください。
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAllowedUser() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && request.auth.token.email in [
+          'kazuhiro@example.com',
+          'yu@example.com'
+        ];
+    }
+
+    // ユーザー個別ドキュメント（自分の UID のみ読み書き可）
+    match /userProfiles/{uid} {
+      allow read, write: if isAllowedUser() && request.auth.uid == uid;
+    }
+
+    match /notificationSettings/{uid} {
+      allow read, write: if isAllowedUser() && request.auth.uid == uid;
+    }
+
+    // 2名共有データ
+    match /transactions/{docId} {
+      allow read, write: if isAllowedUser();
+    }
+
+    match /settings/{docId} {
+      allow read, write: if isAllowedUser();
+    }
+
+    match /todos/{docId} {
+      allow read, write: if isAllowedUser();
+    }
+
+    match /wishlist/{docId} {
+      allow read, write: if isAllowedUser();
+    }
+
+    match /photos/{docId} {
+      allow read, write: if isAllowedUser();
+    }
+
+    match /messages/{docId} {
+      allow read, write: if isAllowedUser();
+    }
+
+    // その他すべてのコレクションはデフォルト拒否
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

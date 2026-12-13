@@ -21,6 +21,7 @@ export interface PasskeyEnv {
   WEBAUTHN_RP_ID?: string;
   WEBAUTHN_ORIGIN?: string;
   WEBAUTHN_CHALLENGE_SECRET?: string;
+  ALLOWED_EMAILS?: string;
 }
 
 interface ServiceAccount {
@@ -62,6 +63,8 @@ function json(data: unknown, status = 200, extraHeaders?: Record<string, string>
     status,
     headers: {
       'Content-Type': 'application/json',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
       ...extraHeaders,
     },
   });
@@ -137,6 +140,25 @@ async function signChallengeCookieValue(challenge: string, secret: string): Prom
   return `${challenge}.${uint8ArrayToBase64Url(new Uint8Array(sig))}`;
 }
 
+function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+export function isEmailAllowed(email: string, allowedEmails?: string): boolean {
+  if (!allowedEmails || !allowedEmails.trim()) return true;
+  const list = allowedEmails
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  if (list.length === 0) return true;
+  return Boolean(email && list.includes(email.trim().toLowerCase()));
+}
+
 async function verifyChallengeCookieValue(
   cookieHeader: string | null,
   expectedChallenge: string,
@@ -148,9 +170,9 @@ async function verifyChallengeCookieValue(
   if (!target) return false;
   const value = decodeURIComponent(target.slice(CHALLENGE_COOKIE_NAME.length + 1));
   const [challenge, sig] = value.split('.');
-  if (!challenge || !sig || challenge !== expectedChallenge) return false;
+  if (!challenge || !sig || !constantTimeEqual(challenge, expectedChallenge)) return false;
   const expected = await signChallengeCookieValue(challenge, secret);
-  return expected === value;
+  return constantTimeEqual(expected, value);
 }
 
 function extractClientChallenge(response: { response: { clientDataJSON: string } }): string {
@@ -164,7 +186,8 @@ function extractClientChallenge(response: { response: { clientDataJSON: string }
 
 export async function verifyFirebaseIdToken(
   request: Request,
-  projectId: string
+  projectId: string,
+  allowedEmails?: string
 ): Promise<{ uid: string; email: string }> {
   const authHeader = request.headers.get('Authorization');
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -178,9 +201,13 @@ export async function verifyFirebaseIdToken(
   if (!payload.sub) {
     throw new Error('UID が取得できませんでした。');
   }
+  const email = typeof payload.email === 'string' ? payload.email : '';
+  if (!isEmailAllowed(email, allowedEmails)) {
+    throw new Error('このアカウントはアクセスを許可されていません。');
+  }
   return {
     uid: payload.sub,
-    email: typeof payload.email === 'string' ? payload.email : '',
+    email,
   };
 }
 
@@ -291,7 +318,7 @@ export async function handlePasskeyRequest(
   try {
     // 1. Passkey 登録オプション発行（要ログイン）
     if (pathname === '/api/auth/passkey-register-options' && request.method === 'POST') {
-      const user = await verifyFirebaseIdToken(request, sa.project_id);
+      const user = await verifyFirebaseIdToken(request, sa.project_id, env.ALLOWED_EMAILS);
       const existingIds = await getUserCredentialIds(kv, user.uid);
 
       const options = await generateRegistrationOptions({
@@ -318,7 +345,7 @@ export async function handlePasskeyRequest(
 
     // 2. Passkey 登録検証・保存（要ログイン）
     if (pathname === '/api/auth/passkey-register-verify' && request.method === 'POST') {
-      const user = await verifyFirebaseIdToken(request, sa.project_id);
+      const user = await verifyFirebaseIdToken(request, sa.project_id, env.ALLOWED_EMAILS);
       const body = (await request.json()) as {
         response: RegistrationResponseJSON;
         label?: string;
@@ -384,7 +411,7 @@ export async function handlePasskeyRequest(
 
     // 3. 登録済み Passkey 一覧取得（要ログイン）
     if (pathname === '/api/auth/passkey-list' && request.method === 'GET') {
-      const user = await verifyFirebaseIdToken(request, sa.project_id);
+      const user = await verifyFirebaseIdToken(request, sa.project_id, env.ALLOWED_EMAILS);
       const ids = await getUserCredentialIds(kv, user.uid);
       const items = await Promise.all(
         ids.map(async (id) => {
@@ -404,7 +431,7 @@ export async function handlePasskeyRequest(
 
     // 4. 登録済み Passkey 削除（要ログイン）
     if (pathname === '/api/auth/passkey-delete' && request.method === 'POST') {
-      const user = await verifyFirebaseIdToken(request, sa.project_id);
+      const user = await verifyFirebaseIdToken(request, sa.project_id, env.ALLOWED_EMAILS);
       const body = (await request.json()) as { id?: string };
       if (!body?.id) {
         return json({ error: '削除対象の ID がありません。' }, 400);
@@ -456,6 +483,9 @@ export async function handlePasskeyRequest(
         return json({ error: '登録されていない Passkey です。' }, 401);
       }
       const stored = JSON.parse(rawCred) as StoredCredential;
+      if (!isEmailAllowed(stored.email, env.ALLOWED_EMAILS)) {
+        return json({ error: 'このアカウントはアクセスを許可されていません。' }, 403);
+      }
 
       const verification = await verifyAuthenticationResponse({
         response: body,

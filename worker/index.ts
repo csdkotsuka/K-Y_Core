@@ -1,6 +1,10 @@
 import { handleCalendarRequest, type CalendarEnv } from './calendar';
 import { handleNotifyRequest } from './notify';
-import { handlePasskeyRequest } from './passkey';
+import {
+  handlePasskeyRequest,
+  parseServiceAccount,
+  verifyFirebaseIdToken,
+} from './passkey';
 
 interface Env extends CalendarEnv {
   ASSETS: {
@@ -16,14 +20,65 @@ interface ScanRequestBody {
   taxRates: Array<{ rate: number; label: string }>;
 }
 
+const ALLOWED_RECEIPT_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/heic',
+  'image/heif',
+  'application/pdf',
+]);
+
+const MAX_IMAGE_BASE64_LENGTH = 10 * 1024 * 1024; // ~7.5MB binary
+
 function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+}
+
+function sanitizePromptToken(value: unknown, maxLen = 60): string {
+  if (typeof value !== 'string') return '';
+  return value.replace(/[\r\n\u0000-\u001F\u007F`]/g, ' ').trim().slice(0, maxLen);
+}
+
+function withSecurityHeaders(response: Response, isApi: boolean): Response {
+  const headers = new Headers(response.headers);
+  headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('X-Frame-Options', 'DENY');
+  headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  headers.set('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
+  if (isApi) {
+    headers.set('Cache-Control', 'no-store');
+  } else {
+    headers.set(
+      'Content-Security-Policy',
+      "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+    );
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
   });
 }
 
 async function handleScanReceipt(request: Request, env: Env): Promise<Response> {
+  try {
+    const sa = parseServiceAccount(env);
+    await verifyFirebaseIdToken(request, sa.project_id, env.ALLOWED_EMAILS);
+  } catch (err) {
+    return jsonResponse(
+      { error: err instanceof Error ? err.message : '認証が必要です。' },
+      401
+    );
+  }
+
   try {
     const apiKey = env.GEMINI_API_KEY;
     if (!apiKey) {
@@ -33,15 +88,40 @@ async function handleScanReceipt(request: Request, env: Env): Promise<Response> 
       );
     }
 
-    const body = (await request.json()) as ScanRequestBody;
-    if (!body.imageBase64) {
+    const body = (await request.json()) as Partial<ScanRequestBody>;
+    if (!body.imageBase64 || typeof body.imageBase64 !== 'string') {
       return jsonResponse({ error: '画像データがありません。' }, 400);
     }
+    if (body.imageBase64.length > MAX_IMAGE_BASE64_LENGTH) {
+      return jsonResponse({ error: '画像サイズが大きすぎます（上限約7.5MB）。' }, 413);
+    }
 
-    const categoryList = body.categories
-      .map((c) => `- ${c.id}: ${c.name} (${c.type})`)
+    const mimeType = (body.mimeType || 'image/jpeg').trim().toLowerCase();
+    if (!ALLOWED_RECEIPT_MIME_TYPES.has(mimeType)) {
+      return jsonResponse({ error: '対応していない画像形式です。' }, 400);
+    }
+
+    const safeCategories = Array.isArray(body.categories) ? body.categories.slice(0, 100) : [];
+    const safeTaxRates = Array.isArray(body.taxRates) ? body.taxRates.slice(0, 20) : [];
+
+    const categoryList = safeCategories
+      .map((c) => {
+        const id = sanitizePromptToken(c?.id, 40);
+        const name = sanitizePromptToken(c?.name, 40);
+        const type = c?.type === 'income' ? 'income' : 'expense';
+        return id && name ? `- ${id}: ${name} (${type})` : '';
+      })
+      .filter(Boolean)
       .join('\n');
-    const taxList = body.taxRates.map((t) => `${t.rate}% (${t.label})`).join(', ');
+
+    const taxList = safeTaxRates
+      .map((t) => {
+        const rate = Number(t?.rate);
+        const label = sanitizePromptToken(t?.label, 40);
+        return Number.isFinite(rate) ? `${rate}% (${label})` : '';
+      })
+      .filter(Boolean)
+      .join(', ');
 
     const prompt = `
 あなたは日本の確定申告および法人会計に精通したレシートOCR・自動仕訳アシスタントです。
@@ -82,7 +162,7 @@ ${categoryList}
               { text: prompt },
               {
                 inlineData: {
-                  mimeType: body.mimeType || 'image/jpeg',
+                  mimeType,
                   data: body.imageBase64,
                 },
               },
@@ -97,8 +177,7 @@ ${categoryList}
     });
 
     if (!geminiRes.ok) {
-      const errDetail = await geminiRes.text();
-      return jsonResponse({ error: `Gemini API エラー: ${errDetail}` }, 502);
+      return jsonResponse({ error: `AI解析サービスでエラーが発生しました (${geminiRes.status})` }, 502);
     }
 
     const geminiData = (await geminiRes.json()) as {
@@ -111,7 +190,11 @@ ${categoryList}
 
     return new Response(rawText, {
       status: 200,
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      },
     });
   } catch (err) {
     return jsonResponse(
@@ -124,26 +207,28 @@ ${categoryList}
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    const isApi = url.pathname.startsWith('/api/');
 
     if (url.pathname === '/api/scan-receipt' && request.method === 'POST') {
-      return handleScanReceipt(request, env);
+      return withSecurityHeaders(await handleScanReceipt(request, env), true);
     }
 
     const passkeyResponse = await handlePasskeyRequest(request, env, url.pathname);
     if (passkeyResponse) {
-      return passkeyResponse;
+      return withSecurityHeaders(passkeyResponse, true);
     }
 
     const calendarResponse = await handleCalendarRequest(request, env, url.pathname, url);
     if (calendarResponse) {
-      return calendarResponse;
+      return withSecurityHeaders(calendarResponse, true);
     }
 
     const notifyResponse = await handleNotifyRequest(request, env, url.pathname);
     if (notifyResponse) {
-      return notifyResponse;
+      return withSecurityHeaders(notifyResponse, true);
     }
 
-    return env.ASSETS.fetch(request);
+    const assetRes = await env.ASSETS.fetch(request);
+    return withSecurityHeaders(assetRes, isApi);
   },
 };

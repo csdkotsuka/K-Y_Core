@@ -19,7 +19,11 @@ interface FirestoreDocument {
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    },
   });
 }
 
@@ -84,9 +88,19 @@ export async function handleNotifyRequest(
     return null;
   }
 
+  let sa: ReturnType<typeof parseServiceAccount>;
+  let sender: { uid: string; email: string };
   try {
-    const sa = parseServiceAccount(env);
-    const sender = await verifyFirebaseIdToken(request, sa.project_id);
+    sa = parseServiceAccount(env);
+    sender = await verifyFirebaseIdToken(request, sa.project_id, env.ALLOWED_EMAILS);
+  } catch (err) {
+    return json(
+      { error: err instanceof Error ? err.message : '認証が必要です。' },
+      401
+    );
+  }
+
+  try {
     const body = (await request.json()) as {
       senderName?: string;
       text?: string;
@@ -109,8 +123,12 @@ export async function handleNotifyRequest(
     };
     const docs = docsJson.documents || [];
 
-    const title = body.senderName?.trim() || '新着メッセージ';
-    const messageBody = body.text?.trim() || '新しいメッセージが届きました';
+    const sanitizeText = (val: unknown, maxLen: number) =>
+      typeof val === 'string'
+        ? val.replace(/[\u0000-\u001F\u007F]/g, ' ').trim().slice(0, maxLen)
+        : '';
+    const title = sanitizeText(body.senderName, 50) || '新着メッセージ';
+    const messageBody = sanitizeText(body.text, 500) || '新しいメッセージが届きました';
 
     let sentCount = 0;
 

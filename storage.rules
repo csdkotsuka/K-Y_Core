@@ -1,0 +1,49 @@
+rules_version = '2';
+
+// かずひろ＆ゆうアプリ用 Firebase Storage セキュリティルール（テンプレート）
+// Firebase コンソール（Storage > ルール）に貼り付ける前に、
+// isAllowedUser() 内のメールアドレスを実際の2名のメールアドレスに変更してください。
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isAllowedUser() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && request.auth.token.email in [
+          'kazuhiro@example.com',
+          'yu@example.com'
+        ];
+    }
+
+    // レシート画像（最大 10MB、画像または PDF のみ）
+    match /receipts/{fileName} {
+      allow read: if isAllowedUser();
+      allow write: if isAllowedUser()
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*|application/pdf');
+      allow delete: if isAllowedUser();
+    }
+
+    // アルバム写真（最大 10MB、画像のみ）
+    match /album/{fileName} {
+      allow read: if isAllowedUser();
+      allow write: if isAllowedUser()
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if isAllowedUser();
+    }
+
+    // メッセージ添付ファイル（最大 20MB、HTML/SVG等のスクリプト実行可能な形式を除外）
+    match /messages/{fileName} {
+      allow read: if isAllowedUser();
+      allow write: if isAllowedUser()
+        && request.resource.size < 20 * 1024 * 1024
+        && !request.resource.contentType.matches('text/html|image/svg\\+xml|application/xhtml\\+xml');
+      allow delete: if isAllowedUser();
+    }
+
+    // その他はデフォルト拒否
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

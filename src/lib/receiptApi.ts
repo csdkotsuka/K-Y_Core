@@ -1,3 +1,4 @@
+import { auth } from './firebase';
 import type { CategoryConfig, ReceiptScanResult, TaxRateConfig } from '../types/accounting';
 
 export async function scanReceiptWithAi(params: {
@@ -6,15 +7,24 @@ export async function scanReceiptWithAi(params: {
   categories: CategoryConfig[];
   taxRates: TaxRateConfig[];
 }): Promise<ReceiptScanResult> {
+  const currentUser = auth?.currentUser;
+  if (!currentUser) {
+    throw new Error('AI解析を利用するにはログインが必要です。');
+  }
+  const idToken = await currentUser.getIdToken();
+
   const response = await fetch('/api/scan-receipt', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${idToken}`,
+    },
     body: JSON.stringify(params),
   });
 
   if (!response.ok) {
-    const errText = await response.text().catch(() => '');
-    throw new Error(errText || `AI解析エラー (${response.status})`);
+    const errData = (await response.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(errData?.error || `AI解析エラー (${response.status})`);
   }
 
   return (await response.json()) as ReceiptScanResult;

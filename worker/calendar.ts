@@ -28,7 +28,11 @@ export interface ParsedCalendarEvent {
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    },
   });
 }
 
@@ -391,6 +395,41 @@ function normalizeCalendarName(name: string): string {
   return name.trim().replace(/&/g, '＆');
 }
 
+async function getAllowedCalendars(authHeader: string): Promise<ICloudCalendarInfo[]> {
+  const allCalendars = await listICloudCalendars(authHeader);
+  return allCalendars
+    .filter((cal) =>
+      ALLOWED_CALENDAR_NAMES.includes(normalizeCalendarName(cal.name))
+    )
+    .sort(
+      (a, b) =>
+        ALLOWED_CALENDAR_NAMES.indexOf(normalizeCalendarName(a.name)) -
+        ALLOWED_CALENDAR_NAMES.indexOf(normalizeCalendarName(b.name))
+    );
+}
+
+async function assertAllowedCalendarTarget(
+  authHeader: string,
+  targetUrl: string
+): Promise<void> {
+  const parsedTarget = assertIcloudUrl(targetUrl);
+  const allowed = await getAllowedCalendars(authHeader);
+  const isAllowed = allowed.some((cal) => {
+    const calParsed = new URL(cal.url);
+    if (calParsed.origin !== parsedTarget.origin) return false;
+    const basePath = calParsed.pathname.endsWith('/')
+      ? calParsed.pathname
+      : `${calParsed.pathname}/`;
+    return (
+      parsedTarget.pathname === calParsed.pathname ||
+      parsedTarget.pathname.startsWith(basePath)
+    );
+  });
+  if (!isAllowed) {
+    throw new Error('許可されていないカレンダーへのアクセスです。');
+  }
+}
+
 interface EventInput {
   uid: string;
   title: string;
@@ -402,25 +441,49 @@ interface EventInput {
   memo?: string;
 }
 
+function sanitizeUid(uid: string): string {
+  const cleaned = uid.replace(/[\r\n\u0000-\u001F\u007F]/g, '').trim();
+  if (!cleaned || !/^[a-zA-Z0-9._@-]+$/.test(cleaned)) {
+    throw new Error('予定 UID の形式が不正です。');
+  }
+  return cleaned;
+}
+
+function assertValidYmd(dateStr: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    throw new Error('日付の形式が不正です (YYYY-MM-DD)。');
+  }
+  return dateStr;
+}
+
+function assertValidHm(timeStr: string): string {
+  if (!/^\d{2}:\d{2}$/.test(timeStr)) {
+    throw new Error('時刻の形式が不正です (HH:mm)。');
+  }
+  return timeStr;
+}
+
 function buildVEventIcs(input: EventInput): string {
-  const compactDate = input.date.replace(/-/g, '');
+  const safeUid = sanitizeUid(input.uid);
+  const safeDate = assertValidYmd(input.date);
+  const compactDate = safeDate.replace(/-/g, '');
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//KY-Core-App//CalDAV//JP',
     'BEGIN:VEVENT',
-    `UID:${input.uid}`,
+    `UID:${safeUid}`,
     `DTSTAMP:${formatNowUtcStamp()}`,
   ];
 
   if (input.allDay) {
     lines.push(`DTSTART;VALUE=DATE:${compactDate}`);
-    lines.push(`DTEND;VALUE=DATE:${addDaysToYmd(input.date, 1)}`);
+    lines.push(`DTEND;VALUE=DATE:${addDaysToYmd(safeDate, 1)}`);
   } else {
-    const startT = input.startTime || '09:00';
-    const endT = input.endTime || '10:00';
-    lines.push(`DTSTART:${toCaldavUtcTimestamp(input.date, startT)}`);
-    lines.push(`DTEND:${toCaldavUtcTimestamp(input.date, endT)}`);
+    const startT = assertValidHm(input.startTime || '09:00');
+    const endT = assertValidHm(input.endTime || '10:00');
+    lines.push(`DTSTART:${toCaldavUtcTimestamp(safeDate, startT)}`);
+    lines.push(`DTEND:${toCaldavUtcTimestamp(safeDate, endT)}`);
   }
 
   lines.push(`SUMMARY:${escapeIcsText(input.title.trim())}`);
@@ -453,7 +516,7 @@ export async function handleCalendarRequest(
 
   try {
     const sa = parseServiceAccount(env);
-    await verifyFirebaseIdToken(request, sa.project_id);
+    await verifyFirebaseIdToken(request, sa.project_id, env.ALLOWED_EMAILS);
   } catch (err) {
     return json(
       { error: err instanceof Error ? err.message : '認証が必要です。' },
@@ -466,16 +529,7 @@ export async function handleCalendarRequest(
   try {
     // 1. カレンダー一覧（指定された共有カレンダーのみ）
     if (pathname === '/api/calendar/list' && request.method === 'GET') {
-      const allCalendars = await listICloudCalendars(authHeader);
-      const calendars = allCalendars
-        .filter((cal) =>
-          ALLOWED_CALENDAR_NAMES.includes(normalizeCalendarName(cal.name))
-        )
-        .sort(
-          (a, b) =>
-            ALLOWED_CALENDAR_NAMES.indexOf(normalizeCalendarName(a.name)) -
-            ALLOWED_CALENDAR_NAMES.indexOf(normalizeCalendarName(b.name))
-        );
+      const calendars = await getAllowedCalendars(authHeader);
       return json({ calendars });
     }
 
@@ -487,7 +541,7 @@ export async function handleCalendarRequest(
       if (!calendarUrl || !year || !month) {
         return json({ error: 'calendarUrl, year, month が必要です。' }, 400);
       }
-      assertIcloudUrl(calendarUrl);
+      await assertAllowedCalendarTarget(authHeader, calendarUrl);
 
       const startDt = new Date(Date.UTC(year, month - 1, 1 - 7, 0, 0, 0));
       const endDt = new Date(Date.UTC(year, month, 1 + 7, 0, 0, 0));
@@ -559,7 +613,7 @@ export async function handleCalendarRequest(
       if (!body.calendarUrl || !body.title?.trim() || !body.date) {
         return json({ error: 'カレンダー・タイトル・日付は必須です。' }, 400);
       }
-      assertIcloudUrl(body.calendarUrl);
+      await assertAllowedCalendarTarget(authHeader, body.calendarUrl);
 
       const uid = crypto.randomUUID();
       const baseCal = body.calendarUrl.endsWith('/')
@@ -610,7 +664,7 @@ export async function handleCalendarRequest(
       if (!body.eventUrl || !body.uid || !body.title?.trim() || !body.date) {
         return json({ error: 'eventUrl・uid・タイトル・日付は必須です。' }, 400);
       }
-      assertIcloudUrl(body.eventUrl);
+      await assertAllowedCalendarTarget(authHeader, body.eventUrl);
 
       const icsBody = buildVEventIcs({
         uid: body.uid,
@@ -644,7 +698,7 @@ export async function handleCalendarRequest(
       if (!body.eventUrl) {
         return json({ error: 'eventUrl が必要です。' }, 400);
       }
-      assertIcloudUrl(body.eventUrl);
+      await assertAllowedCalendarTarget(authHeader, body.eventUrl);
 
       const delRes = await caldavFetch(body.eventUrl, authHeader, {
         method: 'DELETE',
