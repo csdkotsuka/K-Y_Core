@@ -104,8 +104,20 @@ function parseServiceAccount(env: PasskeyEnv): ServiceAccount {
 
 function getRpConfig(request: Request, env: PasskeyEnv): { rpID: string; origin: string } {
   const url = new URL(request.url);
-  const rpID = (env.WEBAUTHN_RP_ID || url.hostname).trim();
-  const origin = (env.WEBAUTHN_ORIGIN || url.origin).replace(/\/+$/, '');
+  const rawRpId = (env.WEBAUTHN_RP_ID || url.hostname).trim();
+  let rpID = rawRpId;
+  if (rawRpId.includes('://')) {
+    try {
+      rpID = new URL(rawRpId).hostname;
+    } catch {
+      rpID = rawRpId.replace(/^https?:\/\//i, '').split('/')[0].split(':')[0];
+    }
+  } else {
+    rpID = rawRpId.split('/')[0].split(':')[0];
+  }
+
+  const rawOrigin = (env.WEBAUTHN_ORIGIN || url.origin).trim().replace(/\/+$/, '');
+  const origin = rawOrigin.includes('://') ? rawOrigin : `https://${rawOrigin}`;
   return { rpID, origin };
 }
 
