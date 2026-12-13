@@ -206,7 +206,7 @@ export function ScanModal({ open, onClose, settings, onSave }: ScanModalProps) {
 
         {/* 金額・日付 */}
         <div className="grid grid-cols-2 gap-3">
-          <div>
+          <div className="min-w-0">
             <label className="mb-1.5 block text-sm font-bold text-slate-600">金額（税込）</label>
             <input
               type="number"
@@ -214,16 +214,16 @@ export function ScanModal({ open, onClose, settings, onSave }: ScanModalProps) {
               placeholder="1500"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              className="w-full rounded-2xl border border-slate-200 bg-white/80 px-4 py-3.5 text-xl font-extrabold text-slate-900 outline-none focus:border-slate-900"
+              className="w-full min-w-0 rounded-2xl border border-slate-200 bg-white/80 px-4 py-3.5 text-xl font-extrabold text-slate-900 outline-none focus:border-slate-900"
             />
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="mb-1.5 block text-sm font-bold text-slate-600">日付</label>
             <input
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full rounded-2xl border border-slate-200 bg-white/80 px-3 py-3.5 text-base font-bold text-slate-900 outline-none focus:border-slate-900"
+              className="w-full min-w-0 max-w-full appearance-none rounded-2xl border border-slate-200 bg-white/80 px-3 py-3.5 text-base font-bold text-slate-900 outline-none focus:border-slate-900"
             />
           </div>
         </div>

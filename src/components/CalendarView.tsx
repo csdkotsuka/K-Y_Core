@@ -142,7 +142,10 @@ export function CalendarView({
           )}
         </div>
 
-        <div className="grid grid-cols-7 text-center text-xs font-extrabold">
+        <div
+          className="grid gap-1 text-center text-xs font-extrabold"
+          style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}
+        >
           {WEEKDAYS.map((w, idx) => (
             <div
               key={w}
@@ -159,10 +162,13 @@ export function CalendarView({
           ))}
         </div>
 
-        <div className="mt-1 grid grid-cols-7 gap-1">
+        <div
+          className="mt-1 grid gap-1"
+          style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}
+        >
           {calendarCells.map((cell, idx) => {
             if (!cell.day || !cell.ymd) {
-              return <div key={`empty-${idx}`} className="min-h-[76px]" />;
+              return <div key={`empty-${idx}`} className="min-h-[76px] min-w-0" />;
             }
             const isSelected = cell.ymd === selectedDate;
             const isToday = cell.ymd === todayStr;
@@ -174,7 +180,7 @@ export function CalendarView({
                 key={cell.ymd}
                 type="button"
                 onClick={() => onSelectDate(cell.ymd!)}
-                className={`flex min-h-[76px] min-w-0 flex-col items-stretch justify-start overflow-hidden rounded-xl p-1 text-left transition ${
+                className={`box-border flex min-h-[76px] w-full min-w-0 flex-col items-stretch justify-start overflow-hidden rounded-xl px-0.5 py-1 text-left transition ${
                   isSelected
                     ? 'bg-slate-900 text-white shadow'
                     : isToday

@@ -15,6 +15,13 @@
     min-height: 100dvh;
     -webkit-tap-highlight-color: transparent;
   }
+
+  input[type="date"],
+  input[type="time"] {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
 }
 
 /* iOS Liquid Glass 透過サーフェス */
