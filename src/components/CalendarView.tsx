@@ -72,6 +72,92 @@ function timeToMinutes(timeStr?: string): number {
   return hh * 60 + mm;
 }
 
+interface PositionedCalendarEvent {
+  event: CalendarEvent;
+  topPx: number;
+  heightPx: number;
+  col: number;
+  colSpan: number;
+  totalCols: number;
+}
+
+function layoutDayEvents(events: CalendarEvent[]): PositionedCalendarEvent[] {
+  if (events.length === 0) return [];
+
+  const items = events
+    .map((event) => {
+      const startMin = timeToMinutes(event.startTime);
+      const rawEndMin = event.endTime ? timeToMinutes(event.endTime) : startMin + 60;
+      const durationMin = Math.max(30, rawEndMin - startMin);
+      const topPx = (startMin / 60) * HOUR_HEIGHT;
+      const heightPx = Math.max(24, (durationMin / 60) * HOUR_HEIGHT - 2);
+      const visualEndMin = startMin + Math.max(35, rawEndMin - startMin);
+      return { event, startMin, visualEndMin, topPx, heightPx };
+    })
+    .sort((a, b) => a.startMin - b.startMin || b.visualEndMin - a.visualEndMin);
+
+  const result: PositionedCalendarEvent[] = [];
+  let cluster: typeof items = [];
+  let clusterEnd = -1;
+
+  const flushCluster = () => {
+    if (cluster.length === 0) return;
+    const colEnds: number[] = [];
+    const placed: Array<{ item: (typeof items)[number]; col: number }> = [];
+
+    for (const item of cluster) {
+      let assignedCol = colEnds.findIndex((end) => end <= item.startMin);
+      if (assignedCol === -1) {
+        assignedCol = colEnds.length;
+        colEnds.push(item.visualEndMin);
+      } else {
+        colEnds[assignedCol] = item.visualEndMin;
+      }
+      placed.push({ item, col: assignedCol });
+    }
+
+    const totalCols = colEnds.length;
+    for (const p of placed) {
+      let colSpan = 1;
+      for (let nextCol = p.col + 1; nextCol < totalCols; nextCol++) {
+        const hasConflict = placed.some(
+          (other) =>
+            other.col === nextCol &&
+            other.item.startMin < p.item.visualEndMin &&
+            other.item.visualEndMin > p.item.startMin
+        );
+        if (hasConflict) break;
+        colSpan++;
+      }
+      result.push({
+        event: p.item.event,
+        topPx: p.item.topPx,
+        heightPx: p.item.heightPx,
+        col: p.col,
+        colSpan,
+        totalCols,
+      });
+    }
+
+    cluster = [];
+    clusterEnd = -1;
+  };
+
+  for (const item of items) {
+    if (cluster.length === 0 || item.startMin < clusterEnd) {
+      cluster.push(item);
+      clusterEnd = Math.max(clusterEnd, item.visualEndMin);
+    } else {
+      flushCluster();
+      cluster.push(item);
+      clusterEnd = item.visualEndMin;
+    }
+  }
+  flushCluster();
+
+  return result;
+}
+
 export function CalendarView({
   year,
   month,
@@ -528,6 +614,7 @@ export function CalendarView({
                   const timedEvents = (eventsByDate.get(wd.ymd) || []).filter(
                     (ev) => !ev.allDay
                   );
+                  const positionedEvents = layoutDayEvents(timedEvents);
                   const isSelected = wd.ymd === selectedDate;
                   return (
                     <div
@@ -546,17 +633,10 @@ export function CalendarView({
                         />
                       ))}
 
-                      {timedEvents.map((ev) => {
-                        const startMin = timeToMinutes(ev.startTime);
-                        const rawEndMin = ev.endTime
-                          ? timeToMinutes(ev.endTime)
-                          : startMin + 60;
-                        const durationMin = Math.max(30, rawEndMin - startMin);
-                        const topPx = (startMin / 60) * HOUR_HEIGHT;
-                        const heightPx = Math.max(
-                          24,
-                          (durationMin / 60) * HOUR_HEIGHT - 2
-                        );
+                      {positionedEvents.map(({ event: ev, topPx, heightPx, col, colSpan, totalCols }) => {
+                        const leftPct = (col / totalCols) * 100;
+                        const widthPct = (colSpan / totalCols) * 100;
+                        const isCompact = heightPx < 34;
 
                         return (
                           <button
@@ -570,17 +650,32 @@ export function CalendarView({
                             style={{
                               top: `${topPx}px`,
                               height: `${heightPx}px`,
-                              backgroundColor: calSoftBg,
+                              left: `calc(${leftPct}% + 2px)`,
+                              width: `calc(${widthPct}% - 4px)`,
+                              background: `linear-gradient(0deg, ${calSoftBg}, ${calSoftBg}), rgba(255, 255, 255, 0.94)`,
                               borderLeft: `3px solid ${calColor}`,
                             }}
-                            className="absolute inset-x-0.5 overflow-hidden rounded-lg px-1.5 py-0.5 text-left shadow-xs transition active:scale-[0.98]"
+                            className={`absolute overflow-hidden rounded-lg py-0.5 text-left shadow-xs ring-1 ring-white/80 transition active:scale-[0.98] ${
+                              totalCols > 1 ? 'px-1' : 'px-1.5'
+                            }`}
                           >
-                            <div className="truncate text-[10px] font-extrabold leading-tight text-slate-600">
-                              {ev.startTime || ''}
-                            </div>
-                            <div className="truncate text-[11px] font-extrabold leading-tight text-slate-900">
-                              {ev.title}
-                            </div>
+                            {isCompact ? (
+                              <div className="truncate text-[10px] font-extrabold leading-tight text-slate-900">
+                                {ev.startTime ? (
+                                  <span className="mr-1 text-slate-600">{ev.startTime}</span>
+                                ) : null}
+                                {ev.title}
+                              </div>
+                            ) : (
+                              <>
+                                <div className="truncate text-[10px] font-extrabold leading-tight text-slate-600">
+                                  {ev.startTime || ''}
+                                </div>
+                                <div className="truncate text-[11px] font-extrabold leading-tight text-slate-900">
+                                  {ev.title}
+                                </div>
+                              </>
+                            )}
                           </button>
                         );
                       })}
