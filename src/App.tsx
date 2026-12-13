@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Calculator, CheckSquare, Fingerprint, Menu } from 'lucide-react';
+import { BookOpen, Calculator, CheckSquare, Fingerprint, Menu } from 'lucide-react';
 import { BottomGlassNav, type AccountingTab } from './components/BottomGlassNav';
 import { FloatingModal } from './components/FloatingModal';
+import { GuideBottomNav } from './components/GuideBottomNav';
+import { GuideView } from './components/GuideView';
 import { HomeView } from './components/HomeView';
 import { PasskeyHubView } from './components/PasskeyHubView';
 import { ScanModal } from './components/ScanModal';
@@ -25,6 +27,7 @@ import {
   PREVIEW_TRANSACTIONS,
 } from './lib/defaults';
 import { isFirebaseConfigured } from './lib/firebase';
+import type { GuideCategory } from './lib/guideData';
 import { deleteTodo, saveTodo, subscribeTodos, updateTodo } from './lib/todoService';
 import type { AccountingSettings, AppModuleId, TransactionRecord } from './types/accounting';
 import type { TodoFilterStatus, TodoItem } from './types/todo';
@@ -53,6 +56,7 @@ export function App() {
   const [todoAssigneeFilter, setTodoAssigneeFilter] = useState<AssigneeFilter>('all');
   const [todoModalOpen, setTodoModalOpen] = useState(false);
   const [editingTodo, setEditingTodo] = useState<TodoItem | null>(null);
+  const [guideCategory, setGuideCategory] = useState<GuideCategory>('all');
 
   useEffect(() => {
     if (!isFirebaseConfigured) return;
@@ -296,6 +300,11 @@ export function App() {
               setTodoModalOpen(true);
             }}
           />
+        ) : activeModule === 'guide' ? (
+          <GuideView
+            activeCategory={guideCategory}
+            onSelectCategory={setGuideCategory}
+          />
         ) : (
           <PasskeyHubView />
         )}
@@ -319,6 +328,13 @@ export function App() {
             setTodoModalOpen(true);
           }}
           activeCount={activeTodoCount}
+        />
+      )}
+
+      {activeModule === 'guide' && (
+        <GuideBottomNav
+          activeCategory={guideCategory}
+          onSelectCategory={setGuideCategory}
         />
       )}
 
@@ -354,7 +370,9 @@ export function App() {
                 ? Calculator
                 : mod.id === 'todo'
                   ? CheckSquare
-                  : Fingerprint;
+                  : mod.id === 'guide'
+                    ? BookOpen
+                    : Fingerprint;
             return (
               <button
                 key={mod.id}

@@ -13,6 +13,11 @@ export const APP_MODULES: AppModuleMeta[] = [
     subtitle: '共有タスク・買い物・やること',
   },
   {
+    id: 'guide',
+    name: 'Mac & iPhoneガイド',
+    subtitle: 'フォルダ・ショートカット・困ったとき',
+  },
+  {
     id: 'passkey_hub',
     name: 'Passkey・連携',
     subtitle: 'WebAuthn認証・Firebase状態',
