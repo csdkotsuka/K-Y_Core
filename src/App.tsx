@@ -131,6 +131,16 @@ export function App() {
   const [pwaBannerDismissed, setPwaBannerDismissed] = useState(false);
   const [avatarRole, setAvatarRole] = useState<UserAvatarRole>('kazuhiro');
   const [avatarModalOpen, setAvatarModalOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setIsScrolled(window.scrollY > 8);
+    };
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   const showPwaInstallPrompt = useMemo(() => {
     if (pwaBannerDismissed || typeof window === 'undefined') return false;
@@ -708,9 +718,15 @@ export function App() {
   }
 
   return (
-    <div className="mx-auto min-h-dvh max-w-md px-4 pb-32 pt-4">
-      {/* ヘッダー（ハンバーガーメニュー） */}
-      <header className="mb-5 flex items-center justify-between">
+    <div className="mx-auto min-h-dvh max-w-md px-4 pb-32">
+      {/* ヘッダー（ハンバーガーメニュー・固定ヘッダー） */}
+      <header
+        className={`sticky top-0 z-30 -mx-4 mb-4 flex items-center justify-between px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] transition-all duration-200 ${
+          isScrolled
+            ? 'border-b border-white/75 bg-white/75 shadow-[0_8px_24px_-8px_rgba(15,23,42,0.16)] backdrop-blur-xl'
+            : 'bg-transparent'
+        }`}
+      >
         <div className="flex items-center gap-3">
           <button
             type="button"
