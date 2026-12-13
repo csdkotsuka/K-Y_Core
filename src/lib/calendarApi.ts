@@ -3,6 +3,7 @@ import type {
   CalendarEvent,
   CreateCalendarEventPayload,
   ICloudCalendar,
+  UpdateCalendarEventPayload,
 } from '../types/calendar';
 
 async function authFetchJson<T>(
@@ -58,6 +59,16 @@ export async function createICloudEvent(
 ): Promise<void> {
   await authFetchJson<{ created: boolean }>(user, '/api/calendar/events', {
     method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateICloudEvent(
+  user: User,
+  payload: UpdateCalendarEventPayload
+): Promise<void> {
+  await authFetchJson<{ updated: boolean }>(user, '/api/calendar/events', {
+    method: 'PUT',
     body: JSON.stringify(payload),
   });
 }

@@ -391,6 +391,49 @@ function normalizeCalendarName(name: string): string {
   return name.trim().replace(/&/g, '＆');
 }
 
+interface EventInput {
+  uid: string;
+  title: string;
+  date: string;
+  allDay: boolean;
+  startTime?: string;
+  endTime?: string;
+  location?: string;
+  memo?: string;
+}
+
+function buildVEventIcs(input: EventInput): string {
+  const compactDate = input.date.replace(/-/g, '');
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//KY-Core-App//CalDAV//JP',
+    'BEGIN:VEVENT',
+    `UID:${input.uid}`,
+    `DTSTAMP:${formatNowUtcStamp()}`,
+  ];
+
+  if (input.allDay) {
+    lines.push(`DTSTART;VALUE=DATE:${compactDate}`);
+    lines.push(`DTEND;VALUE=DATE:${addDaysToYmd(input.date, 1)}`);
+  } else {
+    const startT = input.startTime || '09:00';
+    const endT = input.endTime || '10:00';
+    lines.push(`DTSTART:${toCaldavUtcTimestamp(input.date, startT)}`);
+    lines.push(`DTEND:${toCaldavUtcTimestamp(input.date, endT)}`);
+  }
+
+  lines.push(`SUMMARY:${escapeIcsText(input.title.trim())}`);
+  if (input.location?.trim()) {
+    lines.push(`LOCATION:${escapeIcsText(input.location.trim())}`);
+  }
+  if (input.memo?.trim()) {
+    lines.push(`DESCRIPTION:${escapeIcsText(input.memo.trim())}`);
+  }
+  lines.push('END:VEVENT', 'END:VCALENDAR');
+  return lines.join('\r\n') + '\r\n';
+}
+
 export async function handleCalendarRequest(
   request: Request,
   env: CalendarEnv,
@@ -523,37 +566,17 @@ export async function handleCalendarRequest(
         ? body.calendarUrl
         : `${body.calendarUrl}/`;
       const eventUrl = `${baseCal}${uid}.ics`;
-      const compactDate = body.date.replace(/-/g, '');
+      const icsBody = buildVEventIcs({
+        uid,
+        title: body.title,
+        date: body.date,
+        allDay: body.allDay,
+        startTime: body.startTime,
+        endTime: body.endTime,
+        location: body.location,
+        memo: body.memo,
+      });
 
-      const lines = [
-        'BEGIN:VCALENDAR',
-        'VERSION:2.0',
-        'PRODID:-//KY-Core-App//CalDAV//JP',
-        'BEGIN:VEVENT',
-        `UID:${uid}`,
-        `DTSTAMP:${formatNowUtcStamp()}`,
-      ];
-
-      if (body.allDay) {
-        lines.push(`DTSTART;VALUE=DATE:${compactDate}`);
-        lines.push(`DTEND;VALUE=DATE:${addDaysToYmd(body.date, 1)}`);
-      } else {
-        const startT = body.startTime || '09:00';
-        const endT = body.endTime || '10:00';
-        lines.push(`DTSTART:${toCaldavUtcTimestamp(body.date, startT)}`);
-        lines.push(`DTEND:${toCaldavUtcTimestamp(body.date, endT)}`);
-      }
-
-      lines.push(`SUMMARY:${escapeIcsText(body.title.trim())}`);
-      if (body.location?.trim()) {
-        lines.push(`LOCATION:${escapeIcsText(body.location.trim())}`);
-      }
-      if (body.memo?.trim()) {
-        lines.push(`DESCRIPTION:${escapeIcsText(body.memo.trim())}`);
-      }
-      lines.push('END:VEVENT', 'END:VCALENDAR');
-
-      const icsBody = lines.join('\r\n') + '\r\n';
       const putRes = await caldavFetch(eventUrl, authHeader, {
         method: 'PUT',
         headers: {
@@ -568,6 +591,51 @@ export async function handleCalendarRequest(
       }
 
       return json({ created: true, href: eventUrl, uid });
+    }
+
+    // 4. 予定更新
+    if (pathname === '/api/calendar/events' && request.method === 'PUT') {
+      const body = (await request.json()) as {
+        eventUrl: string;
+        uid: string;
+        title: string;
+        date: string;
+        allDay: boolean;
+        startTime?: string;
+        endTime?: string;
+        location?: string;
+        memo?: string;
+      };
+
+      if (!body.eventUrl || !body.uid || !body.title?.trim() || !body.date) {
+        return json({ error: 'eventUrl・uid・タイトル・日付は必須です。' }, 400);
+      }
+      assertIcloudUrl(body.eventUrl);
+
+      const icsBody = buildVEventIcs({
+        uid: body.uid,
+        title: body.title,
+        date: body.date,
+        allDay: body.allDay,
+        startTime: body.startTime,
+        endTime: body.endTime,
+        location: body.location,
+        memo: body.memo,
+      });
+
+      const putRes = await caldavFetch(body.eventUrl, authHeader, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'text/calendar; charset=utf-8',
+        },
+        body: icsBody,
+      });
+
+      if (putRes.status < 200 || putRes.status >= 300) {
+        throw new Error(`予定の更新に失敗しました (${putRes.status})`);
+      }
+
+      return json({ updated: true, href: body.eventUrl });
     }
 
     // 4. 予定削除

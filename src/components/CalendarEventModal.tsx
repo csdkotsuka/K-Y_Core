@@ -1,23 +1,31 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { FloatingModal } from './FloatingModal';
-import type { CreateCalendarEventPayload } from '../types/calendar';
+import type {
+  CalendarEvent,
+  CreateCalendarEventPayload,
+  UpdateCalendarEventPayload,
+} from '../types/calendar';
 
 interface CalendarEventModalProps {
   open: boolean;
   initialDate: string;
+  initialEvent?: CalendarEvent | null;
   calendarUrl: string | null;
   calendarName?: string;
   onClose: () => void;
   onSubmit: (payload: CreateCalendarEventPayload) => Promise<void>;
+  onUpdate?: (payload: UpdateCalendarEventPayload) => Promise<void>;
 }
 
 export function CalendarEventModal({
   open,
   initialDate,
+  initialEvent,
   calendarUrl,
   calendarName,
   onClose,
   onSubmit,
+  onUpdate,
 }: CalendarEventModalProps) {
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(initialDate);
@@ -29,8 +37,19 @@ export function CalendarEventModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const isEditing = Boolean(initialEvent);
+
   useEffect(() => {
-    if (open) {
+    if (!open) return;
+    if (initialEvent) {
+      setTitle(initialEvent.title);
+      setDate(initialEvent.date);
+      setAllDay(initialEvent.allDay);
+      setStartTime(initialEvent.startTime || '10:00');
+      setEndTime(initialEvent.endTime || '11:00');
+      setLocation(initialEvent.location || '');
+      setMemo(initialEvent.memo || '');
+    } else {
       setTitle('');
       setDate(initialDate);
       setAllDay(false);
@@ -38,38 +57,62 @@ export function CalendarEventModal({
       setEndTime('11:00');
       setLocation('');
       setMemo('');
-      setError(null);
     }
-  }, [open, initialDate]);
+    setError(null);
+  }, [open, initialDate, initialEvent]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!calendarUrl || !title.trim() || submitting) return;
+    if (!title.trim() || submitting) return;
     setError(null);
     setSubmitting(true);
     try {
-      await onSubmit({
-        calendarUrl,
-        title: title.trim(),
-        date,
-        allDay,
-        startTime: allDay ? undefined : startTime,
-        endTime: allDay ? undefined : endTime,
-        location: location.trim() || undefined,
-        memo: memo.trim() || undefined,
-      });
+      if (initialEvent && onUpdate) {
+        await onUpdate({
+          eventUrl: initialEvent.href,
+          uid: initialEvent.uid,
+          title: title.trim(),
+          date,
+          allDay,
+          startTime: allDay ? undefined : startTime,
+          endTime: allDay ? undefined : endTime,
+          location: location.trim() || undefined,
+          memo: memo.trim() || undefined,
+        });
+      } else if (calendarUrl) {
+        await onSubmit({
+          calendarUrl,
+          title: title.trim(),
+          date,
+          allDay,
+          startTime: allDay ? undefined : startTime,
+          endTime: allDay ? undefined : endTime,
+          location: location.trim() || undefined,
+          memo: memo.trim() || undefined,
+        });
+      }
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : '予定の追加に失敗しました。');
+      setError(
+        err instanceof Error
+          ? err.message
+          : isEditing
+            ? '予定の更新に失敗しました。'
+            : '予定の追加に失敗しました。'
+      );
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <FloatingModal open={open} onClose={onClose} title="予定を追加">
+    <FloatingModal
+      open={open}
+      onClose={onClose}
+      title={isEditing ? '予定を編集' : '予定を追加'}
+    >
       <form onSubmit={handleSubmit} className="space-y-4">
-        {calendarName && (
+        {!isEditing && calendarName && (
           <div className="rounded-2xl bg-slate-900/5 px-3.5 py-2 text-xs font-bold text-slate-600">
             登録先: {calendarName}
           </div>
@@ -172,10 +215,14 @@ export function CalendarEventModal({
 
         <button
           type="submit"
-          disabled={submitting || !calendarUrl}
+          disabled={submitting || (!isEditing && !calendarUrl)}
           className="w-full rounded-2xl bg-slate-900 px-5 py-4 text-base font-extrabold text-white transition active:scale-[0.99] disabled:opacity-50"
         >
-          {submitting ? 'iCloud に保存中...' : '予定を追加する'}
+          {submitting
+            ? 'iCloud に保存中...'
+            : isEditing
+              ? '変更を保存する'
+              : '予定を追加する'}
         </button>
       </form>
     </FloatingModal>

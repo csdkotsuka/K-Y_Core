@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Calendar as CalendarIcon, Clock, MapPin, Trash2 } from 'lucide-react';
+import { Calendar as CalendarIcon, Clock, MapPin, Pencil, Trash2 } from 'lucide-react';
 import { FloatingModal } from './FloatingModal';
 import type { CalendarEvent, ICloudCalendar } from '../types/calendar';
 
@@ -14,6 +14,7 @@ interface CalendarViewProps {
   events: CalendarEvent[];
   loading: boolean;
   error: string | null;
+  onEditEvent: (event: CalendarEvent) => void;
   onDeleteEvent: (eventUrl: string) => Promise<void>;
 }
 
@@ -34,6 +35,7 @@ export function CalendarView({
   events,
   loading,
   error,
+  onEditEvent,
   onDeleteEvent,
 }: CalendarViewProps) {
   const [detailEvent, setDetailEvent] = useState<CalendarEvent | null>(null);
@@ -60,17 +62,22 @@ export function CalendarView({
     return cells;
   }, [year, month]);
 
-  const eventCountByDate = useMemo(() => {
-    const map = new Map<string, number>();
+  const eventsByDate = useMemo(() => {
+    const map = new Map<string, CalendarEvent[]>();
     for (const ev of events) {
-      map.set(ev.date, (map.get(ev.date) || 0) + 1);
+      const list = map.get(ev.date);
+      if (list) {
+        list.push(ev);
+      } else {
+        map.set(ev.date, [ev]);
+      }
     }
     return map;
   }, [events]);
 
   const selectedEvents = useMemo(
-    () => events.filter((ev) => ev.date === selectedDate),
-    [events, selectedDate]
+    () => eventsByDate.get(selectedDate) || [],
+    [eventsByDate, selectedDate]
   );
 
   const activeCalendar = calendars.find((c) => c.url === selectedCalendarUrl);
@@ -125,8 +132,8 @@ export function CalendarView({
       )}
 
       {/* 月間カレンダーグリッド */}
-      <section className="liquid-glass rounded-3xl p-4 sm:p-5">
-        <div className="mb-3 flex items-center justify-between">
+      <section className="liquid-glass rounded-3xl p-3 sm:p-4">
+        <div className="mb-2.5 flex items-center justify-between px-1">
           <h2 className="text-xl font-black text-slate-900">
             {year}年{month}月
           </h2>
@@ -139,7 +146,7 @@ export function CalendarView({
           {WEEKDAYS.map((w, idx) => (
             <div
               key={w}
-              className={`py-1.5 ${
+              className={`py-1 ${
                 idx === 0
                   ? 'text-rose-500'
                   : idx === 6
@@ -155,11 +162,11 @@ export function CalendarView({
         <div className="mt-1 grid grid-cols-7 gap-1">
           {calendarCells.map((cell, idx) => {
             if (!cell.day || !cell.ymd) {
-              return <div key={`empty-${idx}`} className="h-11" />;
+              return <div key={`empty-${idx}`} className="min-h-[76px]" />;
             }
             const isSelected = cell.ymd === selectedDate;
             const isToday = cell.ymd === todayStr;
-            const count = eventCountByDate.get(cell.ymd) || 0;
+            const dayEvents = eventsByDate.get(cell.ymd) || [];
             const dayOfWeek = idx % 7;
 
             return (
@@ -167,31 +174,35 @@ export function CalendarView({
                 key={cell.ymd}
                 type="button"
                 onClick={() => onSelectDate(cell.ymd!)}
-                className={`flex h-11 flex-col items-center justify-center rounded-2xl text-sm font-extrabold transition ${
+                className={`flex min-h-[76px] min-w-0 flex-col items-stretch justify-start overflow-hidden rounded-xl p-1 text-left transition ${
                   isSelected
                     ? 'bg-slate-900 text-white shadow'
                     : isToday
                       ? 'bg-sky-500/15 text-sky-900 ring-1 ring-sky-500/40'
                       : dayOfWeek === 0
-                        ? 'text-rose-600 hover:bg-white/60'
+                        ? 'bg-white/40 text-rose-600 hover:bg-white/70'
                         : dayOfWeek === 6
-                          ? 'text-sky-700 hover:bg-white/60'
-                          : 'text-slate-800 hover:bg-white/60'
+                          ? 'bg-white/40 text-sky-700 hover:bg-white/70'
+                          : 'bg-white/40 text-slate-800 hover:bg-white/70'
                 }`}
               >
-                <span>{cell.day}</span>
-                <span className="mt-0.5 flex h-1.5 items-center gap-0.5">
-                  {count > 0 && (
-                    <span
-                      className="h-1.5 w-1.5 rounded-full"
-                      style={{
-                        backgroundColor: isSelected
-                          ? '#ffffff'
-                          : activeCalendar?.color || '#0ea5e9',
-                      }}
-                    />
-                  )}
+                <span className="mb-0.5 text-center text-xs font-extrabold leading-none">
+                  {cell.day}
                 </span>
+                <div className="flex w-full min-w-0 flex-col gap-0.5">
+                  {dayEvents.map((ev) => (
+                    <div
+                      key={`${ev.uid}-${ev.date}`}
+                      className={`w-full truncate rounded px-1 py-0.5 text-[10px] font-bold leading-tight ${
+                        isSelected
+                          ? 'bg-white/20 text-white'
+                          : 'bg-slate-900/8 text-slate-800'
+                      }`}
+                    >
+                      {ev.title}
+                    </div>
+                  ))}
+                </div>
               </button>
             );
           })}
@@ -250,7 +261,7 @@ export function CalendarView({
         )}
       </section>
 
-      {/* 予定詳細・削除モーダル */}
+      {/* 予定詳細・編集・削除モーダル */}
       <FloatingModal
         open={Boolean(detailEvent)}
         onClose={() => setDetailEvent(null)}
@@ -275,15 +286,30 @@ export function CalendarView({
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={handleDelete}
-              disabled={deleting}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-rose-500/10 px-4 py-3.5 text-base font-extrabold text-rose-700 transition active:scale-[0.99] disabled:opacity-50"
-            >
-              <Trash2 className="h-5 w-5" />
-              {deleting ? '削除中...' : 'この予定を iCloud から削除'}
-            </button>
+            <div className="space-y-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  const target = detailEvent;
+                  setDetailEvent(null);
+                  onEditEvent(target);
+                }}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 py-3.5 text-base font-extrabold text-white transition active:scale-[0.99]"
+              >
+                <Pencil className="h-4 w-4" />
+                この予定を編集
+              </button>
+
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={deleting}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-rose-500/10 px-4 py-3.5 text-base font-extrabold text-rose-700 transition active:scale-[0.99] disabled:opacity-50"
+              >
+                <Trash2 className="h-5 w-5" />
+                {deleting ? '削除中...' : 'この予定を iCloud から削除'}
+              </button>
+            </div>
           </div>
         )}
       </FloatingModal>

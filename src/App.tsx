@@ -36,12 +36,18 @@ import {
   deleteICloudEvent,
   fetchICloudCalendars,
   fetchICloudEvents,
+  updateICloudEvent,
 } from './lib/calendarApi';
 import { auth, isFirebaseConfigured } from './lib/firebase';
 import type { GuideCategory } from './lib/guideData';
 import { deleteTodo, saveTodo, subscribeTodos, updateTodo } from './lib/todoService';
 import type { AccountingSettings, AppModuleId, TransactionRecord } from './types/accounting';
-import type { CalendarEvent, CreateCalendarEventPayload, ICloudCalendar } from './types/calendar';
+import type {
+  CalendarEvent,
+  CreateCalendarEventPayload,
+  ICloudCalendar,
+  UpdateCalendarEventPayload,
+} from './types/calendar';
 import type { TodoFilterStatus, TodoItem } from './types/todo';
 
 const MODULE_PATHS: Record<AppModuleId, string> = {
@@ -130,6 +136,7 @@ export function App() {
   const [calendarLoading, setCalendarLoading] = useState(false);
   const [calendarError, setCalendarError] = useState<string | null>(null);
   const [calendarModalOpen, setCalendarModalOpen] = useState(false);
+  const [editingCalendarEvent, setEditingCalendarEvent] = useState<CalendarEvent | null>(null);
 
   useEffect(() => {
     if (!isFirebaseConfigured || !auth) {
@@ -387,6 +394,12 @@ export function App() {
     await refreshCalendarEvents(payload.calendarUrl, calYear, calMonth);
   };
 
+  const handleUpdateCalendarEvent = async (payload: UpdateCalendarEventPayload) => {
+    if (!authUser || !selectedCalendarUrl) return;
+    await updateICloudEvent(authUser, payload);
+    await refreshCalendarEvents(selectedCalendarUrl, calYear, calMonth);
+  };
+
   const handleDeleteCalendarEvent = async (eventUrl: string) => {
     if (!authUser || !selectedCalendarUrl) return;
     await deleteICloudEvent(authUser, eventUrl);
@@ -511,6 +524,10 @@ export function App() {
             events={calendarEvents}
             loading={calendarLoading}
             error={calendarError}
+            onEditEvent={(ev) => {
+              setEditingCalendarEvent(ev);
+              setCalendarModalOpen(true);
+            }}
             onDeleteEvent={handleDeleteCalendarEvent}
           />
         ) : activeModule === 'guide' ? (
@@ -548,7 +565,10 @@ export function App() {
         <CalendarBottomNav
           onPrevMonth={handleCalPrevMonth}
           onNextMonth={handleCalNextMonth}
-          onOpenAdd={() => setCalendarModalOpen(true)}
+          onOpenAdd={() => {
+            setEditingCalendarEvent(null);
+            setCalendarModalOpen(true);
+          }}
           onRefresh={() => {
             if (selectedCalendarUrl) {
               void refreshCalendarEvents(selectedCalendarUrl, calYear, calMonth);
@@ -564,14 +584,19 @@ export function App() {
         />
       )}
 
-      {/* iCloud カレンダー予定追加モーダル */}
+      {/* iCloud カレンダー予定追加・編集モーダル */}
       <CalendarEventModal
         open={calendarModalOpen}
         initialDate={calSelectedDate}
+        initialEvent={editingCalendarEvent}
         calendarUrl={selectedCalendarUrl}
         calendarName={calendars.find((c) => c.url === selectedCalendarUrl)?.name}
-        onClose={() => setCalendarModalOpen(false)}
+        onClose={() => {
+          setCalendarModalOpen(false);
+          setEditingCalendarEvent(null);
+        }}
         onSubmit={handleCreateCalendarEvent}
+        onUpdate={handleUpdateCalendarEvent}
       />
 
       {/* ToDo追加・編集モーダル */}

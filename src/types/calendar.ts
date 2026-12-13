@@ -28,3 +28,15 @@ export interface CreateCalendarEventPayload {
   location?: string;
   memo?: string;
 }
+
+export interface UpdateCalendarEventPayload {
+  eventUrl: string;
+  uid: string;
+  title: string;
+  date: string;
+  allDay: boolean;
+  startTime?: string;
+  endTime?: string;
+  location?: string;
+  memo?: string;
+}
