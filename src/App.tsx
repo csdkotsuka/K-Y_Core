@@ -9,6 +9,8 @@ import {
   Images,
   Menu,
   MessageCircle,
+  Share,
+  X,
 } from 'lucide-react';
 import { AlbumBottomNav, type AlbumFilter } from './components/AlbumBottomNav';
 import { AlbumUploadModal } from './components/AlbumUploadModal';
@@ -108,6 +110,17 @@ export function App() {
     getModuleFromPathname(window.location.pathname)
   );
   const [menuOpen, setMenuOpen] = useState(false);
+  const [pwaBannerDismissed, setPwaBannerDismissed] = useState(false);
+
+  const showPwaInstallPrompt = useMemo(() => {
+    if (pwaBannerDismissed || typeof window === 'undefined') return false;
+    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    if (!isMobile) return false;
+    const isStandalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      Boolean((window.navigator as { standalone?: boolean }).standalone);
+    return !isStandalone;
+  }, [pwaBannerDismissed]);
 
   const navigateModule = (mod: AppModuleId) => {
     setActiveModule(mod);
@@ -628,6 +641,33 @@ export function App() {
           </button>
         )}
       </header>
+
+      {/* PWA（ホーム画面に追加）案内バナー：スマホの通常ブラウザ時のみ表示 */}
+      {showPwaInstallPrompt && (
+        <div className="mb-4 rounded-3xl border border-sky-200/80 bg-sky-500/10 p-4 backdrop-blur-md">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-sky-500/20 text-sky-800">
+              <Share className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-black text-slate-900">
+                ホーム画面に追加してアプリとして使おう
+              </div>
+              <p className="mt-1 text-xs font-bold leading-relaxed text-slate-600">
+                通知を受け取るために、下の共有ボタン（□に↑）から「ホーム画面に追加」して、追加されたアイコンから開いてね！
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPwaBannerDismissed(true)}
+              aria-label="案内を閉じる"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-900/5"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* メインコンテンツ */}
       <main>
