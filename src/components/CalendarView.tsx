@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calendar as CalendarIcon,
   Clock,
@@ -30,12 +30,16 @@ interface CalendarViewProps {
 }
 
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+const HOURS = Array.from({ length: 24 }, (_, i) => i);
+const HOUR_HEIGHT = 44; // 1時間 = 44px
 
 function formatYmd(y: number, m: number, d: number): string {
   return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 
-function getWeekDates(baseYmd: string): Array<{ ymd: string; day: number; month: number; weekdayIdx: number }> {
+function getWeekDates(
+  baseYmd: string
+): Array<{ ymd: string; day: number; month: number; weekdayIdx: number }> {
   const [y, m, d] = baseYmd.split('-').map(Number);
   const base = new Date(y, m - 1, d);
   const sunday = new Date(base);
@@ -53,6 +57,13 @@ function getWeekDates(baseYmd: string): Array<{ ymd: string; day: number; month:
     });
   }
   return result;
+}
+
+function timeToMinutes(timeStr?: string): number {
+  if (!timeStr) return 9 * 60;
+  const [hh, mm] = timeStr.split(':').map(Number);
+  if (Number.isNaN(hh) || Number.isNaN(mm)) return 9 * 60;
+  return hh * 60 + mm;
 }
 
 export function CalendarView({
@@ -73,6 +84,13 @@ export function CalendarView({
 }: CalendarViewProps) {
   const [detailEvent, setDetailEvent] = useState<CalendarEvent | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const weekScrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (viewMode === 'week' && weekScrollRef.current) {
+      weekScrollRef.current.scrollTop = 7 * HOUR_HEIGHT;
+    }
+  }, [viewMode]);
 
   const todayStr = useMemo(() => {
     const now = new Date();
@@ -291,27 +309,39 @@ export function CalendarView({
             </div>
           </>
         ) : (
-          <div className="space-y-2">
-            {weekDays.map((wd) => {
-              const isSelected = wd.ymd === selectedDate;
-              const isToday = wd.ymd === todayStr;
-              const dayEvents = eventsByDate.get(wd.ymd) || [];
-              return (
-                <div
-                  key={wd.ymd}
-                  onClick={() => onSelectDate(wd.ymd)}
-                  className={`cursor-pointer rounded-2xl p-3 transition ${
-                    isSelected
-                      ? 'bg-slate-900/5 ring-2 ring-slate-900'
-                      : isToday
-                        ? 'bg-sky-500/10 ring-1 ring-sky-500/30'
-                        : 'bg-white/55'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`text-sm font-black ${
+          <div
+            ref={weekScrollRef}
+            className="max-h-[480px] overflow-auto rounded-2xl border border-slate-900/10 bg-white/50"
+          >
+            <div className="min-w-[660px]">
+              {/* 曜日ヘッダー＋終日予定（縦スクロール時に上部固定） */}
+              <div
+                className="sticky top-0 z-20 grid border-b border-slate-900/10 bg-white/95 backdrop-blur"
+                style={{ gridTemplateColumns: '48px repeat(7, minmax(84px, 1fr))' }}
+              >
+                <div className="sticky left-0 z-30 flex items-center justify-center border-r border-slate-900/10 bg-white/95 text-[10px] font-extrabold text-slate-400">
+                  終日
+                </div>
+                {weekDays.map((wd) => {
+                  const isToday = wd.ymd === todayStr;
+                  const isSelected = wd.ymd === selectedDate;
+                  const allDayEvents = (eventsByDate.get(wd.ymd) || []).filter(
+                    (ev) => ev.allDay
+                  );
+                  return (
+                    <div
+                      key={`head-${wd.ymd}`}
+                      onClick={() => onSelectDate(wd.ymd)}
+                      className={`cursor-pointer border-r border-slate-900/10 p-1.5 last:border-r-0 ${
+                        isSelected
+                          ? 'bg-slate-900/5'
+                          : isToday
+                            ? 'bg-sky-500/10'
+                            : ''
+                      }`}
+                    >
+                      <div
+                        className={`text-center text-xs font-black ${
                           wd.weekdayIdx === 0
                             ? 'text-rose-600'
                             : wd.weekdayIdx === 6
@@ -320,48 +350,118 @@ export function CalendarView({
                         }`}
                       >
                         {wd.month}/{wd.day}（{WEEKDAYS[wd.weekdayIdx]}）
-                      </span>
-                      {isToday && (
-                        <span className="rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-extrabold text-sky-900">
-                          今日
-                        </span>
+                      </div>
+                      {allDayEvents.length > 0 && (
+                        <div className="mt-1 space-y-0.5">
+                          {allDayEvents.map((ev) => (
+                            <button
+                              key={`${ev.uid}-allday`}
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onSelectDate(wd.ymd);
+                                setDetailEvent(ev);
+                              }}
+                              style={{
+                                backgroundColor: calSoftBg,
+                                borderLeft: `2px solid ${calColor}`,
+                              }}
+                              className="block w-full truncate rounded px-1 py-0.5 text-left text-[10px] font-bold text-slate-900"
+                            >
+                              {ev.title}
+                            </button>
+                          ))}
+                        </div>
                       )}
                     </div>
-                    <span className="text-xs font-bold text-slate-400">
-                      {dayEvents.length > 0 ? `${dayEvents.length}件` : ''}
-                    </span>
-                  </div>
+                  );
+                })}
+              </div>
 
-                  {dayEvents.length > 0 && (
-                    <div className="mt-2 space-y-1.5">
-                      {dayEvents.map((ev) => (
-                        <button
-                          key={`${ev.uid}-${ev.date}`}
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onSelectDate(wd.ymd);
-                            setDetailEvent(ev);
-                          }}
-                          style={{
-                            backgroundColor: calSoftBg,
-                            borderLeft: `3px solid ${calColor}`,
-                          }}
-                          className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition active:scale-[0.99]"
-                        >
-                          <span className="truncate text-sm font-extrabold text-slate-900">
-                            {ev.title}
-                          </span>
-                          <span className="shrink-0 text-xs font-bold text-slate-600">
-                            {ev.allDay ? '終日' : ev.startTime || ''}
-                          </span>
-                        </button>
-                      ))}
+              {/* 24時間タイムライン本体 */}
+              <div
+                className="relative grid"
+                style={{ gridTemplateColumns: '48px repeat(7, minmax(84px, 1fr))' }}
+              >
+                {/* 左端の時刻列（横スクロール時に左固定） */}
+                <div className="sticky left-0 z-10 border-r border-slate-900/10 bg-white/90 backdrop-blur">
+                  {HOURS.map((h) => (
+                    <div
+                      key={`hour-${h}`}
+                      style={{ height: `${HOUR_HEIGHT}px` }}
+                      className="border-b border-slate-900/5 pr-1.5 pt-0.5 text-right text-[10px] font-bold text-slate-400"
+                    >
+                      {String(h).padStart(2, '0')}:00
                     </div>
-                  )}
+                  ))}
                 </div>
-              );
-            })}
+
+                {/* 日〜土の7列 */}
+                {weekDays.map((wd) => {
+                  const timedEvents = (eventsByDate.get(wd.ymd) || []).filter(
+                    (ev) => !ev.allDay
+                  );
+                  const isSelected = wd.ymd === selectedDate;
+                  return (
+                    <div
+                      key={`col-${wd.ymd}`}
+                      onClick={() => onSelectDate(wd.ymd)}
+                      className={`relative border-r border-slate-900/10 last:border-r-0 ${
+                        isSelected ? 'bg-slate-900/[0.03]' : ''
+                      }`}
+                      style={{ height: `${HOURS.length * HOUR_HEIGHT}px` }}
+                    >
+                      {HOURS.map((h) => (
+                        <div
+                          key={`grid-${wd.ymd}-${h}`}
+                          style={{ height: `${HOUR_HEIGHT}px` }}
+                          className="border-b border-slate-900/5"
+                        />
+                      ))}
+
+                      {timedEvents.map((ev) => {
+                        const startMin = timeToMinutes(ev.startTime);
+                        const rawEndMin = ev.endTime
+                          ? timeToMinutes(ev.endTime)
+                          : startMin + 60;
+                        const durationMin = Math.max(30, rawEndMin - startMin);
+                        const topPx = (startMin / 60) * HOUR_HEIGHT;
+                        const heightPx = Math.max(
+                          24,
+                          (durationMin / 60) * HOUR_HEIGHT - 2
+                        );
+
+                        return (
+                          <button
+                            key={`${ev.uid}-${ev.date}`}
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSelectDate(wd.ymd);
+                              setDetailEvent(ev);
+                            }}
+                            style={{
+                              top: `${topPx}px`,
+                              height: `${heightPx}px`,
+                              backgroundColor: calSoftBg,
+                              borderLeft: `3px solid ${calColor}`,
+                            }}
+                            className="absolute inset-x-0.5 overflow-hidden rounded-lg px-1.5 py-0.5 text-left shadow-xs transition active:scale-[0.98]"
+                          >
+                            <div className="truncate text-[10px] font-extrabold leading-tight text-slate-600">
+                              {ev.startTime || ''}
+                            </div>
+                            <div className="truncate text-[11px] font-extrabold leading-tight text-slate-900">
+                              {ev.title}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         )}
       </section>
