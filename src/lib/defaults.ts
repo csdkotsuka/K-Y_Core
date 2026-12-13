@@ -13,6 +13,11 @@ export const APP_MODULES: AppModuleMeta[] = [
     subtitle: '共有タスク・買い物・やること',
   },
   {
+    id: 'calendar',
+    name: 'カレンダー',
+    subtitle: 'iCloudカレンダー共有・予定管理',
+  },
+  {
     id: 'guide',
     name: 'Mac & iPhoneガイド',
     subtitle: 'フォルダ・ショートカット・困ったとき',

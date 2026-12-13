@@ -1,7 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { BookOpen, Calculator, CheckSquare, Fingerprint, Menu } from 'lucide-react';
+import { BookOpen, Calculator, Calendar, CheckSquare, Fingerprint, Menu } from 'lucide-react';
 import { BottomGlassNav, type AccountingTab } from './components/BottomGlassNav';
+import { CalendarBottomNav } from './components/CalendarBottomNav';
+import { CalendarEventModal } from './components/CalendarEventModal';
+import { CalendarView } from './components/CalendarView';
 import { FloatingModal } from './components/FloatingModal';
 import { GuideBottomNav } from './components/GuideBottomNav';
 import { GuideView } from './components/GuideView';
@@ -28,15 +31,23 @@ import {
   PREVIEW_TODOS,
   PREVIEW_TRANSACTIONS,
 } from './lib/defaults';
+import {
+  createICloudEvent,
+  deleteICloudEvent,
+  fetchICloudCalendars,
+  fetchICloudEvents,
+} from './lib/calendarApi';
 import { auth, isFirebaseConfigured } from './lib/firebase';
 import type { GuideCategory } from './lib/guideData';
 import { deleteTodo, saveTodo, subscribeTodos, updateTodo } from './lib/todoService';
 import type { AccountingSettings, AppModuleId, TransactionRecord } from './types/accounting';
+import type { CalendarEvent, CreateCalendarEventPayload, ICloudCalendar } from './types/calendar';
 import type { TodoFilterStatus, TodoItem } from './types/todo';
 
 const MODULE_PATHS: Record<AppModuleId, string> = {
   accounting: '/',
   todo: '/todo',
+  calendar: '/calendar',
   guide: '/guide',
   passkey_hub: '/passkey',
 };
@@ -44,6 +55,7 @@ const MODULE_PATHS: Record<AppModuleId, string> = {
 function getModuleFromPathname(pathname: string): AppModuleId {
   const clean = pathname.replace(/\/+$/, '') || '/';
   if (clean === '/todo') return 'todo';
+  if (clean === '/calendar') return 'calendar';
   if (clean === '/guide') return 'guide';
   if (clean === '/passkey') return 'passkey_hub';
   return 'accounting';
@@ -103,6 +115,21 @@ export function App() {
   const [todoModalOpen, setTodoModalOpen] = useState(false);
   const [editingTodo, setEditingTodo] = useState<TodoItem | null>(null);
   const [guideCategory, setGuideCategory] = useState<GuideCategory>('all');
+
+  const [calYear, setCalYear] = useState(now.getFullYear());
+  const [calMonth, setCalMonth] = useState(now.getMonth() + 1);
+  const [calSelectedDate, setCalSelectedDate] = useState(() => {
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  });
+  const [calendars, setCalendars] = useState<ICloudCalendar[]>([]);
+  const [selectedCalendarUrl, setSelectedCalendarUrl] = useState<string | null>(null);
+  const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
+  const [calendarLoading, setCalendarLoading] = useState(false);
+  const [calendarError, setCalendarError] = useState<string | null>(null);
+  const [calendarModalOpen, setCalendarModalOpen] = useState(false);
 
   useEffect(() => {
     if (!isFirebaseConfigured || !auth) {
@@ -280,6 +307,92 @@ export function App() {
     setTodos((prev) => prev.filter((t) => t.id !== id));
   };
 
+  const refreshCalendarEvents = useCallback(
+    async (calUrl: string, y: number, m: number) => {
+      if (!authUser) return;
+      setCalendarLoading(true);
+      setCalendarError(null);
+      try {
+        const evs = await fetchICloudEvents(authUser, calUrl, y, m);
+        setCalendarEvents(evs);
+      } catch (err) {
+        setCalendarError(
+          err instanceof Error ? err.message : 'カレンダーの予定取得に失敗しました。'
+        );
+      } finally {
+        setCalendarLoading(false);
+      }
+    },
+    [authUser]
+  );
+
+  useEffect(() => {
+    if (!isFirebaseConfigured || !authUser || activeModule !== 'calendar') return;
+    if (calendars.length > 0) return;
+
+    let cancelled = false;
+    setCalendarLoading(true);
+    setCalendarError(null);
+    void (async () => {
+      try {
+        const list = await fetchICloudCalendars(authUser);
+        if (cancelled) return;
+        setCalendars(list);
+        if (list.length > 0 && !selectedCalendarUrl) {
+          const preferred =
+            list.find((c) => /共有|ファミリー|family|shared/i.test(c.name)) || list[0];
+          setSelectedCalendarUrl(preferred.url);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setCalendarError(
+            err instanceof Error ? err.message : 'iCloud カレンダーの読み込みに失敗しました。'
+          );
+        }
+      } finally {
+        if (!cancelled) setCalendarLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authUser, activeModule, calendars.length, selectedCalendarUrl]);
+
+  useEffect(() => {
+    if (!isFirebaseConfigured || !authUser || activeModule !== 'calendar') return;
+    if (!selectedCalendarUrl) return;
+    void refreshCalendarEvents(selectedCalendarUrl, calYear, calMonth);
+  }, [authUser, activeModule, selectedCalendarUrl, calYear, calMonth, refreshCalendarEvents]);
+
+  const handleCalPrevMonth = () => {
+    const nextY = calMonth === 1 ? calYear - 1 : calYear;
+    const nextM = calMonth === 1 ? 12 : calMonth - 1;
+    setCalYear(nextY);
+    setCalMonth(nextM);
+    setCalSelectedDate(`${nextY}-${String(nextM).padStart(2, '0')}-01`);
+  };
+
+  const handleCalNextMonth = () => {
+    const nextY = calMonth === 12 ? calYear + 1 : calYear;
+    const nextM = calMonth === 12 ? 1 : calMonth + 1;
+    setCalYear(nextY);
+    setCalMonth(nextM);
+    setCalSelectedDate(`${nextY}-${String(nextM).padStart(2, '0')}-01`);
+  };
+
+  const handleCreateCalendarEvent = async (payload: CreateCalendarEventPayload) => {
+    if (!authUser) return;
+    await createICloudEvent(authUser, payload);
+    await refreshCalendarEvents(payload.calendarUrl, calYear, calMonth);
+  };
+
+  const handleDeleteCalendarEvent = async (eventUrl: string) => {
+    if (!authUser || !selectedCalendarUrl) return;
+    await deleteICloudEvent(authUser, eventUrl);
+    await refreshCalendarEvents(selectedCalendarUrl, calYear, calMonth);
+  };
+
   const currentModuleMeta = APP_MODULES.find((m) => m.id === activeModule);
 
   if (isFirebaseConfigured && !authReady) {
@@ -386,6 +499,20 @@ export function App() {
               setTodoModalOpen(true);
             }}
           />
+        ) : activeModule === 'calendar' ? (
+          <CalendarView
+            year={calYear}
+            month={calMonth}
+            selectedDate={calSelectedDate}
+            onSelectDate={setCalSelectedDate}
+            calendars={calendars}
+            selectedCalendarUrl={selectedCalendarUrl}
+            onSelectCalendar={setSelectedCalendarUrl}
+            events={calendarEvents}
+            loading={calendarLoading}
+            error={calendarError}
+            onDeleteEvent={handleDeleteCalendarEvent}
+          />
         ) : activeModule === 'guide' ? (
           <GuideView
             activeCategory={guideCategory}
@@ -417,12 +544,35 @@ export function App() {
         />
       )}
 
+      {activeModule === 'calendar' && (
+        <CalendarBottomNav
+          onPrevMonth={handleCalPrevMonth}
+          onNextMonth={handleCalNextMonth}
+          onOpenAdd={() => setCalendarModalOpen(true)}
+          onRefresh={() => {
+            if (selectedCalendarUrl) {
+              void refreshCalendarEvents(selectedCalendarUrl, calYear, calMonth);
+            }
+          }}
+        />
+      )}
+
       {activeModule === 'guide' && (
         <GuideBottomNav
           activeCategory={guideCategory}
           onSelectCategory={setGuideCategory}
         />
       )}
+
+      {/* iCloud カレンダー予定追加モーダル */}
+      <CalendarEventModal
+        open={calendarModalOpen}
+        initialDate={calSelectedDate}
+        calendarUrl={selectedCalendarUrl}
+        calendarName={calendars.find((c) => c.url === selectedCalendarUrl)?.name}
+        onClose={() => setCalendarModalOpen(false)}
+        onSubmit={handleCreateCalendarEvent}
+      />
 
       {/* ToDo追加・編集モーダル */}
       <TodoModal
@@ -456,9 +606,11 @@ export function App() {
                 ? Calculator
                 : mod.id === 'todo'
                   ? CheckSquare
-                  : mod.id === 'guide'
-                    ? BookOpen
-                    : Fingerprint;
+                  : mod.id === 'calendar'
+                    ? Calendar
+                    : mod.id === 'guide'
+                      ? BookOpen
+                      : Fingerprint;
             return (
               <button
                 key={mod.id}

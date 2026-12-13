@@ -1,6 +1,7 @@
-import { handlePasskeyRequest, type PasskeyEnv } from './passkey';
+import { handleCalendarRequest, type CalendarEnv } from './calendar';
+import { handlePasskeyRequest } from './passkey';
 
-interface Env extends PasskeyEnv {
+interface Env extends CalendarEnv {
   ASSETS: {
     fetch: (request: Request) => Promise<Response>;
   };
@@ -130,6 +131,11 @@ export default {
     const passkeyResponse = await handlePasskeyRequest(request, env, url.pathname);
     if (passkeyResponse) {
       return passkeyResponse;
+    }
+
+    const calendarResponse = await handleCalendarRequest(request, env, url.pathname, url);
+    if (calendarResponse) {
+      return calendarResponse;
     }
 
     return env.ASSETS.fetch(request);

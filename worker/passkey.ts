@@ -87,7 +87,11 @@ function base64UrlToUint8Array(base64url: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-function parseServiceAccount(env: PasskeyEnv): ServiceAccount {
+export function parseServiceAccount(env: PasskeyEnv): {
+  project_id: string;
+  client_email: string;
+  private_key: string;
+} {
   if (!env.FIREBASE_SERVICE_ACCOUNT_JSON) {
     throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON が設定されていません。');
   }
@@ -158,7 +162,7 @@ function extractClientChallenge(response: { response: { clientDataJSON: string }
   return clientData.challenge;
 }
 
-async function verifyFirebaseIdToken(
+export async function verifyFirebaseIdToken(
   request: Request,
   projectId: string
 ): Promise<{ uid: string; email: string }> {
