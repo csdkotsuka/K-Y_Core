@@ -4,6 +4,7 @@ import {
   Fingerprint,
   LogOut,
   Plus,
+  RefreshCw,
   Trash2,
   UserCheck,
 } from 'lucide-react';
@@ -24,6 +25,7 @@ export function PasskeyHubView({ user }: PasskeyHubViewProps) {
   const [passkeys, setPasskeys] = useState<PasskeySummary[]>([]);
   const [loadingList, setLoadingList] = useState(false);
   const [registering, setRegistering] = useState(false);
+  const [updatingApp, setUpdatingApp] = useState(false);
   const [labelInput, setLabelInput] = useState('');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -86,8 +88,50 @@ export function PasskeyHubView({ user }: PasskeyHubViewProps) {
     await signOut(auth);
   };
 
+  const handleRefreshApp = async () => {
+    if (updatingApp) return;
+    setUpdatingApp(true);
+    try {
+      if ('serviceWorker' in navigator) {
+        const registrations = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(registrations.map((reg) => reg.update().catch(() => undefined)));
+      }
+      if ('caches' in window) {
+        const cacheNames = await caches.keys();
+        await Promise.all(cacheNames.map((name) => caches.delete(name)));
+      }
+    } catch {
+      // キャッシュ削除に失敗してもリロードを実行する
+    }
+    window.location.reload();
+  };
+
   return (
     <div className="space-y-5">
+      <section className="liquid-glass rounded-3xl p-6">
+        <div className="flex items-center gap-3">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-700">
+            <RefreshCw className={`h-6 w-6 ${updatingApp ? 'animate-spin' : ''}`} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-lg font-extrabold text-slate-900">アプリの更新</h3>
+            <div className="text-xs font-bold text-slate-500">
+              最新バージョンを再読み込みします
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => void handleRefreshApp()}
+          disabled={updatingApp}
+          className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 py-3.5 text-base font-extrabold text-white transition active:scale-[0.99] disabled:opacity-50"
+        >
+          <RefreshCw className={`h-5 w-5 ${updatingApp ? 'animate-spin' : ''}`} />
+          {updatingApp ? '更新中...' : 'アプリを最新に更新する'}
+        </button>
+      </section>
+
       {isFirebaseConfigured && user && (
         <section className="liquid-glass rounded-3xl p-6">
           <div className="flex items-center gap-3">

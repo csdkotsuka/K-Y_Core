@@ -34,8 +34,8 @@ export const APP_MODULES: AppModuleMeta[] = [
   },
   {
     id: 'passkey_hub',
-    name: 'Passkey・連携',
-    subtitle: 'WebAuthn認証・Firebase状態',
+    name: '設定',
+    subtitle: 'Passkey・ログアウト・アプリ更新',
   },
 ];
 

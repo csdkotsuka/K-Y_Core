@@ -412,7 +412,7 @@ export function CalendarView({
             <button
               type="button"
               onClick={() => onChangeViewMode('month')}
-              className={`rounded-full px-3 py-1 text-xs font-extrabold transition ${
+              className={`rounded-full px-3.5 py-2 text-xs font-extrabold transition ${
                 viewMode === 'month'
                   ? 'bg-slate-900 text-white shadow-sm'
                   : 'text-slate-600'
@@ -423,7 +423,7 @@ export function CalendarView({
             <button
               type="button"
               onClick={() => onChangeViewMode('week')}
-              className={`rounded-full px-3 py-1 text-xs font-extrabold transition ${
+              className={`rounded-full px-3.5 py-2 text-xs font-extrabold transition ${
                 viewMode === 'week'
                   ? 'bg-slate-900 text-white shadow-sm'
                   : 'text-slate-600'
@@ -500,6 +500,13 @@ export function CalendarView({
                       {dayEvents.map((ev) => (
                         <div
                           key={`${ev.uid}-${ev.date}`}
+                          onClick={(e) => {
+                            if (dayEvents.length === 1) {
+                              e.stopPropagation();
+                              onSelectDate(cell.ymd!);
+                              setDetailEvent(ev);
+                            }
+                          }}
                           style={
                             !isSelected
                               ? {

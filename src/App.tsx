@@ -5,10 +5,10 @@ import {
   Calculator,
   Calendar,
   CheckSquare,
-  Fingerprint,
   Images,
   Menu,
   MessageCircle,
+  Settings,
   Share,
   X,
 } from 'lucide-react';
@@ -931,7 +931,7 @@ export function App() {
             }}
             className="w-full rounded-2xl bg-slate-900/10 px-4 py-3 text-sm font-extrabold text-slate-800 transition active:scale-[0.99]"
           >
-            Passkey・ログアウト設定を開く
+            Passkey・ログアウト・アプリ更新（設定を開く）
           </button>
         </div>
       </FloatingModal>
@@ -1003,7 +1003,7 @@ export function App() {
                         ? MessageCircle
                         : mod.id === 'guide'
                           ? BookOpen
-                          : Fingerprint;
+                          : Settings;
             return (
               <button
                 key={mod.id}
