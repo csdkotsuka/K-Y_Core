@@ -73,6 +73,11 @@ import {
 } from './lib/messageService';
 import { registerPushToken, triggerPushNotify } from './lib/pushClient';
 import { deleteTodo, saveTodo, subscribeTodos, updateTodo } from './lib/todoService';
+import {
+  fetchUserAvatarRole,
+  saveUserAvatarRole,
+  type UserAvatarRole,
+} from './lib/userProfileService';
 import type { AccountingSettings, AppModuleId, TransactionRecord } from './types/accounting';
 import type { PhotoItem } from './types/album';
 import type {
@@ -111,6 +116,8 @@ export function App() {
   );
   const [menuOpen, setMenuOpen] = useState(false);
   const [pwaBannerDismissed, setPwaBannerDismissed] = useState(false);
+  const [avatarRole, setAvatarRole] = useState<UserAvatarRole>('kazuhiro');
+  const [avatarModalOpen, setAvatarModalOpen] = useState(false);
 
   const showPwaInstallPrompt = useMemo(() => {
     if (pwaBannerDismissed || typeof window === 'undefined') return false;
@@ -235,15 +242,18 @@ export function App() {
     let cancelled = false;
     void (async () => {
       try {
-        const [loadedRecords, loadedSettings, loadedNotifSettings] = await Promise.all([
-          fetchTransactions(),
-          fetchSettings(),
-          fetchNotificationSettings(authUser.uid),
-        ]);
+        const [loadedRecords, loadedSettings, loadedNotifSettings, loadedAvatarRole] =
+          await Promise.all([
+            fetchTransactions(),
+            fetchSettings(),
+            fetchNotificationSettings(authUser.uid),
+            fetchUserAvatarRole(authUser),
+          ]);
         if (!cancelled) {
           setRecords(loadedRecords);
           setSettings(loadedSettings);
           setNotificationSettings(loadedNotifSettings);
+          setAvatarRole(loadedAvatarRole);
         }
         if (
           typeof window !== 'undefined' &&
@@ -594,6 +604,14 @@ export function App() {
     await saveNotificationSettings(authUser.uid, next);
   };
 
+  const handleSelectAvatarRole = async (role: UserAvatarRole) => {
+    setAvatarRole(role);
+    setAvatarModalOpen(false);
+    if (authUser) {
+      await saveUserAvatarRole(authUser.uid, role);
+    }
+  };
+
   const currentModuleMeta = APP_MODULES.find((m) => m.id === activeModule);
 
   if (isFirebaseConfigured && !authReady) {
@@ -631,13 +649,26 @@ export function App() {
           </div>
         </div>
 
-        {!isFirebaseConfigured && (
+        {!isFirebaseConfigured ? (
           <button
             type="button"
             onClick={() => navigateModule('passkey_hub')}
             className="rounded-full bg-amber-500/15 px-3 py-1.5 text-xs font-extrabold text-amber-900"
           >
             プレビュー中
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setAvatarModalOpen(true)}
+            aria-label="ログイン中のユーザーアイコン"
+            className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-white shadow-md transition active:scale-95"
+          >
+            <img
+              src={avatarRole === 'yu' ? '/avatar-yu.png' : '/avatar-kazuhiro.png'}
+              alt={avatarRole === 'yu' ? '裕子' : '和宏'}
+              className="h-full w-full object-cover"
+            />
           </button>
         )}
       </header>
@@ -846,6 +877,62 @@ export function App() {
           onSelectCategory={setGuideCategory}
         />
       )}
+
+      {/* アバター・アカウント切替モーダル */}
+      <FloatingModal
+        open={avatarModalOpen}
+        onClose={() => setAvatarModalOpen(false)}
+        title="ログイン中のアイコン"
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => void handleSelectAvatarRole('kazuhiro')}
+              className={`flex flex-col items-center gap-2 rounded-2xl p-4 transition ${
+                avatarRole === 'kazuhiro'
+                  ? 'bg-slate-900 text-white shadow'
+                  : 'bg-slate-900/5 text-slate-800'
+              }`}
+            >
+              <img
+                src="/avatar-kazuhiro.png"
+                alt="和宏"
+                className="h-16 w-16 rounded-full border-2 border-white bg-white object-cover"
+              />
+              <span className="text-sm font-extrabold">かずひろ</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleSelectAvatarRole('yu')}
+              className={`flex flex-col items-center gap-2 rounded-2xl p-4 transition ${
+                avatarRole === 'yu'
+                  ? 'bg-slate-900 text-white shadow'
+                  : 'bg-slate-900/5 text-slate-800'
+              }`}
+            >
+              <img
+                src="/avatar-yu.png"
+                alt="裕子"
+                className="h-16 w-16 rounded-full border-2 border-white bg-white object-cover"
+              />
+              <span className="text-sm font-extrabold">ゆうこ</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setAvatarModalOpen(false);
+              navigateModule('passkey_hub');
+            }}
+            className="w-full rounded-2xl bg-slate-900/10 px-4 py-3 text-sm font-extrabold text-slate-800 transition active:scale-[0.99]"
+          >
+            Passkey・ログアウト設定を開く
+          </button>
+        </div>
+      </FloatingModal>
 
       {/* アルバム写真アップロードモーダル */}
       <AlbumUploadModal
