@@ -385,6 +385,12 @@ function formatNowUtcStamp(): string {
   );
 }
 
+const ALLOWED_CALENDAR_NAMES = ['フォーデイズ', '和宏＆裕子', 'ネオファミリー'];
+
+function normalizeCalendarName(name: string): string {
+  return name.trim().replace(/&/g, '＆');
+}
+
 export async function handleCalendarRequest(
   request: Request,
   env: CalendarEnv,
@@ -415,9 +421,18 @@ export async function handleCalendarRequest(
   const authHeader = `Basic ${btoa(`${env.ICLOUD_APPLE_ID.trim()}:${env.ICLOUD_APP_PASSWORD.trim()}`)}`;
 
   try {
-    // 1. カレンダー一覧
+    // 1. カレンダー一覧（指定された共有カレンダーのみ）
     if (pathname === '/api/calendar/list' && request.method === 'GET') {
-      const calendars = await listICloudCalendars(authHeader);
+      const allCalendars = await listICloudCalendars(authHeader);
+      const calendars = allCalendars
+        .filter((cal) =>
+          ALLOWED_CALENDAR_NAMES.includes(normalizeCalendarName(cal.name))
+        )
+        .sort(
+          (a, b) =>
+            ALLOWED_CALENDAR_NAMES.indexOf(normalizeCalendarName(a.name)) -
+            ALLOWED_CALENDAR_NAMES.indexOf(normalizeCalendarName(b.name))
+        );
       return json({ calendars });
     }
 
