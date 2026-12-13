@@ -766,6 +766,8 @@ export function App() {
             onSelectDate={setCalSelectedDate}
             viewMode={calendarViewMode}
             onChangeViewMode={setCalendarViewMode}
+            onPrev={handleCalPrev}
+            onNext={handleCalNext}
             calendars={calendars}
             selectedCalendarUrl={selectedCalendarUrl}
             onSelectCalendar={setSelectedCalendarUrl}

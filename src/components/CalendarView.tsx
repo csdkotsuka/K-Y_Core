@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type TouchEvent as ReactTouchEvent } from 'react';
 import {
   Calendar as CalendarIcon,
   Clock,
@@ -21,6 +21,8 @@ interface CalendarViewProps {
   onSelectDate: (date: string) => void;
   viewMode: CalendarViewMode;
   onChangeViewMode: (mode: CalendarViewMode) => void;
+  onPrev: () => void;
+  onNext: () => void;
   calendars: ICloudCalendar[];
   selectedCalendarUrl: string | null;
   onSelectCalendar: (url: string) => void;
@@ -77,6 +79,8 @@ export function CalendarView({
   onSelectDate,
   viewMode,
   onChangeViewMode,
+  onPrev,
+  onNext,
   calendars,
   selectedCalendarUrl,
   onSelectCalendar,
@@ -91,13 +95,116 @@ export function CalendarView({
   const [detailEvent, setDetailEvent] = useState<CalendarEvent | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [previewPhoto, setPreviewPhoto] = useState<PhotoItem | null>(null);
+  const [dragOffsetX, setDragOffsetX] = useState(0);
   const weekScrollRef = useRef<HTMLDivElement | null>(null);
+  const swipeRef = useRef<{
+    active: boolean;
+    startX: number;
+    startY: number;
+    startTime: number;
+    axis: 'none' | 'x' | 'y';
+    inWeekScroll: boolean;
+    startScrollLeft: number;
+    maxScrollLeft: number;
+  }>({
+    active: false,
+    startX: 0,
+    startY: 0,
+    startTime: 0,
+    axis: 'none',
+    inWeekScroll: false,
+    startScrollLeft: 0,
+    maxScrollLeft: 0,
+  });
 
   useEffect(() => {
     if (viewMode === 'week' && weekScrollRef.current) {
       weekScrollRef.current.scrollTop = 7 * HOUR_HEIGHT;
     }
   }, [viewMode]);
+
+  const resetSwipe = () => {
+    swipeRef.current.active = false;
+    swipeRef.current.axis = 'none';
+    setDragOffsetX(0);
+  };
+
+  const handleTouchStart = (e: ReactTouchEvent<HTMLElement>) => {
+    if (e.touches.length !== 1) {
+      resetSwipe();
+      return;
+    }
+    const touch = e.touches[0];
+    const weekEl = weekScrollRef.current;
+    const inWeekScroll = Boolean(
+      viewMode === 'week' && weekEl && weekEl.contains(e.target as Node)
+    );
+    swipeRef.current = {
+      active: true,
+      startX: touch.clientX,
+      startY: touch.clientY,
+      startTime: Date.now(),
+      axis: 'none',
+      inWeekScroll,
+      startScrollLeft: weekEl ? weekEl.scrollLeft : 0,
+      maxScrollLeft: weekEl ? weekEl.scrollWidth - weekEl.clientWidth : 0,
+    };
+  };
+
+  const handleTouchMove = (e: ReactTouchEvent<HTMLElement>) => {
+    const state = swipeRef.current;
+    if (!state.active || e.touches.length !== 1) return;
+
+    const touch = e.touches[0];
+    const dx = touch.clientX - state.startX;
+    const dy = touch.clientY - state.startY;
+
+    if (state.axis === 'none') {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+
+      if (Math.abs(dy) >= Math.abs(dx)) {
+        state.axis = 'y';
+        return;
+      }
+
+      if (state.inWeekScroll && state.maxScrollLeft > 2) {
+        const canSwipePrev = dx > 0 && state.startScrollLeft <= 2;
+        const canSwipeNext = dx < 0 && state.startScrollLeft >= state.maxScrollLeft - 2;
+        if (!canSwipePrev && !canSwipeNext) {
+          state.axis = 'y';
+          return;
+        }
+      }
+
+      state.axis = 'x';
+    }
+
+    if (state.axis === 'x') {
+      const clamped = Math.max(-48, Math.min(48, dx * 0.35));
+      setDragOffsetX(clamped);
+    }
+  };
+
+  const handleTouchEnd = (e: ReactTouchEvent<HTMLElement>) => {
+    const state = swipeRef.current;
+    if (!state.active) return;
+
+    if (state.axis === 'x' && e.changedTouches.length > 0) {
+      const dx = e.changedTouches[0].clientX - state.startX;
+      const elapsed = Math.max(1, Date.now() - state.startTime);
+      const velocity = Math.abs(dx) / elapsed;
+
+      if (Math.abs(dx) >= 48 || (Math.abs(dx) >= 28 && velocity >= 0.35)) {
+        if (dx < 0) {
+          onNext();
+        } else {
+          onPrev();
+        }
+      }
+    }
+
+    resetSwipe();
+  };
 
   const todayStr = useMemo(() => {
     const now = new Date();
@@ -197,7 +304,13 @@ export function CalendarView({
       )}
 
       {/* カレンダーカード（月間 / 週間） */}
-      <section className="liquid-glass rounded-3xl p-3 sm:p-4">
+      <section
+        className="liquid-glass overflow-hidden rounded-3xl p-3 sm:p-4"
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={resetSwipe}
+      >
         <div className="mb-3 flex items-center justify-between gap-2 px-1">
           <div className="flex items-center gap-2">
             <h2 className="text-xl font-black text-slate-900">
@@ -235,6 +348,13 @@ export function CalendarView({
           </div>
         </div>
 
+        <div
+          className={viewMode === 'month' ? 'touch-pan-y' : undefined}
+          style={{
+            transform: dragOffsetX !== 0 ? `translateX(${dragOffsetX}px)` : undefined,
+            transition: dragOffsetX === 0 ? 'transform 180ms ease-out' : 'none',
+          }}
+        >
         {viewMode === 'month' ? (
           <>
             <div
@@ -471,6 +591,7 @@ export function CalendarView({
             </div>
           </div>
         )}
+        </div>
       </section>
 
       {/* 選択日の予定一覧（月間表示時に表示） */}
