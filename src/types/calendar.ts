@@ -16,6 +16,9 @@ export interface CalendarEvent {
   allDay: boolean;
   location?: string;
   memo?: string;
+  calendarUrl?: string;
+  calendarColor?: string;
+  calendarName?: string;
 }
 
 export interface CreateCalendarEventPayload {

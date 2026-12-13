@@ -217,7 +217,7 @@ export function App() {
     return `${y}-${m}-${d}`;
   });
   const [calendars, setCalendars] = useState<ICloudCalendar[]>([]);
-  const [selectedCalendarUrl, setSelectedCalendarUrl] = useState<string | null>(null);
+  const [visibleCalendarUrls, setVisibleCalendarUrls] = useState<string[]>([]);
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
   const [calendarLoading, setCalendarLoading] = useState(false);
   const [calendarError, setCalendarError] = useState<string | null>(null);
@@ -523,13 +523,32 @@ export function App() {
   };
 
   const refreshCalendarEvents = useCallback(
-    async (calUrl: string, y: number, m: number) => {
+    async (targetCalendars: ICloudCalendar[], y: number, m: number) => {
       if (!authUser) return;
+      if (targetCalendars.length === 0) {
+        setCalendarEvents([]);
+        return;
+      }
       setCalendarLoading(true);
       setCalendarError(null);
       try {
-        const evs = await fetchICloudEvents(authUser, calUrl, y, m);
-        setCalendarEvents(evs);
+        const perCalEvents = await Promise.all(
+          targetCalendars.map(async (cal) => {
+            const evs = await fetchICloudEvents(authUser, cal.url, y, m);
+            return evs.map((ev) => ({
+              ...ev,
+              calendarUrl: cal.url,
+              calendarColor: cal.color,
+              calendarName: cal.name,
+            }));
+          })
+        );
+        const merged = perCalEvents.flat().sort((a, b) => {
+          if (a.date !== b.date) return a.date.localeCompare(b.date);
+          if (a.allDay !== b.allDay) return a.allDay ? -1 : 1;
+          return (a.startTime || '').localeCompare(b.startTime || '');
+        });
+        setCalendarEvents(merged);
       } catch (err) {
         setCalendarError(
           err instanceof Error ? err.message : 'カレンダーの予定取得に失敗しました。'
@@ -553,10 +572,8 @@ export function App() {
         const list = await fetchICloudCalendars(authUser);
         if (cancelled) return;
         setCalendars(list);
-        if (list.length > 0 && !selectedCalendarUrl) {
-          const preferred =
-            list.find((c) => /和宏[＆&]裕子/.test(c.name)) || list[0];
-          setSelectedCalendarUrl(preferred.url);
+        if (list.length > 0) {
+          setVisibleCalendarUrls(list.map((c) => c.url));
         }
       } catch (err) {
         if (!cancelled) {
@@ -572,13 +589,35 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [authUser, activeModule, calendars.length, selectedCalendarUrl]);
+  }, [authUser, activeModule, calendars.length]);
 
   useEffect(() => {
     if (!isFirebaseConfigured || !authUser || activeModule !== 'calendar') return;
-    if (!selectedCalendarUrl) return;
-    void refreshCalendarEvents(selectedCalendarUrl, calYear, calMonth);
-  }, [authUser, activeModule, selectedCalendarUrl, calYear, calMonth, refreshCalendarEvents]);
+    if (calendars.length === 0) return;
+    void refreshCalendarEvents(calendars, calYear, calMonth);
+  }, [authUser, activeModule, calendars, calYear, calMonth, refreshCalendarEvents]);
+
+  const handleToggleCalendar = (url: string) => {
+    setVisibleCalendarUrls((prev) =>
+      prev.includes(url) ? prev.filter((u) => u !== url) : [...prev, url]
+    );
+  };
+
+  const visibleCalendarEvents = useMemo(
+    () =>
+      calendarEvents.filter(
+        (ev) => !ev.calendarUrl || visibleCalendarUrls.includes(ev.calendarUrl)
+      ),
+    [calendarEvents, visibleCalendarUrls]
+  );
+
+  const defaultCreateCalendarUrl = useMemo(() => {
+    const preferred = calendars.find((c) => /和宏[＆&]裕子/.test(c.name));
+    if (preferred && visibleCalendarUrls.includes(preferred.url)) {
+      return preferred.url;
+    }
+    return visibleCalendarUrls[0] || preferred?.url || calendars[0]?.url || null;
+  }, [calendars, visibleCalendarUrls]);
 
   const shiftSelectedWeek = (deltaDays: number) => {
     const [y, m, d] = calSelectedDate.split('-').map(Number);
@@ -620,19 +659,22 @@ export function App() {
   const handleCreateCalendarEvent = async (payload: CreateCalendarEventPayload) => {
     if (!authUser) return;
     await createICloudEvent(authUser, payload);
-    await refreshCalendarEvents(payload.calendarUrl, calYear, calMonth);
+    setVisibleCalendarUrls((prev) =>
+      prev.includes(payload.calendarUrl) ? prev : [...prev, payload.calendarUrl]
+    );
+    await refreshCalendarEvents(calendars, calYear, calMonth);
   };
 
   const handleUpdateCalendarEvent = async (payload: UpdateCalendarEventPayload) => {
-    if (!authUser || !selectedCalendarUrl) return;
+    if (!authUser) return;
     await updateICloudEvent(authUser, payload);
-    await refreshCalendarEvents(selectedCalendarUrl, calYear, calMonth);
+    await refreshCalendarEvents(calendars, calYear, calMonth);
   };
 
   const handleDeleteCalendarEvent = async (eventUrl: string) => {
-    if (!authUser || !selectedCalendarUrl) return;
+    if (!authUser) return;
     await deleteICloudEvent(authUser, eventUrl);
-    await refreshCalendarEvents(selectedCalendarUrl, calYear, calMonth);
+    await refreshCalendarEvents(calendars, calYear, calMonth);
   };
 
   const handleUploadPhotos = async (params: {
@@ -880,9 +922,9 @@ export function App() {
             onPrev={handleCalPrev}
             onNext={handleCalNext}
             calendars={calendars}
-            selectedCalendarUrl={selectedCalendarUrl}
-            onSelectCalendar={setSelectedCalendarUrl}
-            events={calendarEvents}
+            visibleCalendarUrls={visibleCalendarUrls}
+            onToggleCalendar={handleToggleCalendar}
+            events={visibleCalendarEvents}
             loading={calendarLoading}
             error={calendarError}
             photos={photos}
@@ -970,8 +1012,8 @@ export function App() {
             setCalendarModalOpen(true);
           }}
           onRefresh={() => {
-            if (selectedCalendarUrl) {
-              void refreshCalendarEvents(selectedCalendarUrl, calYear, calMonth);
+            if (calendars.length > 0) {
+              void refreshCalendarEvents(calendars, calYear, calMonth);
             }
           }}
         />
@@ -1076,8 +1118,8 @@ export function App() {
         open={calendarModalOpen}
         initialDate={calSelectedDate}
         initialEvent={editingCalendarEvent}
-        calendarUrl={selectedCalendarUrl}
-        calendarName={calendars.find((c) => c.url === selectedCalendarUrl)?.name}
+        calendars={calendars}
+        defaultCalendarUrl={defaultCreateCalendarUrl}
         onClose={() => {
           setCalendarModalOpen(false);
           setEditingCalendarEvent(null);

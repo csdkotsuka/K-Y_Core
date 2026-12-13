@@ -3,6 +3,7 @@ import { FloatingModal } from './FloatingModal';
 import type {
   CalendarEvent,
   CreateCalendarEventPayload,
+  ICloudCalendar,
   UpdateCalendarEventPayload,
 } from '../types/calendar';
 
@@ -10,8 +11,8 @@ interface CalendarEventModalProps {
   open: boolean;
   initialDate: string;
   initialEvent?: CalendarEvent | null;
-  calendarUrl: string | null;
-  calendarName?: string;
+  calendars: ICloudCalendar[];
+  defaultCalendarUrl: string | null;
   onClose: () => void;
   onSubmit: (payload: CreateCalendarEventPayload) => Promise<void>;
   onUpdate?: (payload: UpdateCalendarEventPayload) => Promise<void>;
@@ -21,8 +22,8 @@ export function CalendarEventModal({
   open,
   initialDate,
   initialEvent,
-  calendarUrl,
-  calendarName,
+  calendars,
+  defaultCalendarUrl,
   onClose,
   onSubmit,
   onUpdate,
@@ -34,6 +35,7 @@ export function CalendarEventModal({
   const [endTime, setEndTime] = useState('11:00');
   const [location, setLocation] = useState('');
   const [memo, setMemo] = useState('');
+  const [targetCalendarUrl, setTargetCalendarUrl] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,6 +51,7 @@ export function CalendarEventModal({
       setEndTime(initialEvent.endTime || '11:00');
       setLocation(initialEvent.location || '');
       setMemo(initialEvent.memo || '');
+      setTargetCalendarUrl(initialEvent.calendarUrl || defaultCalendarUrl || '');
     } else {
       setTitle('');
       setDate(initialDate);
@@ -57,9 +60,10 @@ export function CalendarEventModal({
       setEndTime('11:00');
       setLocation('');
       setMemo('');
+      setTargetCalendarUrl(defaultCalendarUrl || calendars[0]?.url || '');
     }
     setError(null);
-  }, [open, initialDate, initialEvent]);
+  }, [open, initialDate, initialEvent, defaultCalendarUrl, calendars]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -79,9 +83,9 @@ export function CalendarEventModal({
           location: location.trim() || undefined,
           memo: memo.trim() || undefined,
         });
-      } else if (calendarUrl) {
+      } else if (targetCalendarUrl) {
         await onSubmit({
-          calendarUrl,
+          calendarUrl: targetCalendarUrl,
           title: title.trim(),
           date,
           allDay,
@@ -112,9 +116,32 @@ export function CalendarEventModal({
       title={isEditing ? '予定を編集' : '予定を追加'}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        {!isEditing && calendarName && (
-          <div className="rounded-2xl bg-slate-900/5 px-3.5 py-2 text-xs font-bold text-slate-600">
-            登録先: {calendarName}
+        {!isEditing && calendars.length > 0 && (
+          <div>
+            <div className="mb-1.5 text-xs font-extrabold text-slate-500">登録先カレンダー</div>
+            <div className="flex flex-wrap gap-2">
+              {calendars.map((cal) => {
+                const selected = cal.url === targetCalendarUrl;
+                return (
+                  <button
+                    key={cal.id}
+                    type="button"
+                    onClick={() => setTargetCalendarUrl(cal.url)}
+                    className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
+                      selected
+                        ? 'bg-slate-900 text-white shadow-sm'
+                        : 'bg-slate-900/5 text-slate-700'
+                    }`}
+                  >
+                    <span
+                      className="h-2.5 w-2.5 rounded-full"
+                      style={{ backgroundColor: cal.color }}
+                    />
+                    {cal.name}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
 
@@ -215,7 +242,7 @@ export function CalendarEventModal({
 
         <button
           type="submit"
-          disabled={submitting || (!isEditing && !calendarUrl)}
+          disabled={submitting || (!isEditing && !targetCalendarUrl)}
           className="w-full rounded-2xl bg-slate-900 px-5 py-4 text-base font-extrabold text-white transition active:scale-[0.99] disabled:opacity-50"
         >
           {submitting

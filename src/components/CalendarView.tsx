@@ -24,8 +24,8 @@ interface CalendarViewProps {
   onPrev: () => void;
   onNext: () => void;
   calendars: ICloudCalendar[];
-  selectedCalendarUrl: string | null;
-  onSelectCalendar: (url: string) => void;
+  visibleCalendarUrls: string[];
+  onToggleCalendar: (url: string) => void;
   events: CalendarEvent[];
   loading: boolean;
   error: string | null;
@@ -158,6 +158,10 @@ function layoutDayEvents(events: CalendarEvent[]): PositionedCalendarEvent[] {
   return result;
 }
 
+function getSafeCalColor(color?: string): string {
+  return color && /^#[0-9a-fA-F]{6}$/.test(color) ? color : '#0ea5e9';
+}
+
 export function CalendarView({
   year,
   month,
@@ -168,8 +172,8 @@ export function CalendarView({
   onPrev,
   onNext,
   calendars,
-  selectedCalendarUrl,
-  onSelectCalendar,
+  visibleCalendarUrls,
+  onToggleCalendar,
   events,
   loading,
   error,
@@ -333,13 +337,6 @@ export function CalendarView({
     [eventsByDate, selectedDate]
   );
 
-  const activeCalendar = calendars.find((c) => c.url === selectedCalendarUrl);
-  const calColor =
-    activeCalendar?.color && /^#[0-9a-fA-F]{6}$/.test(activeCalendar.color)
-      ? activeCalendar.color
-      : '#0ea5e9';
-  const calSoftBg = `${calColor}22`;
-
   const handleDelete = async () => {
     if (!detailEvent || deleting) return;
     setDeleting(true);
@@ -353,25 +350,37 @@ export function CalendarView({
 
   return (
     <div className="space-y-4">
-      {/* カレンダー選択ピル */}
+      {/* カレンダー表示切り替えピル（複数選択・色分け） */}
       {calendars.length > 0 && (
         <div className="flex gap-2 overflow-x-auto pb-1">
           {calendars.map((cal) => {
-            const active = cal.url === selectedCalendarUrl;
+            const active = visibleCalendarUrls.includes(cal.url);
+            const safeColor = getSafeCalColor(cal.color);
             return (
               <button
                 key={cal.id}
                 type="button"
-                onClick={() => onSelectCalendar(cal.url)}
-                className={`flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-sm font-extrabold transition ${
+                aria-pressed={active}
+                onClick={() => onToggleCalendar(cal.url)}
+                style={
                   active
-                    ? 'bg-slate-900 text-white shadow'
-                    : 'liquid-glass-pill text-slate-800'
+                    ? {
+                        backgroundColor: `${safeColor}20`,
+                        borderColor: safeColor,
+                      }
+                    : undefined
+                }
+                className={`flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-extrabold transition active:scale-95 ${
+                  active
+                    ? 'text-slate-900 shadow-xs'
+                    : 'border-slate-200/80 bg-white/45 text-slate-400 opacity-75'
                 }`}
               >
                 <span
-                  className="h-2.5 w-2.5 rounded-full"
-                  style={{ backgroundColor: cal.color }}
+                  className="h-2.5 w-2.5 rounded-full transition"
+                  style={{
+                    backgroundColor: active ? safeColor : '#cbd5e1',
+                  }}
                 />
                 {cal.name}
               </button>
@@ -497,31 +506,36 @@ export function CalendarView({
                       {cell.day}
                     </span>
                     <div className="flex w-full min-w-0 flex-col gap-0.5">
-                      {dayEvents.map((ev) => (
-                        <div
-                          key={`${ev.uid}-${ev.date}`}
-                          onClick={(e) => {
-                            if (dayEvents.length === 1) {
-                              e.stopPropagation();
-                              onSelectDate(cell.ymd!);
-                              setDetailEvent(ev);
+                      {dayEvents.map((ev) => {
+                        const evColor = getSafeCalColor(ev.calendarColor);
+                        return (
+                          <div
+                            key={`${ev.calendarUrl || ''}-${ev.uid}-${ev.date}`}
+                            onClick={(e) => {
+                              if (dayEvents.length === 1) {
+                                e.stopPropagation();
+                                onSelectDate(cell.ymd!);
+                                setDetailEvent(ev);
+                              }
+                            }}
+                            style={
+                              !isSelected
+                                ? {
+                                    backgroundColor: `${evColor}22`,
+                                    borderLeft: `2px solid ${evColor}`,
+                                  }
+                                : {
+                                    borderLeft: `2px solid ${evColor}`,
+                                  }
                             }
-                          }}
-                          style={
-                            !isSelected
-                              ? {
-                                  backgroundColor: calSoftBg,
-                                  borderLeft: `2px solid ${calColor}`,
-                                }
-                              : undefined
-                          }
-                          className={`w-full truncate rounded px-1 py-0.5 text-[10px] font-bold leading-tight ${
-                            isSelected ? 'bg-white/20 text-white' : 'text-slate-900'
-                          }`}
-                        >
-                          {ev.title}
-                        </div>
-                      ))}
+                            className={`w-full truncate rounded px-1 py-0.5 text-[10px] font-bold leading-tight ${
+                              isSelected ? 'bg-white/20 text-white' : 'text-slate-900'
+                            }`}
+                          >
+                            {ev.title}
+                          </div>
+                        );
+                      })}
                     </div>
                   </button>
                 );
@@ -573,24 +587,27 @@ export function CalendarView({
                       </div>
                       {allDayEvents.length > 0 && (
                         <div className="mt-1 space-y-0.5">
-                          {allDayEvents.map((ev) => (
-                            <button
-                              key={`${ev.uid}-allday`}
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onSelectDate(wd.ymd);
-                                setDetailEvent(ev);
-                              }}
-                              style={{
-                                backgroundColor: calSoftBg,
-                                borderLeft: `2px solid ${calColor}`,
-                              }}
-                              className="block w-full truncate rounded px-1 py-0.5 text-left text-[10px] font-bold text-slate-900"
-                            >
-                              {ev.title}
-                            </button>
-                          ))}
+                          {allDayEvents.map((ev) => {
+                            const evColor = getSafeCalColor(ev.calendarColor);
+                            return (
+                              <button
+                                key={`${ev.calendarUrl || ''}-${ev.uid}-allday`}
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onSelectDate(wd.ymd);
+                                  setDetailEvent(ev);
+                                }}
+                                style={{
+                                  backgroundColor: `${evColor}22`,
+                                  borderLeft: `2px solid ${evColor}`,
+                                }}
+                                className="block w-full truncate rounded px-1 py-0.5 text-left text-[10px] font-bold text-slate-900"
+                              >
+                                {ev.title}
+                              </button>
+                            );
+                          })}
                         </div>
                       )}
                     </div>
@@ -644,10 +661,12 @@ export function CalendarView({
                         const leftPct = (col / totalCols) * 100;
                         const widthPct = (colSpan / totalCols) * 100;
                         const isCompact = heightPx < 34;
+                        const evColor = getSafeCalColor(ev.calendarColor);
+                        const evSoftBg = `${evColor}22`;
 
                         return (
                           <button
-                            key={`${ev.uid}-${ev.date}`}
+                            key={`${ev.calendarUrl || ''}-${ev.uid}-${ev.date}`}
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
@@ -659,8 +678,8 @@ export function CalendarView({
                               height: `${heightPx}px`,
                               left: `calc(${leftPct}% + 2px)`,
                               width: `calc(${widthPct}% - 4px)`,
-                              background: `linear-gradient(0deg, ${calSoftBg}, ${calSoftBg}), rgba(255, 255, 255, 0.94)`,
-                              borderLeft: `3px solid ${calColor}`,
+                              background: `linear-gradient(0deg, ${evSoftBg}, ${evSoftBg}), rgba(255, 255, 255, 0.94)`,
+                              borderLeft: `3px solid ${evColor}`,
                             }}
                             className={`absolute overflow-hidden rounded-lg py-0.5 text-left shadow-xs ring-1 ring-white/80 transition active:scale-[0.98] ${
                               totalCols > 1 ? 'px-1' : 'px-1.5'
@@ -712,39 +731,51 @@ export function CalendarView({
             </div>
           ) : (
             <ul className="space-y-2.5">
-              {selectedEvents.map((ev) => (
-                <li key={`${ev.uid}-${ev.date}`}>
-                  <button
-                    type="button"
-                    onClick={() => setDetailEvent(ev)}
-                    style={{
-                      backgroundColor: calSoftBg,
-                      borderLeft: `4px solid ${calColor}`,
-                    }}
-                    className="flex w-full items-start gap-3 rounded-2xl p-4 text-left transition active:scale-[0.99]"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="text-base font-extrabold text-slate-900">
-                        {ev.title}
-                      </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold text-slate-600">
-                        <span className="flex items-center gap-1">
-                          <Clock className="h-3.5 w-3.5" />
-                          {ev.allDay
-                            ? '終日'
-                            : `${ev.startTime || ''}${ev.endTime ? ` 〜 ${ev.endTime}` : ''}`}
-                        </span>
-                        {ev.location && (
+              {selectedEvents.map((ev) => {
+                const evColor = getSafeCalColor(ev.calendarColor);
+                return (
+                  <li key={`${ev.calendarUrl || ''}-${ev.uid}-${ev.date}`}>
+                    <button
+                      type="button"
+                      onClick={() => setDetailEvent(ev)}
+                      style={{
+                        backgroundColor: `${evColor}22`,
+                        borderLeft: `4px solid ${evColor}`,
+                      }}
+                      className="flex w-full items-start gap-3 rounded-2xl p-4 text-left transition active:scale-[0.99]"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="text-base font-extrabold text-slate-900">
+                          {ev.title}
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold text-slate-600">
                           <span className="flex items-center gap-1">
-                            <MapPin className="h-3.5 w-3.5" />
-                            {ev.location}
+                            <Clock className="h-3.5 w-3.5" />
+                            {ev.allDay
+                              ? '終日'
+                              : `${ev.startTime || ''}${ev.endTime ? ` 〜 ${ev.endTime}` : ''}`}
                           </span>
-                        )}
+                          {ev.calendarName && (
+                            <span className="inline-flex items-center gap-1">
+                              <span
+                                className="h-2 w-2 rounded-full"
+                                style={{ backgroundColor: evColor }}
+                              />
+                              {ev.calendarName}
+                            </span>
+                          )}
+                          {ev.location && (
+                            <span className="flex items-center gap-1">
+                              <MapPin className="h-3.5 w-3.5" />
+                              {ev.location}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  </button>
-                </li>
-              ))}
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>
@@ -758,7 +789,18 @@ export function CalendarView({
       >
         {detailEvent && (
           <div className="space-y-4">
-            <div className="text-xl font-black text-slate-900">{detailEvent.title}</div>
+            <div className="space-y-1.5">
+              {detailEvent.calendarName && (
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-slate-900/5 px-3 py-1 text-xs font-extrabold text-slate-700">
+                  <span
+                    className="h-2.5 w-2.5 rounded-full"
+                    style={{ backgroundColor: getSafeCalColor(detailEvent.calendarColor) }}
+                  />
+                  {detailEvent.calendarName}
+                </div>
+              )}
+              <div className="text-xl font-black text-slate-900">{detailEvent.title}</div>
+            </div>
             <div className="space-y-1.5 text-sm font-bold text-slate-600">
               <div>日付: {detailEvent.date.replace(/-/g, '/')}</div>
               <div>
