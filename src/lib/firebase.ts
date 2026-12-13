@@ -1,5 +1,5 @@
 import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
-import { getAuth, inMemoryPersistence, setPersistence, type Auth } from 'firebase/auth';
+import { getAuth, browserLocalPersistence, setPersistence, type Auth } from 'firebase/auth';
 import { initializeFirestore, memoryLocalCache, type Firestore } from 'firebase/firestore';
 import { getStorage, type FirebaseStorage } from 'firebase/storage';
 
@@ -27,8 +27,8 @@ let storage: FirebaseStorage | null = null;
 if (isFirebaseConfigured) {
   app = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
   auth = getAuth(app);
-  // ブラウザに認証情報を永続保存しない
-  void setPersistence(auth, inMemoryPersistence);
+  // ログイン状態は明示的にログアウトするまで維持する
+  void setPersistence(auth, browserLocalPersistence);
   // ブラウザにFirestoreキャッシュ（IndexedDB）を保存しない
   db = initializeFirestore(app, {
     localCache: memoryLocalCache(),
