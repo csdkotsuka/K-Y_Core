@@ -347,7 +347,7 @@ export function App() {
         setCalendars(list);
         if (list.length > 0 && !selectedCalendarUrl) {
           const preferred =
-            list.find((c) => /共有|ファミリー|family|shared/i.test(c.name)) || list[0];
+            list.find((c) => /和宏[＆&]裕子/.test(c.name)) || list[0];
           setSelectedCalendarUrl(preferred.url);
         }
       } catch (err) {

@@ -385,7 +385,7 @@ function formatNowUtcStamp(): string {
   );
 }
 
-const ALLOWED_CALENDAR_NAMES = ['フォーデイズ', '和宏＆裕子', 'ネオファミリー'];
+const ALLOWED_CALENDAR_NAMES = ['和宏＆裕子', 'ネオファミリー', 'フォーデイズ'];
 
 function normalizeCalendarName(name: string): string {
   return name.trim().replace(/&/g, '＆');
