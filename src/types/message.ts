@@ -14,6 +14,7 @@ export interface ChatMessage {
   senderEmail: string;
   senderName: string;
   attachment?: MessageAttachment;
+  gifUrl?: string;
   createdAt: number;
 }
 

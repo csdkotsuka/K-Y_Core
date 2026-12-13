@@ -59,6 +59,7 @@ export function subscribeMessages(
 export async function sendMessage(params: {
   text: string;
   file?: File | null;
+  gifUrl?: string;
   senderUid: string;
   senderEmail: string;
   senderName: string;
@@ -67,7 +68,8 @@ export async function sendMessage(params: {
     throw new Error('Firebase が設定されていません。');
   }
   const trimmed = params.text.trim();
-  if (!trimmed && !params.file) return;
+  const trimmedGifUrl = params.gifUrl?.trim();
+  if (!trimmed && !params.file && !trimmedGifUrl) return;
 
   const now = Date.now();
   const id = `msg_${now}_${crypto.randomUUID().slice(0, 8)}`;
@@ -78,15 +80,19 @@ export async function sendMessage(params: {
       throw new Error('Firebase Storage が設定されていません。');
     }
     const isImage = params.file.type.startsWith('image/');
+    const isGif = params.file.type === 'image/gif';
     let uploadBlob: Blob = params.file;
     let contentType = params.file.type || 'application/octet-stream';
     const safeName = params.file.name.replace(/[^a-zA-Z0-9._-]/g, '_') || 'file';
     let storagePath = `messages/${id}_${safeName}`;
 
-    if (isImage) {
+    if (isImage && !isGif) {
       uploadBlob = await compressImageToJpeg(params.file);
       contentType = 'image/jpeg';
       storagePath = `messages/${id}.jpg`;
+    } else if (isGif) {
+      contentType = 'image/gif';
+      storagePath = `messages/${id}.gif`;
     }
 
     const storageRef = ref(storage, storagePath);
@@ -111,6 +117,7 @@ export async function sendMessage(params: {
     senderName: params.senderName,
     createdAt: now,
     ...(attachment ? { attachment } : {}),
+    ...(trimmedGifUrl ? { gifUrl: trimmedGifUrl } : {}),
   };
 
   await setDoc(doc(db, MESSAGES_COLLECTION, id), msg);

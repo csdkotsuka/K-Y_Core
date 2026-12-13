@@ -5,6 +5,7 @@ import {
   Calculator,
   Calendar,
   CheckSquare,
+  Heart,
   Images,
   Menu,
   MessageCircle,
@@ -33,6 +34,9 @@ import { TodoBottomNav } from './components/TodoBottomNav';
 import { TodoModal } from './components/TodoModal';
 import { TodoView, type AssigneeFilter } from './components/TodoView';
 import { TransactionsView, type TransactionFilter } from './components/TransactionsView';
+import { WishlistBottomNav } from './components/WishlistBottomNav';
+import { WishlistModal } from './components/WishlistModal';
+import { WishlistView, type WishlistAuthorFilter } from './components/WishlistView';
 import {
   fetchSettings,
   fetchTransactions,
@@ -74,6 +78,12 @@ import {
 import { registerPushToken, triggerPushNotify } from './lib/pushClient';
 import { deleteTodo, saveTodo, subscribeTodos, updateTodo } from './lib/todoService';
 import {
+  deleteWishlistItem,
+  saveWishlistItem,
+  subscribeWishlist,
+  updateWishlistItem,
+} from './lib/wishlistService';
+import {
   fetchUserAvatarRole,
   saveUserAvatarRole,
   type UserAvatarRole,
@@ -88,10 +98,12 @@ import type {
 } from './types/calendar';
 import type { ChatMessage, MessageNotificationSettings } from './types/message';
 import type { TodoFilterStatus, TodoItem } from './types/todo';
+import type { WishlistFilterStatus, WishlistItem } from './types/wishlist';
 
 const MODULE_PATHS: Record<AppModuleId, string> = {
   accounting: '/',
   todo: '/todo',
+  wishlist: '/wishlist',
   calendar: '/calendar',
   album: '/album',
   messages: '/messages',
@@ -102,6 +114,7 @@ const MODULE_PATHS: Record<AppModuleId, string> = {
 function getModuleFromPathname(pathname: string): AppModuleId {
   const clean = pathname.replace(/\/+$/, '') || '/';
   if (clean === '/todo') return 'todo';
+  if (clean === '/wishlist') return 'wishlist';
   if (clean === '/calendar') return 'calendar';
   if (clean === '/album') return 'album';
   if (clean === '/messages') return 'messages';
@@ -176,6 +189,13 @@ export function App() {
   const [todoAssigneeFilter, setTodoAssigneeFilter] = useState<AssigneeFilter>('all');
   const [todoModalOpen, setTodoModalOpen] = useState(false);
   const [editingTodo, setEditingTodo] = useState<TodoItem | null>(null);
+
+  const [wishlistItems, setWishlistItems] = useState<WishlistItem[]>([]);
+  const [wishlistStatusFilter, setWishlistStatusFilter] = useState<WishlistFilterStatus>('want');
+  const [wishlistAuthorFilter, setWishlistAuthorFilter] = useState<WishlistAuthorFilter>('all');
+  const [wishlistModalOpen, setWishlistModalOpen] = useState(false);
+  const [editingWishlistItem, setEditingWishlistItem] = useState<WishlistItem | null>(null);
+
   const [guideCategory, setGuideCategory] = useState<GuideCategory>('all');
 
   const [calYear, setCalYear] = useState(now.getFullYear());
@@ -232,6 +252,7 @@ export function App() {
       setRecords([]);
       setSettings(DEFAULT_SETTINGS);
       setTodos([]);
+      setWishlistItems([]);
       setPhotos([]);
       setMessages([]);
       setNotificationSettings(DEFAULT_NOTIFICATION_SETTINGS);
@@ -270,6 +291,9 @@ export function App() {
     const unsubscribeTodos = subscribeTodos((items) => {
       setTodos(items);
     });
+    const unsubscribeWishlist = subscribeWishlist((items) => {
+      setWishlistItems(items);
+    });
     const unsubscribePhotos = subscribePhotos((items) => {
       setPhotos(items);
     });
@@ -299,6 +323,7 @@ export function App() {
     return () => {
       cancelled = true;
       if (unsubscribeTodos) unsubscribeTodos();
+      if (unsubscribeWishlist) unsubscribeWishlist();
       if (unsubscribePhotos) unsubscribePhotos();
       if (unsubscribeMessages) unsubscribeMessages();
     };
@@ -433,6 +458,58 @@ export function App() {
       return;
     }
     setTodos((prev) => prev.filter((t) => t.id !== id));
+  };
+
+  const wantWishlistCount = useMemo(
+    () => wishlistItems.filter((w) => !w.achieved).length,
+    [wishlistItems]
+  );
+
+  const handleSaveWishlist = async (item: WishlistItem) => {
+    const exists = wishlistItems.some((w) => w.id === item.id);
+    if (isFirebaseConfigured) {
+      if (exists) {
+        await updateWishlistItem(item.id, item);
+      } else {
+        await saveWishlistItem(item);
+      }
+      return;
+    }
+    setWishlistItems((prev) =>
+      exists ? prev.map((w) => (w.id === item.id ? item : w)) : [item, ...prev]
+    );
+  };
+
+  const handleToggleWishlist = async (item: WishlistItem) => {
+    const nextAchieved = !item.achieved;
+    const now = Date.now();
+    if (isFirebaseConfigured) {
+      await updateWishlistItem(item.id, {
+        achieved: nextAchieved,
+        achievedAt: nextAchieved ? now : undefined,
+      });
+      return;
+    }
+    setWishlistItems((prev) =>
+      prev.map((w) =>
+        w.id === item.id
+          ? {
+              ...w,
+              achieved: nextAchieved,
+              achievedAt: nextAchieved ? now : undefined,
+              updatedAt: now,
+            }
+          : w
+      )
+    );
+  };
+
+  const handleDeleteWishlist = async (id: string) => {
+    if (isFirebaseConfigured) {
+      await deleteWishlistItem(id);
+      return;
+    }
+    setWishlistItems((prev) => prev.filter((w) => w.id !== id));
   };
 
   const refreshCalendarEvents = useCallback(
@@ -574,7 +651,7 @@ export function App() {
     await deletePhoto(item);
   };
 
-  const handleSendMessage = async (text: string, file?: File | null) => {
+  const handleSendMessage = async (text: string, file?: File | null, gifUrl?: string) => {
     if (!authUser) return;
     const email = authUser.email || '';
     const senderName =
@@ -583,6 +660,7 @@ export function App() {
     await sendMessage({
       text,
       file,
+      gifUrl,
       senderUid: authUser.uid,
       senderEmail: email,
       senderName,
@@ -590,7 +668,8 @@ export function App() {
     void triggerPushNotify(
       authUser,
       senderName,
-      text.trim() || (file ? `添付: ${file.name}` : '新しいメッセージ')
+      text.trim() ||
+        (file ? `添付: ${file.name}` : gifUrl ? 'GIFスタンプを送信しました' : '新しいメッセージ')
     );
   };
 
@@ -758,6 +837,22 @@ export function App() {
               setTodoModalOpen(true);
             }}
           />
+        ) : activeModule === 'wishlist' ? (
+          <WishlistView
+            items={wishlistItems}
+            statusFilter={wishlistStatusFilter}
+            authorFilter={wishlistAuthorFilter}
+            onChangeAuthorFilter={setWishlistAuthorFilter}
+            onToggleAchieved={handleToggleWishlist}
+            onOpenAdd={() => {
+              setEditingWishlistItem(null);
+              setWishlistModalOpen(true);
+            }}
+            onOpenEdit={(item) => {
+              setEditingWishlistItem(item);
+              setWishlistModalOpen(true);
+            }}
+          />
         ) : activeModule === 'calendar' ? (
           <CalendarView
             year={calYear}
@@ -834,6 +929,18 @@ export function App() {
             setTodoModalOpen(true);
           }}
           activeCount={activeTodoCount}
+        />
+      )}
+
+      {activeModule === 'wishlist' && (
+        <WishlistBottomNav
+          activeStatus={wishlistStatusFilter}
+          onSelectStatus={setWishlistStatusFilter}
+          onOpenAdd={() => {
+            setEditingWishlistItem(null);
+            setWishlistModalOpen(true);
+          }}
+          wantCount={wantWishlistCount}
         />
       )}
 
@@ -972,6 +1079,16 @@ export function App() {
         onDelete={handleDeleteTodo}
       />
 
+      {/* ウィッシュリスト追加・編集モーダル */}
+      <WishlistModal
+        open={wishlistModalOpen}
+        initialItem={editingWishlistItem}
+        defaultAuthor={avatarRole}
+        onClose={() => setWishlistModalOpen(false)}
+        onSave={handleSaveWishlist}
+        onDelete={handleDeleteWishlist}
+      />
+
       {/* レシートスキャンモーダル */}
       <ScanModal
         open={scanOpen}
@@ -995,15 +1112,17 @@ export function App() {
                 ? Calculator
                 : mod.id === 'todo'
                   ? CheckSquare
-                  : mod.id === 'calendar'
-                    ? Calendar
-                    : mod.id === 'album'
-                      ? Images
-                      : mod.id === 'messages'
-                        ? MessageCircle
-                        : mod.id === 'guide'
-                          ? BookOpen
-                          : Settings;
+                  : mod.id === 'wishlist'
+                    ? Heart
+                    : mod.id === 'calendar'
+                      ? Calendar
+                      : mod.id === 'album'
+                        ? Images
+                        : mod.id === 'messages'
+                          ? MessageCircle
+                          : mod.id === 'guide'
+                            ? BookOpen
+                            : Settings;
             return (
               <button
                 key={mod.id}

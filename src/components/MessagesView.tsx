@@ -1,14 +1,17 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   Bell,
   FileText,
   Paperclip,
+  Search,
   Send,
+  Smile,
   Trash2,
   X,
 } from 'lucide-react';
 import { FloatingModal } from './FloatingModal';
 import type { MessagesTab } from './MessagesBottomNav';
+import { EMOJI_CATEGORIES, REACTION_GIFS } from '../lib/emojiCatalog';
 import { registerPushToken } from '../lib/pushClient';
 import type { ChatMessage, MessageNotificationSettings } from '../types/message';
 
@@ -17,7 +20,7 @@ interface MessagesViewProps {
   currentUid: string;
   messages: ChatMessage[];
   notificationSettings: MessageNotificationSettings;
-  onSendMessage: (text: string, file?: File | null) => Promise<void>;
+  onSendMessage: (text: string, file?: File | null, gifUrl?: string) => Promise<void>;
   onDeleteMessage: (msg: ChatMessage) => Promise<void>;
   onSaveNotificationSettings: (next: MessageNotificationSettings) => Promise<void>;
 }
@@ -55,8 +58,15 @@ export function MessagesView({
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerTab, setPickerTab] = useState<'emoji' | 'gif'>('emoji');
+  const [emojiCategory, setEmojiCategory] = useState<string>('popular');
+  const [recentEmojis, setRecentEmojis] = useState<string[]>([]);
+  const [gifQuery, setGifQuery] = useState('');
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const textInputRef = useRef<HTMLInputElement | null>(null);
+  const composerRef = useRef<HTMLFormElement | null>(null);
 
   const [enabled, setEnabled] = useState(notificationSettings.enabled);
   const [startTime, setStartTime] = useState(notificationSettings.startTime);
@@ -81,10 +91,79 @@ export function MessagesView({
     }
   }, [messages.length, tab]);
 
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPickerOpen(false);
+      }
+    };
+    const handlePointerDown = (e: MouseEvent | TouchEvent) => {
+      if (composerRef.current && !composerRef.current.contains(e.target as Node)) {
+        setPickerOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('touchstart', handlePointerDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('touchstart', handlePointerDown);
+    };
+  }, [pickerOpen]);
+
+  const filteredGifs = useMemo(() => {
+    const q = gifQuery.trim().toLowerCase();
+    if (!q || q.startsWith('http://') || q.startsWith('https://')) {
+      return REACTION_GIFS;
+    }
+    return REACTION_GIFS.filter(
+      (g) =>
+        g.label.toLowerCase().includes(q) ||
+        g.keywords.some((kw) => kw.toLowerCase().includes(q))
+    );
+  }, [gifQuery]);
+
+  const isCustomGifUrl = /^https?:\/\/.+/i.test(gifQuery.trim());
+
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] || null;
     setSelectedFile(file);
     e.target.value = '';
+  };
+
+  const handleInsertEmoji = (emoji: string) => {
+    const input = textInputRef.current;
+    if (input && typeof input.selectionStart === 'number' && typeof input.selectionEnd === 'number') {
+      const start = input.selectionStart;
+      const end = input.selectionEnd;
+      const next = text.slice(0, start) + emoji + text.slice(end);
+      setText(next);
+      requestAnimationFrame(() => {
+        input.focus();
+        const pos = start + emoji.length;
+        input.setSelectionRange(pos, pos);
+      });
+    } else {
+      setText((prev) => prev + emoji);
+    }
+    setRecentEmojis((prev) => [emoji, ...prev.filter((e) => e !== emoji)].slice(0, 16));
+  };
+
+  const handleSendGif = async (url: string) => {
+    if (sending) return;
+    setSendError(null);
+    setSending(true);
+    try {
+      await onSendMessage('', null, url);
+      setPickerOpen(false);
+      setGifQuery('');
+    } catch (err) {
+      setSendError(err instanceof Error ? err.message : 'GIFの送信に失敗しました。');
+    } finally {
+      setSending(false);
+    }
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -96,6 +175,7 @@ export function MessagesView({
       await onSendMessage(text, selectedFile);
       setText('');
       setSelectedFile(null);
+      setPickerOpen(false);
     } catch (err) {
       setSendError(err instanceof Error ? err.message : '送信に失敗しました。');
     } finally {
@@ -336,6 +416,22 @@ export function MessagesView({
                         </div>
                       )}
 
+                      {msg.gifUrl && (
+                        <div className={msg.text ? 'mb-2' : ''}>
+                          <button
+                            type="button"
+                            onClick={() => setPreviewImageUrl(msg.gifUrl!)}
+                            className="block overflow-hidden rounded-xl"
+                          >
+                            <img
+                              src={msg.gifUrl}
+                              alt="GIFスタンプ"
+                              className="max-h-44 w-auto rounded-xl object-contain"
+                            />
+                          </button>
+                        </div>
+                      )}
+
                       {msg.text && (
                         <div className="whitespace-pre-wrap break-words">{msg.text}</div>
                       )}
@@ -367,9 +463,168 @@ export function MessagesView({
 
       {/* 下部入力バー（ボトムナビの上） */}
       <form
+        ref={composerRef}
         onSubmit={handleSubmit}
         className="fixed inset-x-0 bottom-24 z-30 mx-auto max-w-md px-4"
       >
+        {pickerOpen && (
+          <div className="liquid-glass mb-2 overflow-hidden rounded-3xl p-3 shadow-xl">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="flex rounded-full bg-slate-900/10 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setPickerTab('emoji')}
+                  className={`rounded-full px-3.5 py-1 text-xs font-extrabold transition ${
+                    pickerTab === 'emoji'
+                      ? 'bg-slate-900 text-white shadow-xs'
+                      : 'text-slate-600'
+                  }`}
+                >
+                  絵文字
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPickerTab('gif')}
+                  className={`rounded-full px-3.5 py-1 text-xs font-extrabold transition ${
+                    pickerTab === 'gif'
+                      ? 'bg-slate-900 text-white shadow-xs'
+                      : 'text-slate-600'
+                  }`}
+                >
+                  GIF
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPickerOpen(false)}
+                aria-label="ピッカーを閉じる"
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-900/5 text-slate-600"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {pickerTab === 'emoji' ? (
+              <div>
+                <div className="mb-2 flex gap-1 overflow-x-auto pb-1">
+                  {EMOJI_CATEGORIES.map((cat) => {
+                    const active = emojiCategory === cat.id;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setEmojiCategory(cat.id)}
+                        className={`flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-extrabold transition ${
+                          active
+                            ? 'bg-slate-900 text-white'
+                            : 'bg-white/70 text-slate-700'
+                        }`}
+                      >
+                        <span>{cat.icon}</span>
+                        <span>{cat.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="max-h-48 overflow-y-auto pr-0.5">
+                  {emojiCategory === 'popular' && recentEmojis.length > 0 && (
+                    <div className="mb-2">
+                      <div className="mb-1 text-[10px] font-extrabold text-slate-500">
+                        最近使った絵文字
+                      </div>
+                      <div className="grid grid-cols-8 gap-1">
+                        {recentEmojis.map((em) => (
+                          <button
+                            key={`recent-${em}`}
+                            type="button"
+                            onClick={() => handleInsertEmoji(em)}
+                            className="flex h-9 items-center justify-center rounded-xl text-xl transition hover:bg-slate-900/10 active:scale-90"
+                          >
+                            {em}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-8 gap-1">
+                    {(
+                      EMOJI_CATEGORIES.find((c) => c.id === emojiCategory)?.emojis || []
+                    ).map((em) => (
+                      <button
+                        key={`${emojiCategory}-${em}`}
+                        type="button"
+                        onClick={() => handleInsertEmoji(em)}
+                        className="flex h-9 items-center justify-center rounded-xl text-xl transition hover:bg-slate-900/10 active:scale-90"
+                      >
+                        {em}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 rounded-2xl border border-slate-200/80 bg-white/85 px-3 py-1.5">
+                  <Search className="h-4 w-4 shrink-0 text-slate-400" />
+                  <input
+                    type="text"
+                    value={gifQuery}
+                    onChange={(e) => setGifQuery(e.target.value)}
+                    placeholder="キーワード検索 または GIFのURLを貼り付け"
+                    className="min-w-0 flex-1 bg-transparent text-xs font-bold text-slate-900 outline-none placeholder:text-slate-400"
+                  />
+                  {gifQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setGifQuery('')}
+                      aria-label="検索をクリア"
+                    >
+                      <X className="h-3.5 w-3.5 text-slate-400" />
+                    </button>
+                  )}
+                </div>
+
+                {isCustomGifUrl && (
+                  <button
+                    type="button"
+                    disabled={sending}
+                    onClick={() => void handleSendGif(gifQuery.trim())}
+                    className="w-full rounded-2xl bg-slate-900 px-3 py-2 text-xs font-extrabold text-white transition active:scale-[0.99] disabled:opacity-50"
+                  >
+                    このURLのGIFを送信する
+                  </button>
+                )}
+
+                <div className="grid max-h-48 grid-cols-3 gap-1.5 overflow-y-auto pr-0.5">
+                  {filteredGifs.map((gif) => (
+                    <button
+                      key={gif.id}
+                      type="button"
+                      disabled={sending}
+                      onClick={() => void handleSendGif(gif.url)}
+                      className="overflow-hidden rounded-2xl bg-white/80 p-1 transition hover:ring-2 hover:ring-slate-900/30 active:scale-95 disabled:opacity-50"
+                      title={gif.label}
+                    >
+                      <img
+                        src={gif.url}
+                        alt={gif.label}
+                        className="h-16 w-full rounded-xl object-contain"
+                      />
+                    </button>
+                  ))}
+                  {filteredGifs.length === 0 && (
+                    <div className="col-span-3 py-4 text-center text-xs font-bold text-slate-500">
+                      該当するGIFがありません
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="liquid-glass-bar rounded-3xl p-2">
           {selectedFile && (
             <div className="mb-1.5 flex items-center justify-between gap-2 rounded-2xl bg-slate-900/5 px-3 py-1.5 text-xs font-bold text-slate-700">
@@ -401,7 +656,21 @@ export function MessagesView({
               className="hidden"
             />
 
+            <button
+              type="button"
+              onClick={() => setPickerOpen((prev) => !prev)}
+              aria-label="絵文字・GIF"
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition active:scale-95 ${
+                pickerOpen
+                  ? 'bg-slate-900 text-white'
+                  : 'bg-slate-900/5 text-slate-700'
+              }`}
+            >
+              <Smile className="h-5 w-5" />
+            </button>
+
             <input
+              ref={textInputRef}
               type="text"
               value={text}
               onChange={(e) => setText(e.target.value)}
