@@ -1,9 +1,10 @@
-interface Env {
+import { handlePasskeyRequest, type PasskeyEnv } from './passkey';
+
+interface Env extends PasskeyEnv {
   ASSETS: {
     fetch: (request: Request) => Promise<Response>;
   };
   GEMINI_API_KEY?: string;
-  WEBAUTHN_RP_ID?: string;
 }
 
 interface ScanRequestBody {
@@ -126,26 +127,9 @@ export default {
       return handleScanReceipt(request, env);
     }
 
-    if (url.pathname === '/api/auth/passkey-options' && request.method === 'POST') {
-      const rpId = env.WEBAUTHN_RP_ID || 'localhost';
-      return jsonResponse(
-        {
-          status: 'not_configured',
-          rpId,
-          message: 'Passkey認証はWebAuthn RP設定とFirebase Custom Token連携後に有効化されます。',
-        },
-        501
-      );
-    }
-
-    if (url.pathname === '/api/auth/passkey-verify' && request.method === 'POST') {
-      return jsonResponse(
-        {
-          status: 'not_configured',
-          message: 'Passkey署名検証エンドポイントはWebAuthn連携時に有効化されます。',
-        },
-        501
-      );
+    const passkeyResponse = await handlePasskeyRequest(request, env, url.pathname);
+    if (passkeyResponse) {
+      return passkeyResponse;
     }
 
     return env.ASSETS.fetch(request);

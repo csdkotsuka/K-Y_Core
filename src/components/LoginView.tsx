@@ -4,8 +4,9 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup,
 } from 'firebase/auth';
-import { LockKeyhole, LogIn } from 'lucide-react';
+import { Fingerprint, LockKeyhole, LogIn } from 'lucide-react';
 import { auth } from '../lib/firebase';
+import { isPasskeySupported, loginWithPasskey } from '../lib/passkeyClient';
 
 function formatAuthError(error: unknown): string {
   const code =
@@ -67,6 +68,20 @@ export function LoginView() {
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const passkeySupported = isPasskeySupported();
+
+  const handlePasskeyLogin = async () => {
+    if (!auth || submitting) return;
+    setErrorMessage(null);
+    setSubmitting(true);
+    try {
+      await loginWithPasskey();
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Passkey ログインに失敗しました。');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handleEmailLogin = async (e: FormEvent) => {
     e.preventDefault();
@@ -122,7 +137,27 @@ export function LoginView() {
           </div>
         )}
 
-        <form onSubmit={handleEmailLogin} className="mt-5 space-y-4">
+        {passkeySupported && (
+          <div className="mt-5">
+            <button
+              type="button"
+              onClick={handlePasskeyLogin}
+              disabled={submitting}
+              className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-slate-900 px-5 py-4 text-base font-extrabold text-white shadow-lg shadow-slate-900/15 transition active:scale-[0.99] disabled:opacity-50"
+            >
+              <Fingerprint className="h-6 w-6" />
+              {submitting ? '認証中...' : 'Passkey（Face ID / Touch ID）でログイン'}
+            </button>
+
+            <div className="my-5 flex items-center gap-3">
+              <div className="h-px flex-1 bg-slate-900/10" />
+              <span className="text-xs font-bold text-slate-400">またはメール／Google</span>
+              <div className="h-px flex-1 bg-slate-900/10" />
+            </div>
+          </div>
+        )}
+
+        <form onSubmit={handleEmailLogin} className="mt-4 space-y-4">
           <div>
             <label
               htmlFor="login-email"

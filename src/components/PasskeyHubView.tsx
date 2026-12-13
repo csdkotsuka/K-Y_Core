@@ -1,12 +1,87 @@
+import { useCallback, useEffect, useState } from 'react';
 import { signOut, type User } from 'firebase/auth';
-import { Fingerprint, LogOut, ShieldCheck, UserCheck } from 'lucide-react';
+import {
+  Fingerprint,
+  LogOut,
+  Plus,
+  ShieldCheck,
+  Trash2,
+  UserCheck,
+} from 'lucide-react';
 import { auth, isFirebaseConfigured } from '../lib/firebase';
+import {
+  deletePasskey,
+  isPasskeySupported,
+  listPasskeys,
+  registerPasskey,
+  type PasskeySummary,
+} from '../lib/passkeyClient';
 
 interface PasskeyHubViewProps {
   user: User | null;
 }
 
 export function PasskeyHubView({ user }: PasskeyHubViewProps) {
+  const [passkeys, setPasskeys] = useState<PasskeySummary[]>([]);
+  const [loadingList, setLoadingList] = useState(false);
+  const [registering, setRegistering] = useState(false);
+  const [labelInput, setLabelInput] = useState('');
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const passkeySupported = isPasskeySupported();
+
+  const refreshList = useCallback(async () => {
+    if (!user) return;
+    setLoadingList(true);
+    try {
+      const items = await listPasskeys(user);
+      setPasskeys(items);
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : '登録済み Passkey の取得に失敗しました。'
+      );
+    } finally {
+      setLoadingList(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (isFirebaseConfigured && user) {
+      void refreshList();
+    }
+  }, [user, refreshList]);
+
+  const handleRegister = async () => {
+    if (!user || registering) return;
+    setErrorMessage(null);
+    setStatusMessage(null);
+    setRegistering(true);
+    try {
+      const created = await registerPasskey(user, labelInput.trim() || undefined);
+      setPasskeys((prev) => [...prev, created]);
+      setLabelInput('');
+      setStatusMessage('この端末の Passkey を登録しました。次回から Passkey でログインできます。');
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Passkey の登録に失敗しました。');
+    } finally {
+      setRegistering(false);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!user) return;
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      await deletePasskey(user, id);
+      setPasskeys((prev) => prev.filter((item) => item.id !== id));
+      setStatusMessage('Passkey を削除しました。');
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : '削除に失敗しました。');
+    }
+  };
+
   const handleLogout = async () => {
     if (!auth) return;
     await signOut(auth);
@@ -51,12 +126,84 @@ export function PasskeyHubView({ user }: PasskeyHubViewProps) {
           </div>
           <div>
             <h2 className="text-xl font-black text-slate-900">Passkey ログイン</h2>
-            <div className="text-sm font-bold text-slate-500">WebAuthn / Face ID 対応予定</div>
+            <div className="text-sm font-bold text-slate-500">
+              {passkeySupported ? 'WebAuthn / Face ID 対応' : 'このブラウザは未対応です'}
+            </div>
           </div>
         </div>
-        <p className="mt-4 text-base font-medium leading-relaxed text-slate-700">
-          Cloudflare Workers（<code className="rounded bg-slate-900/10 px-1.5 py-0.5 text-sm">/api/auth/passkey-*</code>）と Firebase Custom Token 連携の受け皿を用意済みです。
-        </p>
+
+        {statusMessage && (
+          <div className="mt-4 rounded-2xl bg-emerald-500/10 px-4 py-3 text-sm font-bold text-emerald-800">
+            {statusMessage}
+          </div>
+        )}
+
+        {errorMessage && (
+          <div
+            role="alert"
+            className="mt-4 rounded-2xl bg-rose-500/10 px-4 py-3 text-sm font-bold text-rose-700"
+          >
+            {errorMessage}
+          </div>
+        )}
+
+        {isFirebaseConfigured && user && passkeySupported && (
+          <div className="mt-5 space-y-3">
+            <input
+              type="text"
+              value={labelInput}
+              onChange={(e) => setLabelInput(e.target.value)}
+              placeholder="端末名（例：かずひろ iPhone）※省略可"
+              className="w-full rounded-2xl border border-slate-200/80 bg-white/85 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+            />
+            <button
+              type="button"
+              onClick={handleRegister}
+              disabled={registering}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 px-5 py-4 text-base font-extrabold text-white transition active:scale-[0.99] disabled:opacity-50"
+            >
+              <Plus className="h-5 w-5" />
+              {registering ? '登録中...' : 'この端末に Passkey を登録する'}
+            </button>
+
+            <div className="pt-2">
+              <div className="mb-2 text-xs font-extrabold text-slate-500">
+                登録済みの Passkey（{loadingList ? '読み込み中...' : `${passkeys.length}件`}）
+              </div>
+              {passkeys.length === 0 && !loadingList ? (
+                <div className="rounded-2xl bg-slate-900/5 px-4 py-3 text-sm font-semibold text-slate-500">
+                  まだ Passkey が登録されていません。
+                </div>
+              ) : (
+                <ul className="space-y-2">
+                  {passkeys.map((item) => (
+                    <li
+                      key={item.id}
+                      className="flex items-center justify-between gap-3 rounded-2xl bg-white/75 px-4 py-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-extrabold text-slate-900">
+                          {item.label}
+                        </div>
+                        <div className="text-xs font-semibold text-slate-500">
+                          登録日: {new Date(item.createdAt).toLocaleDateString('ja-JP')}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(item.id)}
+                        aria-label={`${item.label} を削除`}
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-rose-600 hover:bg-rose-500/10"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="liquid-glass rounded-3xl p-6">
