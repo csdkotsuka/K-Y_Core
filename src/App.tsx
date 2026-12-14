@@ -4,12 +4,15 @@ import {
   BookOpen,
   Calculator,
   Calendar,
+  Check,
   CheckSquare,
+  Copy,
   FolderOpen,
   Heart,
   Images,
   Menu,
   MessageCircle,
+  Phone,
   Settings,
   Share,
   X,
@@ -144,6 +147,24 @@ function getModuleFromPathname(pathname: string): AppModuleId {
   return 'accounting';
 }
 
+const PARTNER_CONTACTS: Record<
+  UserAvatarRole,
+  { name: string; rawNumber: string; displayNumber: string; avatar: string }
+> = {
+  kazuhiro: {
+    name: 'かずひろ',
+    rawNumber: '09075498574',
+    displayNumber: '090-7549-8574',
+    avatar: '/avatar-kazuhiro.png',
+  },
+  yu: {
+    name: 'ゆう',
+    rawNumber: '09059152911',
+    displayNumber: '090-5915-2911',
+    avatar: '/avatar-yu.png',
+  },
+};
+
 export function App() {
   const [activeModule, setActiveModule] = useState<AppModuleId>(() =>
     getModuleFromPathname(window.location.pathname)
@@ -152,7 +173,26 @@ export function App() {
   const [pwaBannerDismissed, setPwaBannerDismissed] = useState(false);
   const [avatarRole, setAvatarRole] = useState<UserAvatarRole>('kazuhiro');
   const [avatarModalOpen, setAvatarModalOpen] = useState(false);
+  const [callModalOpen, setCallModalOpen] = useState(false);
+  const [callTargetRole, setCallTargetRole] = useState<UserAvatarRole>('yu');
+  const [callNumberCopied, setCallNumberCopied] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+
+  const copyCallNumber = async (rawNumber: string) => {
+    try {
+      await navigator.clipboard.writeText(rawNumber);
+      setCallNumberCopied(true);
+    } catch {
+      setCallNumberCopied(false);
+    }
+  };
+
+  const handleOpenCallModal = () => {
+    const partner: UserAvatarRole = avatarRole === 'yu' ? 'kazuhiro' : 'yu';
+    setCallTargetRole(partner);
+    setCallModalOpen(true);
+    void copyCallNumber(PARTNER_CONTACTS[partner].rawNumber);
+  };
 
   useEffect(() => {
     const handleScroll = () => {
@@ -947,28 +987,39 @@ export function App() {
           </div>
         </div>
 
-        {!isFirebaseConfigured ? (
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => navigateModule('passkey_hub')}
-            className="rounded-full bg-amber-500/15 px-3 py-1.5 text-xs font-extrabold text-amber-900"
+            onClick={handleOpenCallModal}
+            aria-label="パートナーに電話をかける"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-pink-500/15 text-pink-600 shadow-xs transition active:scale-95"
           >
-            プレビュー中
+            <Phone className="h-5 w-5" />
           </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setAvatarModalOpen(true)}
-            aria-label="ログイン中のユーザーアイコン"
-            className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-white shadow-md transition active:scale-95"
-          >
-            <img
-              src={avatarRole === 'yu' ? '/avatar-yu.png' : '/avatar-kazuhiro.png'}
-              alt={avatarRole === 'yu' ? '裕子' : '和宏'}
-              className="h-full w-full object-cover"
-            />
-          </button>
-        )}
+
+          {!isFirebaseConfigured ? (
+            <button
+              type="button"
+              onClick={() => navigateModule('passkey_hub')}
+              className="rounded-full bg-amber-500/15 px-3 py-1.5 text-xs font-extrabold text-amber-900"
+            >
+              プレビュー中
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setAvatarModalOpen(true)}
+              aria-label="ログイン中のユーザーアイコン"
+              className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-white shadow-md transition active:scale-95"
+            >
+              <img
+                src={avatarRole === 'yu' ? '/avatar-yu.png' : '/avatar-kazuhiro.png'}
+                alt={avatarRole === 'yu' ? '裕子' : '和宏'}
+                className="h-full w-full object-cover"
+              />
+            </button>
+          )}
+        </div>
       </header>
 
       {/* PWA（ホーム画面に追加）案内バナー：スマホの通常ブラウザ時のみ表示 */}
@@ -1291,6 +1342,101 @@ export function App() {
             Passkey・ログアウト・アプリ更新（設定を開く）
           </button>
         </div>
+      </FloatingModal>
+
+      {/* 楽天リンク電話モーダル */}
+      <FloatingModal
+        open={callModalOpen}
+        onClose={() => setCallModalOpen(false)}
+        title="楽天リンクで電話"
+      >
+        {(() => {
+          const contact = PARTNER_CONTACTS[callTargetRole];
+          return (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-2 rounded-2xl bg-slate-900/5 p-1">
+                {(['kazuhiro', 'yu'] as const).map((role) => {
+                  const selected = callTargetRole === role;
+                  return (
+                    <button
+                      key={role}
+                      type="button"
+                      onClick={() => {
+                        setCallTargetRole(role);
+                        void copyCallNumber(PARTNER_CONTACTS[role].rawNumber);
+                      }}
+                      className={`rounded-xl py-2 text-sm font-extrabold transition ${
+                        selected
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-500'
+                      }`}
+                    >
+                      {PARTNER_CONTACTS[role].name}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-3.5 rounded-2xl bg-white/80 p-4">
+                <img
+                  src={contact.avatar}
+                  alt={contact.name}
+                  className="h-14 w-14 shrink-0 rounded-full border-2 border-white object-cover shadow-xs"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="text-lg font-black text-slate-900">{contact.name}</div>
+                  <div className="text-base font-extrabold tracking-wide text-slate-600">
+                    {contact.displayNumber}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void copyCallNumber(contact.rawNumber)}
+                  className={`flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-extrabold transition active:scale-95 ${
+                    callNumberCopied
+                      ? 'bg-emerald-500/15 text-emerald-800'
+                      : 'bg-slate-900/10 text-slate-700'
+                  }`}
+                >
+                  {callNumberCopied ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" />
+                      コピー済み
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      コピー
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <a
+                href="rakutenlink://"
+                onClick={() => {
+                  void copyCallNumber(contact.rawNumber);
+                }}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-pink-600 px-5 py-4 text-base font-extrabold text-white shadow-lg transition active:scale-[0.99]"
+              >
+                <Phone className="h-5 w-5" />
+                Rakuten Link を開く
+              </a>
+
+              <a
+                href={`tel:${contact.rawNumber}`}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-900/10 px-4 py-3 text-sm font-extrabold text-slate-800 transition active:scale-[0.99]"
+              >
+                <Phone className="h-4 w-4" />
+                標準の電話アプリで発信
+              </a>
+
+              <p className="text-xs font-semibold leading-relaxed text-slate-500">
+                ※ 通話料無料の「Rakuten Link」でかける場合は、自動コピー済みの番号をアプリ内のダイヤル画面に貼り付けて発信してください。
+              </p>
+            </div>
+          );
+        })()}
       </FloatingModal>
 
       {/* アルバム写真アップロードモーダル */}
