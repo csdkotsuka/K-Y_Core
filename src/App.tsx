@@ -98,6 +98,7 @@ import {
 } from './lib/sharedSpaceService';
 import {
   fetchUserAvatarRole,
+  inferRoleFromUser,
   saveUserAvatarRole,
   type UserAvatarRole,
 } from './lib/userProfileService';
@@ -278,6 +279,10 @@ export function App() {
       return;
     }
     const unsubscribe = onAuthStateChanged(auth, (user) => {
+      const inferred = inferRoleFromUser(user);
+      if (inferred) {
+        setAvatarRole(inferred);
+      }
       setAuthUser(user);
       setAuthReady(true);
     });
@@ -301,20 +306,23 @@ export function App() {
       return;
     }
     let cancelled = false;
+    void fetchUserAvatarRole(authUser).then((loadedAvatarRole) => {
+      if (!cancelled) {
+        setAvatarRole(loadedAvatarRole);
+      }
+    });
     void (async () => {
       try {
-        const [loadedRecords, loadedSettings, loadedNotifSettings, loadedAvatarRole] =
+        const [loadedRecords, loadedSettings, loadedNotifSettings] =
           await Promise.all([
             fetchTransactions(),
             fetchSettings(),
             fetchNotificationSettings(authUser.uid),
-            fetchUserAvatarRole(authUser),
           ]);
         if (!cancelled) {
           setRecords(loadedRecords);
           setSettings(loadedSettings);
           setNotificationSettings(loadedNotifSettings);
-          setAvatarRole(loadedAvatarRole);
         }
         if (
           typeof window !== 'undefined' &&

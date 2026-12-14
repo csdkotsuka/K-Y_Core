@@ -10,8 +10,8 @@ export function inferRoleFromUser(user: User | null): UserAvatarRole | null {
   if (!user) return null;
   const text = `${user.email || ''} ${user.displayName || ''}`.toLowerCase();
   if (!text.trim()) return null;
-  if (/yu|yuko|naito|裕/.test(text)) return 'yu';
-  if (/kazuhiro|kotsuka|和宏/.test(text)) return 'kazuhiro';
+  if (/yu|yuko|naito|裕|ゆう/.test(text)) return 'yu';
+  if (/kazuhiro|kotsuka|和宏|かずひろ/.test(text)) return 'kazuhiro';
   return null;
 }
 
@@ -22,21 +22,23 @@ export async function fetchUserAvatarRole(user: User): Promise<UserAvatarRole> {
   }
   try {
     const snap = await getDoc(doc(db, PROFILES_COLLECTION, user.uid));
-    if (snap.exists()) {
-      const role = snap.data()?.role;
-      if (role === 'kazuhiro' || role === 'yu') {
-        return role;
-      }
-    }
-    const fallback = inferred || 'kazuhiro';
+    const savedRole = snap.exists() ? snap.data()?.role : undefined;
+
     if (inferred) {
-      await setDoc(
-        doc(db, PROFILES_COLLECTION, user.uid),
-        { role: fallback, updatedAt: Date.now() },
-        { merge: true }
-      );
+      if (savedRole !== inferred) {
+        await setDoc(
+          doc(db, PROFILES_COLLECTION, user.uid),
+          { role: inferred, updatedAt: Date.now() },
+          { merge: true }
+        );
+      }
+      return inferred;
     }
-    return fallback;
+
+    if (savedRole === 'kazuhiro' || savedRole === 'yu') {
+      return savedRole;
+    }
+    return 'kazuhiro';
   } catch {
     return inferred || 'kazuhiro';
   }
