@@ -13,6 +13,7 @@ async function authFetchJson<T>(
 ): Promise<T> {
   const idToken = await user.getIdToken();
   const res = await fetch(url, {
+    cache: 'no-store',
     ...init,
     headers: {
       Authorization: `Bearer ${idToken}`,
@@ -30,7 +31,7 @@ async function authFetchJson<T>(
 export async function fetchICloudCalendars(user: User): Promise<ICloudCalendar[]> {
   const data = await authFetchJson<{ calendars: ICloudCalendar[] }>(
     user,
-    '/api/calendar/list'
+    `/api/calendar/list?_t=${Date.now()}`
   );
   return data.calendars;
 }
@@ -45,6 +46,7 @@ export async function fetchICloudEvents(
     calendarUrl,
     year: String(year),
     month: String(month),
+    _t: String(Date.now()),
   });
   const data = await authFetchJson<{ events: CalendarEvent[] }>(
     user,

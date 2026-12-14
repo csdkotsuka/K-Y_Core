@@ -7,6 +7,8 @@ export interface GlassBottomBarItem {
   label: string;
   icon: LucideIcon;
   badge?: number;
+  spinning?: boolean;
+  disabled?: boolean;
 }
 
 interface GlassBottomBarProps {
@@ -38,14 +40,18 @@ export function GlassBottomBar({
             <button
               key={item.id}
               type="button"
+              disabled={item.disabled}
               onClick={() => onSelect(item.id)}
-              className={`relative flex min-h-[58px] flex-1 flex-col items-center justify-center gap-1 rounded-[22px] px-2 transition-all active:scale-95 ${
+              className={`relative flex min-h-[58px] flex-1 flex-col items-center justify-center gap-1 rounded-[22px] px-2 transition-all active:scale-95 disabled:opacity-60 ${
                 isActive
                   ? 'bg-slate-900 text-white shadow-md'
                   : 'text-slate-700 hover:bg-slate-900/5'
               }`}
             >
-              <Icon className="h-6 w-6" strokeWidth={isActive ? 2.4 : 2} />
+              <Icon
+                className={`h-6 w-6 ${item.spinning ? 'animate-spin' : ''}`}
+                strokeWidth={isActive ? 2.4 : 2}
+              />
               <span className="text-xs font-bold tracking-wide">{item.label}</span>
               {item.badge !== undefined && (
                 <span className="absolute right-2.5 top-2 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-amber-500 px-1.5 text-[11px] font-bold text-white shadow">

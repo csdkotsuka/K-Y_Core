@@ -597,6 +597,30 @@ export function App() {
     void refreshCalendarEvents(calendars, calYear, calMonth);
   }, [authUser, activeModule, calendars, calYear, calMonth, refreshCalendarEvents]);
 
+  const handleRefreshCalendar = useCallback(async () => {
+    if (!authUser || calendarLoading) return;
+    if (calendars.length === 0) {
+      setCalendarLoading(true);
+      setCalendarError(null);
+      try {
+        const list = await fetchICloudCalendars(authUser);
+        setCalendars(list);
+        if (list.length > 0) {
+          setVisibleCalendarUrls(list.map((c) => c.url));
+          await refreshCalendarEvents(list, calYear, calMonth);
+        }
+      } catch (err) {
+        setCalendarError(
+          err instanceof Error ? err.message : 'iCloud カレンダーの読み込みに失敗しました。'
+        );
+      } finally {
+        setCalendarLoading(false);
+      }
+      return;
+    }
+    await refreshCalendarEvents(calendars, calYear, calMonth);
+  }, [authUser, calendarLoading, calendars, calYear, calMonth, refreshCalendarEvents]);
+
   const handleToggleCalendar = (url: string) => {
     setVisibleCalendarUrls((prev) =>
       prev.includes(url) ? prev.filter((u) => u !== url) : [...prev, url]
@@ -1005,6 +1029,7 @@ export function App() {
       {activeModule === 'calendar' && (
         <CalendarBottomNav
           viewMode={calendarViewMode}
+          loading={calendarLoading}
           onPrev={handleCalPrev}
           onNext={handleCalNext}
           onOpenAdd={() => {
@@ -1012,9 +1037,7 @@ export function App() {
             setCalendarModalOpen(true);
           }}
           onRefresh={() => {
-            if (calendars.length > 0) {
-              void refreshCalendarEvents(calendars, calYear, calMonth);
-            }
+            void handleRefreshCalendar();
           }}
         />
       )}
