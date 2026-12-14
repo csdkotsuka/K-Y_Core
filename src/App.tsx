@@ -423,6 +423,14 @@ export function App() {
     [todos]
   );
 
+  const actorDisplayName =
+    authUser?.displayName || (avatarRole === 'yu' ? 'ゆう' : 'かずひろ');
+
+  const notifyPartner = (title: string, body: string) => {
+    if (!authUser) return;
+    void triggerPushNotify(authUser, title, body);
+  };
+
   const handleSaveTodo = async (item: TodoItem) => {
     const exists = todos.some((t) => t.id === item.id);
     if (isFirebaseConfigured) {
@@ -430,6 +438,10 @@ export function App() {
         await updateTodo(item.id, item);
       } else {
         await saveTodo(item);
+        notifyPartner(
+          'ふたりToDoに追加',
+          `${actorDisplayName}が「${item.title}」を追加しました`
+        );
       }
       return;
     }
@@ -446,6 +458,12 @@ export function App() {
         completed: nextCompleted,
         completedAt: nextCompleted ? now : undefined,
       });
+      if (nextCompleted) {
+        notifyPartner(
+          'ふたりToDo完了',
+          `${actorDisplayName}が「${item.title}」を完了にしました`
+        );
+      }
       return;
     }
     setTodos((prev) =>
@@ -482,6 +500,10 @@ export function App() {
         await updateWishlistItem(item.id, item);
       } else {
         await saveWishlistItem(item);
+        notifyPartner(
+          'ウィッシュリストに追加',
+          `${actorDisplayName}が「${item.title}」を追加しました`
+        );
       }
       return;
     }
@@ -498,6 +520,12 @@ export function App() {
         achieved: nextAchieved,
         achievedAt: nextAchieved ? now : undefined,
       });
+      if (nextAchieved) {
+        notifyPartner(
+          'ウィッシュが叶いました！✨',
+          `${actorDisplayName}が「${item.title}」を叶ったにしました`
+        );
+      }
       return;
     }
     setWishlistItems((prev) =>
@@ -686,12 +714,20 @@ export function App() {
     setVisibleCalendarUrls((prev) =>
       prev.includes(payload.calendarUrl) ? prev : [...prev, payload.calendarUrl]
     );
+    notifyPartner(
+      'カレンダーに予定を追加',
+      `${actorDisplayName}が「${payload.title}」（${payload.date.replace(/-/g, '/')}）を追加しました`
+    );
     await refreshCalendarEvents(calendars, calYear, calMonth);
   };
 
   const handleUpdateCalendarEvent = async (payload: UpdateCalendarEventPayload) => {
     if (!authUser) return;
     await updateICloudEvent(authUser, payload);
+    notifyPartner(
+      'カレンダーの予定を更新',
+      `${actorDisplayName}が「${payload.title}」（${payload.date.replace(/-/g, '/')}）を更新しました`
+    );
     await refreshCalendarEvents(calendars, calYear, calMonth);
   };
 
@@ -717,6 +753,10 @@ export function App() {
       eventDate: params.event?.date,
       uploadedBy: authUser.email || authUser.uid,
     });
+    notifyPartner(
+      'アルバムに写真を追加',
+      `${actorDisplayName}が${params.files.length}枚の写真を追加しました`
+    );
   };
 
   const handleUpdatePhotoCaption = async (id: string, caption?: string) => {
