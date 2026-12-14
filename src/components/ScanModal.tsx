@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Camera, Check, Loader2, Sparkles, Upload } from 'lucide-react';
 import { FloatingModal } from './FloatingModal';
 import { fileToBase64, scanReceiptWithAi } from '../lib/receiptApi';
@@ -41,6 +41,23 @@ export function ScanModal({ open, onClose, settings, onSave }: ScanModalProps) {
   const [owner, setOwner] = useState<OwnerType>('shared');
   const [paymentSource, setPaymentSource] = useState<PaymentSource>('shared_pool');
   const [aiConfidence, setAiConfidence] = useState<number | undefined>(undefined);
+
+  useEffect(() => {
+    if (!open) return;
+    setErrorMsg(null);
+    setPreviewUrl(null);
+    setReceiptFile(undefined);
+    setDate(new Date().toISOString().slice(0, 10));
+    setType('expense');
+    setTitle('');
+    setAmount('');
+    setTaxRate(settings.taxRates.find((t) => t.isDefault)?.rate ?? 10);
+    setIsQualifiedInvoice(true);
+    setCategoryId(settings.categories.find((c) => c.type === 'expense')?.id ?? '');
+    setOwner('shared');
+    setPaymentSource('shared_pool');
+    setAiConfidence(undefined);
+  }, [open, settings]);
 
   const handleFileChange = async (file: File | undefined) => {
     if (!file) return;
@@ -101,7 +118,7 @@ export function ScanModal({ open, onClose, settings, onSave }: ScanModalProps) {
         owner,
         paymentSource,
         status: aiConfidence !== undefined ? 'pending' : 'confirmed',
-        aiConfidence,
+        ...(aiConfidence !== undefined ? { aiConfidence } : {}),
         createdBy: owner === 'yu' ? 'yu' : 'kazuhiro',
         createdAt: now,
         updatedAt: now,
@@ -314,6 +331,12 @@ export function ScanModal({ open, onClose, settings, onSave }: ScanModalProps) {
             className="h-6 w-6 accent-slate-900"
           />
         </label>
+
+        {errorMsg && (
+          <div className="rounded-2xl bg-rose-500/10 p-3.5 text-sm font-bold text-rose-700">
+            {errorMsg}
+          </div>
+        )}
 
         {/* 保存ボタン */}
         <button

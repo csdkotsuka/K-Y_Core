@@ -10,6 +10,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import { compressImageToJpeg } from './albumService';
 import { db, isFirebaseConfigured, storage } from './firebase';
 import { DEFAULT_SETTINGS, OWNER_LABELS, SOURCE_LABELS } from './defaults';
 import type { AccountingSettings, TransactionRecord } from '../types/accounting';
@@ -33,7 +34,10 @@ export async function fetchTransactions(): Promise<TransactionRecord[]> {
 
 export async function saveTransaction(record: TransactionRecord): Promise<void> {
   if (!isFirebaseConfigured || !db) return;
-  await setDoc(doc(db, TRANSACTIONS_COLLECTION, record.id), record);
+  const payload = Object.fromEntries(
+    Object.entries(record).filter(([, value]) => value !== undefined)
+  );
+  await setDoc(doc(db, TRANSACTIONS_COLLECTION, record.id), payload);
 }
 
 export async function updateTransaction(
@@ -41,10 +45,12 @@ export async function updateTransaction(
   patch: Partial<TransactionRecord>
 ): Promise<void> {
   if (!isFirebaseConfigured || !db) return;
-  await updateDoc(doc(db, TRANSACTIONS_COLLECTION, id), {
-    ...patch,
-    updatedAt: Date.now(),
-  });
+  const payload = Object.fromEntries(
+    Object.entries({ ...patch, updatedAt: Date.now() }).filter(
+      ([, value]) => value !== undefined
+    )
+  );
+  await updateDoc(doc(db, TRANSACTIONS_COLLECTION, id), payload);
 }
 
 export async function uploadReceiptImage(
@@ -52,9 +58,19 @@ export async function uploadReceiptImage(
   transactionId: string
 ): Promise<{ url: string; path: string } | null> {
   if (!isFirebaseConfigured || !storage) return null;
+  let uploadBlob: Blob = file;
+  let contentType = file.type || 'image/jpeg';
+  if (file instanceof File && file.type.startsWith('image/')) {
+    try {
+      uploadBlob = await compressImageToJpeg(file);
+      contentType = 'image/jpeg';
+    } catch {
+      uploadBlob = file;
+    }
+  }
   const path = `receipts/${transactionId}_${Date.now()}.jpg`;
   const storageRef = ref(storage, path);
-  await uploadBytes(storageRef, file, { contentType: file.type || 'image/jpeg' });
+  await uploadBytes(storageRef, uploadBlob, { contentType });
   const url = await getDownloadURL(storageRef);
   return { url, path };
 }
