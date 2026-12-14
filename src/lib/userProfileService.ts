@@ -1,10 +1,32 @@
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import {
+  collection,
+  doc,
+  getDoc,
+  onSnapshot,
+  setDoc,
+  type Unsubscribe,
+} from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import { db, isFirebaseConfigured } from './firebase';
+import type { AppModuleId } from '../types/accounting';
 
 export type UserAvatarRole = 'kazuhiro' | 'yu';
+export type LastSeenModules = Partial<Record<AppModuleId, number>>;
+export type ModuleActivityMap = Partial<
+  Record<AppModuleId, { updatedAt: number; actorUid: string }>
+>;
 
 const PROFILES_COLLECTION = 'userProfiles';
+const MODULE_ACTIVITY_COLLECTION = 'moduleActivity';
+const TRACKED_MODULES: AppModuleId[] = [
+  'accounting',
+  'todo',
+  'wishlist',
+  'shared_space',
+  'calendar',
+  'album',
+  'messages',
+];
 
 export function inferRoleFromUser(user: User | null): UserAvatarRole | null {
   if (!user) return null;
@@ -53,5 +75,96 @@ export async function saveUserAvatarRole(
     doc(db, PROFILES_COLLECTION, uid),
     { role, updatedAt: Date.now() },
     { merge: true }
+  );
+}
+
+export async function fetchLastSeenModules(uid: string): Promise<LastSeenModules> {
+  const now = Date.now();
+  const fallback: LastSeenModules = {};
+  for (const mod of TRACKED_MODULES) {
+    fallback[mod] = now;
+  }
+  if (!isFirebaseConfigured || !db) return fallback;
+
+  try {
+    const snap = await getDoc(doc(db, PROFILES_COLLECTION, uid));
+    const existing =
+      (snap.exists() ? (snap.data()?.lastSeenModules as LastSeenModules | undefined) : undefined) ||
+      {};
+    const merged: LastSeenModules = { ...existing };
+    let needsSave = false;
+    for (const mod of TRACKED_MODULES) {
+      if (typeof merged[mod] !== 'number') {
+        merged[mod] = now;
+        needsSave = true;
+      }
+    }
+    if (needsSave) {
+      await setDoc(
+        doc(db, PROFILES_COLLECTION, uid),
+        { lastSeenModules: merged, updatedAt: now },
+        { merge: true }
+      );
+    }
+    return merged;
+  } catch {
+    return fallback;
+  }
+}
+
+export async function saveLastSeenModule(
+  uid: string,
+  moduleId: AppModuleId,
+  timestamp = Date.now()
+): Promise<void> {
+  if (!isFirebaseConfigured || !db) return;
+  try {
+    await setDoc(
+      doc(db, PROFILES_COLLECTION, uid),
+      { lastSeenModules: { [moduleId]: timestamp }, updatedAt: timestamp },
+      { merge: true }
+    );
+  } catch {
+    // ignore background seen sync failure
+  }
+}
+
+export async function recordModuleActivity(
+  moduleId: AppModuleId,
+  actorUid: string
+): Promise<void> {
+  if (!isFirebaseConfigured || !db) return;
+  try {
+    await setDoc(doc(db, MODULE_ACTIVITY_COLLECTION, moduleId), {
+      updatedAt: Date.now(),
+      actorUid,
+    });
+  } catch {
+    // ignore background activity sync failure
+  }
+}
+
+export function subscribeModuleActivity(
+  onUpdate: (activity: ModuleActivityMap) => void
+): Unsubscribe | null {
+  if (!isFirebaseConfigured || !db) return null;
+  return onSnapshot(
+    collection(db, MODULE_ACTIVITY_COLLECTION),
+    (snap) => {
+      const next: ModuleActivityMap = {};
+      for (const d of snap.docs) {
+        const data = d.data() as { updatedAt?: number; actorUid?: string };
+        if (typeof data.updatedAt === 'number' && typeof data.actorUid === 'string') {
+          next[d.id as AppModuleId] = {
+            updatedAt: data.updatedAt,
+            actorUid: data.actorUid,
+          };
+        }
+      }
+      onUpdate(next);
+    },
+    () => {
+      // ignore subscription error
+    }
   );
 }

@@ -100,9 +100,15 @@ import {
   updateSharedItem,
 } from './lib/sharedSpaceService';
 import {
+  fetchLastSeenModules,
   fetchUserAvatarRole,
   inferRoleFromUser,
+  recordModuleActivity,
+  saveLastSeenModule,
   saveUserAvatarRole,
+  subscribeModuleActivity,
+  type LastSeenModules,
+  type ModuleActivityMap,
   type UserAvatarRole,
 } from './lib/userProfileService';
 import type { AccountingSettings, AppModuleId, TransactionRecord } from './types/accounting';
@@ -303,6 +309,9 @@ export function App() {
   const [messagesTab, setMessagesTab] = useState<MessagesTab>('chat');
   const [notificationSettings, setNotificationSettings] =
     useState<MessageNotificationSettings>(DEFAULT_NOTIFICATION_SETTINGS);
+  const [lastSeenModules, setLastSeenModules] = useState<LastSeenModules>({});
+  const [lastSeenReady, setLastSeenReady] = useState(false);
+  const [moduleActivity, setModuleActivity] = useState<ModuleActivityMap>({});
   const lastSeenMsgIdRef = useRef<string | null>(null);
   const messagesInitializedRef = useRef(false);
   const notificationSettingsRef = useRef<MessageNotificationSettings>(
@@ -340,6 +349,9 @@ export function App() {
       setSharedGroups([]);
       setPhotos([]);
       setMessages([]);
+      setLastSeenModules({});
+      setLastSeenReady(false);
+      setModuleActivity({});
       setNotificationSettings(DEFAULT_NOTIFICATION_SETTINGS);
       messagesInitializedRef.current = false;
       lastSeenMsgIdRef.current = null;
@@ -349,6 +361,14 @@ export function App() {
     void fetchUserAvatarRole(authUser).then((loadedAvatarRole) => {
       if (!cancelled) {
         setAvatarRole(loadedAvatarRole);
+      }
+    });
+    void fetchLastSeenModules(authUser.uid).then((loadedSeen) => {
+      if (!cancelled) {
+        const nowTs = Date.now();
+        setLastSeenModules({ ...loadedSeen, [activeModule]: nowTs });
+        setLastSeenReady(true);
+        void saveLastSeenModule(authUser.uid, activeModule, nowTs);
       }
     });
     void (async () => {
@@ -391,6 +411,9 @@ export function App() {
     const unsubscribePhotos = subscribePhotos((items) => {
       setPhotos(items);
     });
+    const unsubscribeActivity = subscribeModuleActivity((activity) => {
+      setModuleActivity(activity);
+    });
     const unsubscribeMessages = subscribeMessages((items) => {
       setMessages(items);
       const latest = items[items.length - 1];
@@ -421,9 +444,115 @@ export function App() {
       if (unsubscribeSharedItems) unsubscribeSharedItems();
       if (unsubscribeSharedGroups) unsubscribeSharedGroups();
       if (unsubscribePhotos) unsubscribePhotos();
+      if (unsubscribeActivity) unsubscribeActivity();
       if (unsubscribeMessages) unsubscribeMessages();
     };
   }, [authUser]);
+
+  useEffect(() => {
+    if (!authUser || !lastSeenReady) return;
+    const nowTs = Date.now();
+    setLastSeenModules((prev) => ({ ...prev, [activeModule]: nowTs }));
+    void saveLastSeenModule(authUser.uid, activeModule, nowTs);
+  }, [activeModule, authUser, lastSeenReady]);
+
+  const moduleBadges = useMemo<Partial<Record<AppModuleId, string>>>(() => {
+    if (!authUser || !lastSeenReady) return {};
+    const badges: Partial<Record<AppModuleId, string>> = {};
+    const myUid = authUser.uid;
+    const myEmail = authUser.email || '';
+
+    const seen = (mod: AppModuleId) => lastSeenModules[mod] ?? 0;
+
+    if (activeModule !== 'todo') {
+      const count = todos.filter(
+        (t) => t.createdAt > seen('todo') && t.createdBy !== avatarRole
+      ).length;
+      if (count > 0) badges.todo = String(count);
+    }
+
+    if (activeModule !== 'wishlist') {
+      const count = wishlistItems.filter(
+        (w) => w.createdAt > seen('wishlist') && w.addedBy !== avatarRole
+      ).length;
+      if (count > 0) {
+        badges.wishlist = String(count);
+      } else {
+        const act = moduleActivity.wishlist;
+        if (act && act.updatedAt > seen('wishlist') && act.actorUid !== myUid) {
+          badges.wishlist = 'NEW';
+        }
+      }
+    }
+
+    if (activeModule !== 'shared_space') {
+      const count = sharedItems.filter(
+        (s) => s.createdAt > seen('shared_space') && s.addedBy !== avatarRole
+      ).length;
+      if (count > 0) {
+        badges.shared_space = String(count);
+      } else {
+        const act = moduleActivity.shared_space;
+        if (act && act.updatedAt > seen('shared_space') && act.actorUid !== myUid) {
+          badges.shared_space = 'NEW';
+        }
+      }
+    }
+
+    if (activeModule !== 'album') {
+      const count = photos.filter(
+        (p) =>
+          p.createdAt > seen('album') &&
+          p.uploadedBy !== myEmail &&
+          p.uploadedBy !== myUid
+      ).length;
+      if (count > 0) badges.album = String(count);
+    }
+
+    if (activeModule !== 'messages') {
+      const count = messages.filter(
+        (m) => m.createdAt > seen('messages') && m.senderUid !== myUid
+      ).length;
+      if (count > 0) badges.messages = String(count);
+    }
+
+    if (activeModule !== 'calendar') {
+      const act = moduleActivity.calendar;
+      if (act && act.updatedAt > seen('calendar') && act.actorUid !== myUid) {
+        badges.calendar = 'NEW';
+      }
+    }
+
+    if (activeModule !== 'accounting') {
+      const act = moduleActivity.accounting;
+      if (act && act.updatedAt > seen('accounting') && act.actorUid !== myUid) {
+        badges.accounting = 'NEW';
+      }
+    }
+
+    return badges;
+  }, [
+    authUser,
+    lastSeenReady,
+    lastSeenModules,
+    activeModule,
+    todos,
+    wishlistItems,
+    sharedItems,
+    photos,
+    messages,
+    moduleActivity,
+    avatarRole,
+  ]);
+
+  const totalUnreadBadges = useMemo(
+    () =>
+      Object.values(moduleBadges).reduce((sum, val) => {
+        const n = Number(val);
+        return sum + (Number.isFinite(n) && n > 0 ? n : 1);
+      }, 0),
+    [moduleBadges]
+  );
 
   const monthKey = `${year}-${String(month).padStart(2, '0')}`;
   const monthLabel = `${year}年${month}月`;
@@ -469,6 +598,9 @@ export function App() {
       }
     }
     await saveTransaction(finalRecord);
+    if (authUser) {
+      void recordModuleActivity('accounting', authUser.uid);
+    }
     setRecords((prev) => [finalRecord, ...prev]);
     const [rYear, rMonth] = finalRecord.date.split('-').map(Number);
     if (rYear && rMonth) {
@@ -586,6 +718,9 @@ export function App() {
         await updateWishlistItem(item.id, item);
       } else {
         await saveWishlistItem(item);
+        if (authUser) {
+          void recordModuleActivity('wishlist', authUser.uid);
+        }
         notifyPartner(
           'ウィッシュリストに追加',
           `${actorDisplayName}が「${item.title}」を追加しました`
@@ -665,6 +800,9 @@ export function App() {
     if (isFirebaseConfigured) {
       if (isNew) {
         await saveSharedItem(item);
+        if (authUser) {
+          void recordModuleActivity('shared_space', authUser.uid);
+        }
         notifyPartner(
           '共有スペースに追加',
           `${actorDisplayName}が「${item.title}」を共有しました`
@@ -855,6 +993,7 @@ export function App() {
       'カレンダーに予定を追加',
       `${actorDisplayName}が「${payload.title}」（${payload.date.replace(/-/g, '/')}）を追加しました`
     );
+    void recordModuleActivity('calendar', authUser.uid);
     await refreshCalendarEvents(calendars, calYear, calMonth);
   };
 
@@ -865,6 +1004,7 @@ export function App() {
       'カレンダーの予定を更新',
       `${actorDisplayName}が「${payload.title}」（${payload.date.replace(/-/g, '/')}）を更新しました`
     );
+    void recordModuleActivity('calendar', authUser.uid);
     await refreshCalendarEvents(calendars, calYear, calMonth);
   };
 
@@ -975,9 +1115,14 @@ export function App() {
             type="button"
             onClick={() => setMenuOpen(true)}
             aria-label="機能メニューを開く"
-            className="liquid-glass-pill flex h-12 w-12 items-center justify-center rounded-2xl text-slate-900 active:scale-95"
+            className="liquid-glass-pill relative flex h-12 w-12 items-center justify-center rounded-2xl text-slate-900 active:scale-95"
           >
             <Menu className="h-6 w-6" />
+            {totalUnreadBadges > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-rose-500 px-1.5 text-[11px] font-extrabold text-white shadow">
+                {totalUnreadBadges > 99 ? '99+' : totalUnreadBadges}
+              </span>
+            )}
           </button>
           <div>
             <div className="text-xs font-bold text-slate-500">かずひろ＆ゆうアプリ</div>
@@ -1557,15 +1702,17 @@ export function App() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span className="text-lg font-extrabold">{mod.name}</span>
-                    {mod.badge && (
+                    {(moduleBadges[mod.id] || mod.badge) && (
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                          isSelected
-                            ? 'bg-white/20 text-white'
-                            : 'bg-slate-900/10 text-slate-600'
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
+                          moduleBadges[mod.id]
+                            ? 'bg-rose-500 text-white shadow-xs'
+                            : isSelected
+                              ? 'bg-white/20 text-white'
+                              : 'bg-slate-900/10 text-slate-600'
                         }`}
                       >
-                        {mod.badge}
+                        {moduleBadges[mod.id] || mod.badge}
                       </span>
                     )}
                   </div>
