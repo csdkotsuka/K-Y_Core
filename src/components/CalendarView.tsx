@@ -187,6 +187,7 @@ export function CalendarView({
   const [previewPhoto, setPreviewPhoto] = useState<PhotoItem | null>(null);
   const [dragOffsetX, setDragOffsetX] = useState(0);
   const weekScrollRef = useRef<HTMLDivElement | null>(null);
+  const selectedEventsSectionRef = useRef<HTMLElement | null>(null);
   const swipeRef = useRef<{
     active: boolean;
     startX: number;
@@ -489,7 +490,17 @@ export function CalendarView({
                   <button
                     key={cell.ymd}
                     type="button"
-                    onClick={() => onSelectDate(cell.ymd!)}
+                    onClick={() => {
+                      onSelectDate(cell.ymd!);
+                      if (dayEvents.length > 1) {
+                        requestAnimationFrame(() => {
+                          selectedEventsSectionRef.current?.scrollIntoView({
+                            behavior: 'smooth',
+                            block: 'start',
+                          });
+                        });
+                      }
+                    }}
                     className={`box-border flex min-h-[76px] w-full min-w-0 flex-col items-stretch justify-start overflow-hidden rounded-xl px-0.5 py-1 text-left transition ${
                       isSelected
                         ? 'bg-slate-900 text-white shadow'
@@ -717,7 +728,10 @@ export function CalendarView({
 
       {/* 選択日の予定一覧（月間表示時に表示） */}
       {viewMode === 'month' && (
-        <section className="liquid-glass rounded-3xl p-5">
+        <section
+          ref={selectedEventsSectionRef}
+          className="liquid-glass scroll-mt-20 rounded-3xl p-5"
+        >
           <div className="mb-3 flex items-center gap-2">
             <CalendarIcon className="h-5 w-5 text-slate-700" />
             <h3 className="text-base font-black text-slate-900">
