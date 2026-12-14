@@ -5,6 +5,7 @@ import {
   Calculator,
   Calendar,
   CheckSquare,
+  FolderOpen,
   Heart,
   Images,
   Menu,
@@ -30,6 +31,9 @@ import { MessagesView } from './components/MessagesView';
 import { PasskeyHubView } from './components/PasskeyHubView';
 import { ScanModal } from './components/ScanModal';
 import { SettingsView } from './components/SettingsView';
+import { SharedSpaceBottomNav } from './components/SharedSpaceBottomNav';
+import { SharedSpaceModal } from './components/SharedSpaceModal';
+import { SharedSpaceView, type SharedAuthorFilter } from './components/SharedSpaceView';
 import { TodoBottomNav } from './components/TodoBottomNav';
 import { TodoModal } from './components/TodoModal';
 import { TodoView, type AssigneeFilter } from './components/TodoView';
@@ -84,6 +88,15 @@ import {
   updateWishlistItem,
 } from './lib/wishlistService';
 import {
+  deleteSharedGroup,
+  deleteSharedItem,
+  saveSharedGroup,
+  saveSharedItem,
+  subscribeSharedGroups,
+  subscribeSharedItems,
+  updateSharedItem,
+} from './lib/sharedSpaceService';
+import {
   fetchUserAvatarRole,
   saveUserAvatarRole,
   type UserAvatarRole,
@@ -97,6 +110,11 @@ import type {
   UpdateCalendarEventPayload,
 } from './types/calendar';
 import type { ChatMessage, MessageNotificationSettings } from './types/message';
+import type {
+  SharedGroup,
+  SharedItemFilterType,
+  SharedSpaceItem,
+} from './types/sharedSpace';
 import type { TodoFilterStatus, TodoItem } from './types/todo';
 import type { WishlistFilterStatus, WishlistItem } from './types/wishlist';
 
@@ -104,6 +122,7 @@ const MODULE_PATHS: Record<AppModuleId, string> = {
   accounting: '/',
   todo: '/todo',
   wishlist: '/wishlist',
+  shared_space: '/shared',
   calendar: '/calendar',
   album: '/album',
   messages: '/messages',
@@ -115,6 +134,7 @@ function getModuleFromPathname(pathname: string): AppModuleId {
   const clean = pathname.replace(/\/+$/, '') || '/';
   if (clean === '/todo') return 'todo';
   if (clean === '/wishlist') return 'wishlist';
+  if (clean === '/shared') return 'shared_space';
   if (clean === '/calendar') return 'calendar';
   if (clean === '/album') return 'album';
   if (clean === '/messages') return 'messages';
@@ -206,6 +226,14 @@ export function App() {
   const [wishlistModalOpen, setWishlistModalOpen] = useState(false);
   const [editingWishlistItem, setEditingWishlistItem] = useState<WishlistItem | null>(null);
 
+  const [sharedItems, setSharedItems] = useState<SharedSpaceItem[]>([]);
+  const [sharedGroups, setSharedGroups] = useState<SharedGroup[]>([]);
+  const [sharedTypeFilter, setSharedTypeFilter] = useState<SharedItemFilterType>('all');
+  const [sharedAuthorFilter, setSharedAuthorFilter] = useState<SharedAuthorFilter>('all');
+  const [sharedGroupFilter, setSharedGroupFilter] = useState<string>('all');
+  const [sharedModalOpen, setSharedModalOpen] = useState(false);
+  const [editingSharedItem, setEditingSharedItem] = useState<SharedSpaceItem | null>(null);
+
   const [guideCategory, setGuideCategory] = useState<GuideCategory>('all');
 
   const [calYear, setCalYear] = useState(now.getFullYear());
@@ -263,6 +291,8 @@ export function App() {
       setSettings(DEFAULT_SETTINGS);
       setTodos([]);
       setWishlistItems([]);
+      setSharedItems([]);
+      setSharedGroups([]);
       setPhotos([]);
       setMessages([]);
       setNotificationSettings(DEFAULT_NOTIFICATION_SETTINGS);
@@ -304,6 +334,12 @@ export function App() {
     const unsubscribeWishlist = subscribeWishlist((items) => {
       setWishlistItems(items);
     });
+    const unsubscribeSharedItems = subscribeSharedItems((items) => {
+      setSharedItems(items);
+    });
+    const unsubscribeSharedGroups = subscribeSharedGroups((groups) => {
+      setSharedGroups(groups);
+    });
     const unsubscribePhotos = subscribePhotos((items) => {
       setPhotos(items);
     });
@@ -334,6 +370,8 @@ export function App() {
       cancelled = true;
       if (unsubscribeTodos) unsubscribeTodos();
       if (unsubscribeWishlist) unsubscribeWishlist();
+      if (unsubscribeSharedItems) unsubscribeSharedItems();
+      if (unsubscribeSharedGroups) unsubscribeSharedGroups();
       if (unsubscribePhotos) unsubscribePhotos();
       if (unsubscribeMessages) unsubscribeMessages();
     };
@@ -548,6 +586,57 @@ export function App() {
       return;
     }
     setWishlistItems((prev) => prev.filter((w) => w.id !== id));
+  };
+
+  const handleCreateSharedGroup = async (name: string): Promise<SharedGroup> => {
+    const group: SharedGroup = {
+      id: `grp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name,
+      createdAt: Date.now(),
+    };
+    if (isFirebaseConfigured) {
+      await saveSharedGroup(group);
+    } else {
+      setSharedGroups((prev) => [...prev, group]);
+    }
+    return group;
+  };
+
+  const handleDeleteSharedGroup = async (id: string) => {
+    if (sharedGroupFilter === id) {
+      setSharedGroupFilter('all');
+    }
+    if (isFirebaseConfigured) {
+      await deleteSharedGroup(id);
+      return;
+    }
+    setSharedGroups((prev) => prev.filter((g) => g.id !== id));
+  };
+
+  const handleSaveSharedItem = async (item: SharedSpaceItem, isNew: boolean) => {
+    if (isFirebaseConfigured) {
+      if (isNew) {
+        await saveSharedItem(item);
+        notifyPartner(
+          '共有スペースに追加',
+          `${actorDisplayName}が「${item.title}」を共有しました`
+        );
+      } else {
+        await updateSharedItem(item.id, item);
+      }
+      return;
+    }
+    setSharedItems((prev) =>
+      isNew ? [item, ...prev] : prev.map((s) => (s.id === item.id ? item : s))
+    );
+  };
+
+  const handleDeleteSharedItem = async (item: SharedSpaceItem) => {
+    if (isFirebaseConfigured) {
+      await deleteSharedItem(item);
+      return;
+    }
+    setSharedItems((prev) => prev.filter((s) => s.id !== item.id));
   };
 
   const refreshCalendarEvents = useCallback(
@@ -975,6 +1064,26 @@ export function App() {
               setWishlistModalOpen(true);
             }}
           />
+        ) : activeModule === 'shared_space' ? (
+          <SharedSpaceView
+            items={sharedItems}
+            groups={sharedGroups}
+            typeFilter={sharedTypeFilter}
+            authorFilter={sharedAuthorFilter}
+            groupFilter={sharedGroupFilter}
+            onChangeAuthorFilter={setSharedAuthorFilter}
+            onChangeGroupFilter={setSharedGroupFilter}
+            onCreateGroup={handleCreateSharedGroup}
+            onDeleteGroup={handleDeleteSharedGroup}
+            onOpenAdd={() => {
+              setEditingSharedItem(null);
+              setSharedModalOpen(true);
+            }}
+            onOpenEdit={(item) => {
+              setEditingSharedItem(item);
+              setSharedModalOpen(true);
+            }}
+          />
         ) : activeModule === 'calendar' ? (
           <CalendarView
             year={calYear}
@@ -1063,6 +1172,18 @@ export function App() {
             setWishlistModalOpen(true);
           }}
           wantCount={wantWishlistCount}
+        />
+      )}
+
+      {activeModule === 'shared_space' && (
+        <SharedSpaceBottomNav
+          activeType={sharedTypeFilter}
+          onSelectType={setSharedTypeFilter}
+          onOpenAdd={() => {
+            setEditingSharedItem(null);
+            setSharedModalOpen(true);
+          }}
+          totalCount={sharedItems.length}
         />
       )}
 
@@ -1210,6 +1331,18 @@ export function App() {
         onDelete={handleDeleteWishlist}
       />
 
+      {/* 共有スペース追加・編集モーダル */}
+      <SharedSpaceModal
+        open={sharedModalOpen}
+        initialItem={editingSharedItem}
+        defaultAuthor={avatarRole}
+        groups={sharedGroups}
+        onCreateGroup={handleCreateSharedGroup}
+        onClose={() => setSharedModalOpen(false)}
+        onSave={handleSaveSharedItem}
+        onDelete={handleDeleteSharedItem}
+      />
+
       {/* レシートスキャンモーダル */}
       <ScanModal
         open={scanOpen}
@@ -1235,15 +1368,17 @@ export function App() {
                   ? CheckSquare
                   : mod.id === 'wishlist'
                     ? Heart
-                    : mod.id === 'calendar'
-                      ? Calendar
-                      : mod.id === 'album'
-                        ? Images
-                        : mod.id === 'messages'
-                          ? MessageCircle
-                          : mod.id === 'guide'
-                            ? BookOpen
-                            : Settings;
+                    : mod.id === 'shared_space'
+                      ? FolderOpen
+                      : mod.id === 'calendar'
+                        ? Calendar
+                        : mod.id === 'album'
+                          ? Images
+                          : mod.id === 'messages'
+                            ? MessageCircle
+                            : mod.id === 'guide'
+                              ? BookOpen
+                              : Settings;
             return (
               <button
                 key={mod.id}

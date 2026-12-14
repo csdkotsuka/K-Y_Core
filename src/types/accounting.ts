@@ -73,6 +73,7 @@ export type AppModuleId =
   | 'accounting'
   | 'todo'
   | 'wishlist'
+  | 'shared_space'
   | 'calendar'
   | 'album'
   | 'messages'

@@ -18,6 +18,11 @@ export const APP_MODULES: AppModuleMeta[] = [
     subtitle: 'ほしいモノ・行きたい場所',
   },
   {
+    id: 'shared_space',
+    name: '共有スペース',
+    subtitle: 'ファイル・リンク・メモ共有',
+  },
+  {
     id: 'calendar',
     name: 'カレンダー',
     subtitle: 'iCloudカレンダー共有・予定管理',
