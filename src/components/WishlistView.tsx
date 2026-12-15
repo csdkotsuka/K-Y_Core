@@ -1,4 +1,5 @@
-import { Check, ExternalLink, Plus } from 'lucide-react';
+import { useState } from 'react';
+import { Check, ExternalLink, Gift, Plus, Ticket } from 'lucide-react';
 import type {
   WishlistAuthor,
   WishlistCategory,
@@ -63,14 +64,18 @@ export function WishlistView({
   onOpenAdd,
   onOpenEdit,
 }: WishlistViewProps) {
+  const [ticketsOnly, setTicketsOnly] = useState(false);
+
   const wantCount = items.filter((i) => !i.achieved).length;
   const achievedCount = items.filter((i) => i.achieved).length;
+  const ticketCount = items.filter((i) => Boolean(i.ticketType) && !i.achieved).length;
 
   const filteredItems = items
     .filter((item) => {
       if (statusFilter === 'want' && item.achieved) return false;
       if (statusFilter === 'achieved' && !item.achieved) return false;
       if (authorFilter !== 'all' && item.addedBy !== authorFilter) return false;
+      if (ticketsOnly && !item.ticketType) return false;
       return true;
     })
     .sort((a, b) => {
@@ -105,7 +110,7 @@ export function WishlistView({
           </button>
         </div>
 
-        {/* 入れた人フィルタ */}
+        {/* 入れた人フィルタ + チケット絞り込み */}
         <div className="mt-4 flex gap-2 overflow-x-auto pb-0.5">
           {AUTHOR_FILTERS.map((f) => {
             const selected = authorFilter === f.id;
@@ -124,6 +129,18 @@ export function WishlistView({
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={() => setTicketsOnly((prev) => !prev)}
+            className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3.5 py-2 text-sm font-extrabold transition active:scale-95 ${
+              ticketsOnly
+                ? 'bg-amber-500 text-white shadow-sm'
+                : 'bg-amber-500/12 text-amber-800 hover:bg-amber-500/20'
+            }`}
+          >
+            <Ticket className="h-4 w-4" />
+            <span>チケット{ticketCount > 0 ? ` (${ticketCount})` : ''}</span>
+          </button>
         </div>
       </section>
 
@@ -131,12 +148,14 @@ export function WishlistView({
       {filteredItems.length === 0 ? (
         <div className="liquid-glass rounded-3xl p-8 text-center">
           <div className="text-lg font-extrabold text-slate-700">
-            {statusFilter === 'achieved'
-              ? '叶ったリストはまだありません'
-              : 'ウィッシュリストはまだありません'}
+            {ticketsOnly
+              ? '該当するチケットはありません'
+              : statusFilter === 'achieved'
+                ? '叶ったリストはまだありません'
+                : 'ウィッシュリストはまだありません'}
           </div>
           <p className="mt-1.5 text-sm font-bold text-slate-500">
-            「追加」ボタンから欲しいものや行きたい場所を登録できます
+            「追加」ボタンから欲しいものやチケットを登録できます
           </p>
         </div>
       ) : (
@@ -144,25 +163,54 @@ export function WishlistView({
           {filteredItems.map((item) => {
             const authorMeta =
               WISHLIST_AUTHOR_META[item.addedBy] || WISHLIST_AUTHOR_META.shared;
+            const isReward = item.ticketType === 'reward';
+            const isRequest = item.ticketType === 'request';
+            const isTicket = isReward || isRequest;
+
+            const cardClass = isReward
+              ? 'border-2 border-dashed border-amber-400/70 bg-gradient-to-r from-amber-50/90 via-white/85 to-white/80 shadow-xs'
+              : isRequest
+                ? 'border-2 border-dashed border-rose-400/70 bg-gradient-to-r from-rose-50/90 via-white/85 to-white/80 shadow-xs'
+                : 'liquid-glass';
 
             return (
               <li
                 key={item.id}
-                className={`liquid-glass flex items-start gap-3.5 rounded-3xl p-4 transition ${
+                className={`${cardClass} flex items-start gap-3.5 rounded-3xl p-4 transition ${
                   item.achieved ? 'opacity-65' : ''
                 }`}
               >
                 <button
                   type="button"
                   onClick={() => void onToggleAchieved(item)}
-                  aria-label={item.achieved ? 'ほしいに戻す' : '叶ったにする'}
+                  aria-label={
+                    isTicket
+                      ? item.achieved
+                        ? '未使用に戻す'
+                        : 'チケットを使う'
+                      : item.achieved
+                        ? 'ほしいに戻す'
+                        : '叶ったにする'
+                  }
                   className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 transition active:scale-90 ${
                     item.achieved
                       ? 'border-emerald-500 bg-emerald-500 text-white'
-                      : 'border-slate-300 bg-white/80 text-transparent hover:border-slate-500'
+                      : isReward
+                        ? 'border-amber-400 bg-amber-50 text-amber-500 hover:bg-amber-100'
+                        : isRequest
+                          ? 'border-rose-400 bg-rose-50 text-rose-500 hover:bg-rose-100'
+                          : 'border-slate-300 bg-white/80 text-transparent hover:border-slate-500'
                   }`}
                 >
-                  <Check className="h-5 w-5" strokeWidth={3} />
+                  {item.achieved ? (
+                    <Check className="h-5 w-5" strokeWidth={3} />
+                  ) : isReward ? (
+                    <Gift className="h-4 w-4" />
+                  ) : isRequest ? (
+                    <Ticket className="h-4 w-4" />
+                  ) : (
+                    <Check className="h-5 w-5" strokeWidth={3} />
+                  )}
                 </button>
 
                 <button
@@ -170,6 +218,35 @@ export function WishlistView({
                   onClick={() => onOpenEdit(item)}
                   className="min-w-0 flex-1 text-left"
                 >
+                  {isTicket && (
+                    <div className="mb-1 flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
+                          isReward
+                            ? 'bg-amber-500/20 text-amber-900'
+                            : 'bg-rose-500/20 text-rose-900'
+                        }`}
+                      >
+                        {isReward ? (
+                          <>
+                            <Gift className="h-3 w-3" />
+                            <span>ご褒美チケット</span>
+                          </>
+                        ) : (
+                          <>
+                            <Ticket className="h-3 w-3" />
+                            <span>おねだりチケット</span>
+                          </>
+                        )}
+                      </span>
+                      {item.achieved && (
+                        <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800">
+                          使用済み
+                        </span>
+                      )}
+                    </div>
+                  )}
+
                   <div
                     className={`text-lg font-extrabold leading-snug ${
                       item.achieved
@@ -215,6 +292,29 @@ export function WishlistView({
                         <ExternalLink className="h-3 w-3" />
                         リンク
                       </a>
+                    )}
+
+                    {isTicket && !item.achieved && (
+                      <span
+                        role="button"
+                        tabIndex={0}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void onToggleAchieved(item);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            void onToggleAchieved(item);
+                          }
+                        }}
+                        className={`ml-auto inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold text-white shadow-xs transition active:scale-95 ${
+                          isReward ? 'bg-amber-500' : 'bg-rose-500'
+                        }`}
+                      >
+                        チケットを使う
+                      </span>
                     )}
                   </div>
                 </button>

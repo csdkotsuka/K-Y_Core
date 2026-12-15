@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   Bell,
+  Check,
+  Clock,
+  Copy,
+  ExternalLink,
   FileText,
+  Loader2,
+  MapPin,
   Paperclip,
   Search,
   Send,
@@ -13,14 +19,19 @@ import { FloatingModal } from './FloatingModal';
 import type { MessagesTab } from './MessagesBottomNav';
 import { EMOJI_CATEGORIES, REACTION_GIFS } from '../lib/emojiCatalog';
 import { registerPushToken } from '../lib/pushClient';
-import type { ChatMessage, MessageNotificationSettings } from '../types/message';
+import type { ChatMessage, MessageLocation, MessageNotificationSettings } from '../types/message';
 
 interface MessagesViewProps {
   tab: MessagesTab;
   currentUid: string;
   messages: ChatMessage[];
   notificationSettings: MessageNotificationSettings;
-  onSendMessage: (text: string, file?: File | null, gifUrl?: string) => Promise<void>;
+  onSendMessage: (
+    text: string,
+    file?: File | null,
+    gifUrl?: string,
+    options?: { location?: MessageLocation; expiresAt?: number }
+  ) => Promise<void>;
   onDeleteMessage: (msg: ChatMessage) => Promise<void>;
   onSaveNotificationSettings: (next: MessageNotificationSettings) => Promise<void>;
 }
@@ -55,7 +66,13 @@ export function MessagesView({
 }: MessagesViewProps) {
   const [text, setText] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [attachmentExpirePreset, setAttachmentExpirePreset] = useState<
+    'none' | '24h' | '3d' | '7d' | 'custom'
+  >('none');
+  const [attachmentExpireCustom, setAttachmentExpireCustom] = useState('');
   const [sending, setSending] = useState(false);
+  const [sendingLocation, setSendingLocation] = useState(false);
+  const [copiedLocId, setCopiedLocId] = useState<string | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -130,7 +147,22 @@ export function MessagesView({
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] || null;
     setSelectedFile(file);
+    setAttachmentExpirePreset('none');
+    setAttachmentExpireCustom('');
     e.target.value = '';
+  };
+
+  const resolveAttachmentExpiresAt = (): number | undefined => {
+    if (!selectedFile || !selectedFile.type.startsWith('image/')) return undefined;
+    const now = Date.now();
+    if (attachmentExpirePreset === '24h') return now + 24 * 60 * 60 * 1000;
+    if (attachmentExpirePreset === '3d') return now + 3 * 24 * 60 * 60 * 1000;
+    if (attachmentExpirePreset === '7d') return now + 7 * 24 * 60 * 60 * 1000;
+    if (attachmentExpirePreset === 'custom' && attachmentExpireCustom) {
+      const ts = new Date(attachmentExpireCustom).getTime();
+      if (Number.isFinite(ts) && ts > now) return ts;
+    }
+    return undefined;
   };
 
   const handleInsertEmoji = (emoji: string) => {
@@ -166,15 +198,84 @@ export function MessagesView({
     }
   };
 
+  const handleSendLocation = async () => {
+    if (sending || sendingLocation) return;
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setSendError('この端末・ブラウザでは位置情報（GPS）が利用できません。');
+      return;
+    }
+    setSendError(null);
+    setSendingLocation(true);
+    try {
+      const pos = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 12000,
+          maximumAge: 0,
+        });
+      });
+      const lat = Number(pos.coords.latitude.toFixed(6));
+      const lng = Number(pos.coords.longitude.toFixed(6));
+      const accuracy = Math.round(pos.coords.accuracy);
+      const mapUrl = `https://www.google.com/maps?q=${lat},${lng}`;
+      await onSendMessage(`📍 いまここ！\n${mapUrl}`, null, undefined, {
+        location: { lat, lng, accuracy, mapUrl },
+      });
+      setPickerOpen(false);
+    } catch (err) {
+      if (err && typeof err === 'object' && 'code' in err) {
+        const geoErr = err as GeolocationPositionError;
+        if (geoErr.code === 1) {
+          setSendError('位置情報の利用が許可されていません。ブラウザや端末の設定をご確認ください。');
+        } else if (geoErr.code === 2) {
+          setSendError('現在地を取得できませんでした。電波状況をご確認ください。');
+        } else if (geoErr.code === 3) {
+          setSendError('現在地の取得がタイムアウトしました。もう一度お試しください。');
+        } else {
+          setSendError('現在地の取得に失敗しました。');
+        }
+      } else {
+        setSendError(err instanceof Error ? err.message : '現在地の送信に失敗しました。');
+      }
+    } finally {
+      setSendingLocation(false);
+    }
+  };
+
+  const handleCopyLocationUrl = async (msgId: string, url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedLocId(msgId);
+      setTimeout(() => setCopiedLocId((prev) => (prev === msgId ? null : prev)), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if ((!text.trim() && !selectedFile) || sending) return;
+    if (
+      selectedFile?.type.startsWith('image/') &&
+      attachmentExpirePreset === 'custom'
+    ) {
+      const customTs = attachmentExpireCustom
+        ? new Date(attachmentExpireCustom).getTime()
+        : NaN;
+      if (!Number.isFinite(customTs) || customTs <= Date.now()) {
+        setSendError('消去日時は現在より後の日時を指定してください。');
+        return;
+      }
+    }
     setSendError(null);
     setSending(true);
     try {
-      await onSendMessage(text, selectedFile);
+      const expiresAt = resolveAttachmentExpiresAt();
+      await onSendMessage(text, selectedFile, undefined, { expiresAt });
       setText('');
       setSelectedFile(null);
+      setAttachmentExpirePreset('none');
+      setAttachmentExpireCustom('');
       setPickerOpen(false);
     } catch (err) {
       setSendError(err instanceof Error ? err.message : '送信に失敗しました。');
@@ -432,8 +533,85 @@ export function MessagesView({
                         </div>
                       )}
 
-                      {msg.text && (
-                        <div className="whitespace-pre-wrap break-words">{msg.text}</div>
+                      {msg.location ? (
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                                isMine ? 'bg-white/15 text-rose-300' : 'bg-rose-500/15 text-rose-600'
+                              }`}
+                            >
+                              <MapPin className="h-4 w-4" />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="text-sm font-extrabold">いまここ！</div>
+                              <div
+                                className={`text-[11px] font-semibold ${
+                                  isMine ? 'text-white/70' : 'text-slate-500'
+                                }`}
+                              >
+                                {msg.location.lat.toFixed(5)}, {msg.location.lng.toFixed(5)}
+                                {typeof msg.location.accuracy === 'number'
+                                  ? `（精度 約${msg.location.accuracy}m）`
+                                  : ''}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <a
+                              href={msg.location.mapUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold transition active:scale-[0.98] ${
+                                isMine
+                                  ? 'bg-white text-slate-900'
+                                  : 'bg-slate-900 text-white'
+                              }`}
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                              地図で開く
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => void handleCopyLocationUrl(msg.id, msg.location!.mapUrl)}
+                              className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-2 text-xs font-extrabold transition active:scale-[0.98] ${
+                                isMine
+                                  ? 'bg-white/15 text-white hover:bg-white/25'
+                                  : 'bg-slate-900/10 text-slate-700 hover:bg-slate-900/15'
+                              }`}
+                              aria-label="地図URLをコピー"
+                            >
+                              {copiedLocId === msg.id ? (
+                                <>
+                                  <Check className="h-3.5 w-3.5" />
+                                  <span>コピー済</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3.5 w-3.5" />
+                                  <span>URL</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        msg.text && (
+                          <div className="whitespace-pre-wrap break-words">{msg.text}</div>
+                        )
+                      )}
+
+                      {msg.expiresAt && (
+                        <div
+                          className={`mt-1.5 inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-bold ${
+                            isMine ? 'bg-white/15 text-white/85' : 'bg-amber-500/15 text-amber-800'
+                          }`}
+                        >
+                          <Clock className="h-3 w-3" />
+                          <span>
+                            {formatDateLabel(msg.expiresAt)} {formatTimeHm(msg.expiresAt)} に自動消去
+                          </span>
+                        </div>
                       )}
                     </div>
 
@@ -627,15 +805,61 @@ export function MessagesView({
 
         <div className="liquid-glass-bar rounded-3xl p-2">
           {selectedFile && (
-            <div className="mb-1.5 flex items-center justify-between gap-2 rounded-2xl bg-slate-900/5 px-3 py-1.5 text-xs font-bold text-slate-700">
-              <span className="truncate">添付: {selectedFile.name}</span>
-              <button
-                type="button"
-                onClick={() => setSelectedFile(null)}
-                aria-label="添付を取消"
-              >
-                <X className="h-4 w-4" />
-              </button>
+            <div className="mb-1.5 space-y-1.5 rounded-2xl bg-slate-900/5 px-3 py-2 text-xs font-bold text-slate-700">
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate">添付: {selectedFile.name}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedFile(null);
+                    setAttachmentExpirePreset('none');
+                    setAttachmentExpireCustom('');
+                  }}
+                  aria-label="添付を取消"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              {selectedFile.type.startsWith('image/') && (
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-1">
+                    <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
+                      <Clock className="h-3 w-3" />
+                      消去日時:
+                    </span>
+                    {(
+                      [
+                        { id: 'none', label: 'なし' },
+                        { id: '24h', label: '24時間後' },
+                        { id: '3d', label: '3日後' },
+                        { id: '7d', label: '7日後' },
+                        { id: 'custom', label: '日時指定' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setAttachmentExpirePreset(opt.id)}
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold transition ${
+                          attachmentExpirePreset === opt.id
+                            ? 'bg-slate-900 text-white'
+                            : 'bg-white/80 text-slate-600'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  {attachmentExpirePreset === 'custom' && (
+                    <input
+                      type="datetime-local"
+                      value={attachmentExpireCustom}
+                      onChange={(e) => setAttachmentExpireCustom(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none focus:border-slate-900"
+                    />
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -655,6 +879,21 @@ export function MessagesView({
               onChange={handleFileChange}
               className="hidden"
             />
+
+            <button
+              type="button"
+              onClick={() => void handleSendLocation()}
+              disabled={sending || sendingLocation}
+              title="いまここ（現在地を送信）"
+              aria-label="いまここ（現在地を送信）"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-500/12 text-rose-600 transition active:scale-95 disabled:opacity-50"
+            >
+              {sendingLocation ? (
+                <Loader2 className="h-5 w-5 animate-spin" />
+              ) : (
+                <MapPin className="h-5 w-5" />
+              )}
+            </button>
 
             <button
               type="button"

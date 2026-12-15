@@ -8,5 +8,6 @@ export interface PhotoItem {
   eventTitle?: string;
   eventDate?: string;
   uploadedBy: string;
+  expiresAt?: number;
   createdAt: number;
 }

@@ -52,7 +52,7 @@ function withSecurityHeaders(response: Response, isApi: boolean): Response {
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('X-Frame-Options', 'DENY');
   headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-  headers.set('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
+  headers.set('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(self)');
   if (isApi) {
     headers.set('Cache-Control', 'no-store');
   } else {

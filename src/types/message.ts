@@ -7,6 +7,13 @@ export interface MessageAttachment {
   isImage: boolean;
 }
 
+export interface MessageLocation {
+  lat: number;
+  lng: number;
+  accuracy?: number;
+  mapUrl: string;
+}
+
 export interface ChatMessage {
   id: string;
   text: string;
@@ -15,6 +22,8 @@ export interface ChatMessage {
   senderName: string;
   attachment?: MessageAttachment;
   gifUrl?: string;
+  location?: MessageLocation;
+  expiresAt?: number;
   createdAt: number;
 }
 

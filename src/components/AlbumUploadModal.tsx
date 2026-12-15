@@ -1,7 +1,9 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
-import { ImagePlus } from 'lucide-react';
+import { Clock, ImagePlus } from 'lucide-react';
 import { FloatingModal } from './FloatingModal';
 import type { CalendarEvent } from '../types/calendar';
+
+type ExpirePreset = 'none' | '24h' | '3d' | '7d' | '30d' | 'custom';
 
 interface AlbumUploadModalProps {
   open: boolean;
@@ -14,6 +16,7 @@ interface AlbumUploadModalProps {
     takenDate: string;
     caption?: string;
     event?: CalendarEvent | null;
+    expiresAt?: number;
   }) => Promise<void>;
 }
 
@@ -37,6 +40,8 @@ export function AlbumUploadModal({
   const [takenDate, setTakenDate] = useState(initialDate || getTodayYmd());
   const [caption, setCaption] = useState('');
   const [selectedEventUid, setSelectedEventUid] = useState('');
+  const [expirePreset, setExpirePreset] = useState<ExpirePreset>('none');
+  const [expireCustom, setExpireCustom] = useState('');
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,6 +52,8 @@ export function AlbumUploadModal({
     setTakenDate(fixedEvent?.date || initialDate || getTodayYmd());
     setCaption('');
     setSelectedEventUid(fixedEvent?.uid || '');
+    setExpirePreset('none');
+    setExpireCustom('');
     setError(null);
   }, [open, initialDate, fixedEvent]);
 
@@ -63,9 +70,29 @@ export function AlbumUploadModal({
     setPreviews(selected.map((f) => URL.createObjectURL(f)));
   };
 
+  const resolveExpiresAt = (): number | undefined => {
+    const now = Date.now();
+    if (expirePreset === '24h') return now + 24 * 60 * 60 * 1000;
+    if (expirePreset === '3d') return now + 3 * 24 * 60 * 60 * 1000;
+    if (expirePreset === '7d') return now + 7 * 24 * 60 * 60 * 1000;
+    if (expirePreset === '30d') return now + 30 * 24 * 60 * 60 * 1000;
+    if (expirePreset === 'custom' && expireCustom) {
+      const ts = new Date(expireCustom).getTime();
+      if (Number.isFinite(ts) && ts > now) return ts;
+    }
+    return undefined;
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (files.length === 0 || uploading) return;
+    if (expirePreset === 'custom') {
+      const ts = expireCustom ? new Date(expireCustom).getTime() : NaN;
+      if (!Number.isFinite(ts) || ts <= Date.now()) {
+        setError('消去する日時は現在より後の日時を指定してください。');
+        return;
+      }
+    }
     setError(null);
     setUploading(true);
     try {
@@ -78,6 +105,7 @@ export function AlbumUploadModal({
         takenDate,
         caption: caption.trim() || undefined,
         event: targetEvent,
+        expiresAt: resolveExpiresAt(),
       });
       onClose();
     } catch (err) {
@@ -175,6 +203,46 @@ export function AlbumUploadModal({
             placeholder="例：ランチ、旅行の思い出"
             className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
           />
+        </div>
+
+        <div>
+          <label className="mb-1.5 flex items-center gap-1.5 text-sm font-extrabold text-slate-700">
+            <Clock className="h-4 w-4 text-slate-500" />
+            <span>自動で消去する日時（任意）</span>
+          </label>
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                { id: 'none', label: '設定しない' },
+                { id: '24h', label: '24時間後' },
+                { id: '3d', label: '3日後' },
+                { id: '7d', label: '7日後' },
+                { id: '30d', label: '30日後' },
+                { id: 'custom', label: '日時を指定' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setExpirePreset(opt.id)}
+                className={`rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
+                  expirePreset === opt.id
+                    ? 'bg-slate-900 text-white shadow-xs'
+                    : 'bg-slate-900/5 text-slate-700'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          {expirePreset === 'custom' && (
+            <input
+              type="datetime-local"
+              value={expireCustom}
+              onChange={(e) => setExpireCustom(e.target.value)}
+              className="mt-2 w-full min-w-0 max-w-full appearance-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+            />
+          )}
         </div>
 
         <button

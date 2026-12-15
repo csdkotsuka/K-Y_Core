@@ -119,7 +119,7 @@ import type {
   ICloudCalendar,
   UpdateCalendarEventPayload,
 } from './types/calendar';
-import type { ChatMessage, MessageNotificationSettings } from './types/message';
+import type { ChatMessage, MessageLocation, MessageNotificationSettings } from './types/message';
 import type {
   SharedGroup,
   SharedItemFilterType,
@@ -408,15 +408,42 @@ export function App() {
     const unsubscribeSharedGroups = subscribeSharedGroups((groups) => {
       setSharedGroups(groups);
     });
+    const deletingPhotoIds = new Set<string>();
+    const deletingMsgIds = new Set<string>();
+
     const unsubscribePhotos = subscribePhotos((items) => {
-      setPhotos(items);
+      const now = Date.now();
+      const active: PhotoItem[] = [];
+      for (const item of items) {
+        if (item.expiresAt && item.expiresAt <= now) {
+          if (!deletingPhotoIds.has(item.id)) {
+            deletingPhotoIds.add(item.id);
+            void deletePhoto(item).catch(() => deletingPhotoIds.delete(item.id));
+          }
+        } else {
+          active.push(item);
+        }
+      }
+      setPhotos(active);
     });
     const unsubscribeActivity = subscribeModuleActivity((activity) => {
       setModuleActivity(activity);
     });
     const unsubscribeMessages = subscribeMessages((items) => {
-      setMessages(items);
-      const latest = items[items.length - 1];
+      const now = Date.now();
+      const active: ChatMessage[] = [];
+      for (const item of items) {
+        if (item.expiresAt && item.expiresAt <= now) {
+          if (!deletingMsgIds.has(item.id)) {
+            deletingMsgIds.add(item.id);
+            void deleteMessage(item).catch(() => deletingMsgIds.delete(item.id));
+          }
+        } else {
+          active.push(item);
+        }
+      }
+      setMessages(active);
+      const latest = active[active.length - 1];
       if (!messagesInitializedRef.current) {
         messagesInitializedRef.current = true;
         lastSeenMsgIdRef.current = latest?.id || null;
@@ -447,6 +474,26 @@ export function App() {
       if (unsubscribeActivity) unsubscribeActivity();
       if (unsubscribeMessages) unsubscribeMessages();
     };
+  }, [authUser]);
+
+  useEffect(() => {
+    if (!authUser) return;
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      setPhotos((prev) => {
+        const expired = prev.filter((p) => p.expiresAt && p.expiresAt <= now);
+        if (expired.length === 0) return prev;
+        expired.forEach((p) => void deletePhoto(p));
+        return prev.filter((p) => !p.expiresAt || p.expiresAt > now);
+      });
+      setMessages((prev) => {
+        const expired = prev.filter((m) => m.expiresAt && m.expiresAt <= now);
+        if (expired.length === 0) return prev;
+        expired.forEach((m) => void deleteMessage(m));
+        return prev.filter((m) => !m.expiresAt || m.expiresAt > now);
+      });
+    }, 60_000);
+    return () => window.clearInterval(timer);
   }, [authUser]);
 
   useEffect(() => {
@@ -721,8 +768,14 @@ export function App() {
         if (authUser) {
           void recordModuleActivity('wishlist', authUser.uid);
         }
+        const addLabel =
+          item.ticketType === 'reward'
+            ? '🎁 ご褒美チケットを追加'
+            : item.ticketType === 'request'
+              ? '🎟️ おねだりチケットを追加'
+              : 'ウィッシュリストに追加';
         notifyPartner(
-          'ウィッシュリストに追加',
+          addLabel,
           `${actorDisplayName}が「${item.title}」を追加しました`
         );
       }
@@ -742,10 +795,16 @@ export function App() {
         achievedAt: nextAchieved ? now : undefined,
       });
       if (nextAchieved) {
-        notifyPartner(
-          'ウィッシュが叶いました！✨',
-          `${actorDisplayName}が「${item.title}」を叶ったにしました`
-        );
+        const doneTitle =
+          item.ticketType === 'reward'
+            ? '🎁 ご褒美チケットを使いました！'
+            : item.ticketType === 'request'
+              ? '🎟️ おねだりチケットを使いました！'
+              : 'ウィッシュが叶いました！✨';
+        const doneBody = item.ticketType
+          ? `${actorDisplayName}が「${item.title}」のチケットを使用しました`
+          : `${actorDisplayName}が「${item.title}」を叶ったにしました`;
+        notifyPartner(doneTitle, doneBody);
       }
       return;
     }
@@ -1039,6 +1098,7 @@ export function App() {
     takenDate: string;
     caption?: string;
     event?: CalendarEvent | null;
+    expiresAt?: number;
   }) => {
     if (!authUser) return;
     await uploadAlbumPhotos({
@@ -1048,6 +1108,7 @@ export function App() {
       eventUid: params.event?.uid,
       eventTitle: params.event?.title,
       eventDate: params.event?.date,
+      expiresAt: params.expiresAt,
       uploadedBy: authUser.email || authUser.uid,
     });
     notifyPartner(
@@ -1060,11 +1121,20 @@ export function App() {
     await updatePhoto(id, { caption });
   };
 
+  const handleUpdatePhotoExpiresAt = async (id: string, expiresAt?: number) => {
+    await updatePhoto(id, { expiresAt });
+  };
+
   const handleDeletePhoto = async (item: PhotoItem) => {
     await deletePhoto(item);
   };
 
-  const handleSendMessage = async (text: string, file?: File | null, gifUrl?: string) => {
+  const handleSendMessage = async (
+    text: string,
+    file?: File | null,
+    gifUrl?: string,
+    options?: { location?: MessageLocation; expiresAt?: number }
+  ) => {
     if (!authUser) return;
     const email = authUser.email || '';
     const senderName =
@@ -1074,6 +1144,8 @@ export function App() {
       text,
       file,
       gifUrl,
+      location: options?.location,
+      expiresAt: options?.expiresAt,
       senderUid: authUser.uid,
       senderEmail: email,
       senderName,
@@ -1081,8 +1153,10 @@ export function App() {
     void triggerPushNotify(
       authUser,
       senderName,
-      text.trim() ||
-        (file ? `添付: ${file.name}` : gifUrl ? 'GIFスタンプを送信しました' : '新しいメッセージ')
+      options?.location
+        ? '📍 いまここ！（現在地を送信しました）'
+        : text.trim() ||
+            (file ? `添付: ${file.name}` : gifUrl ? 'GIFスタンプを送信しました' : '新しいメッセージ')
     );
   };
 
@@ -1340,6 +1414,7 @@ export function App() {
             photos={photos}
             filter={albumFilter}
             onUpdateCaption={handleUpdatePhotoCaption}
+            onUpdateExpiresAt={handleUpdatePhotoExpiresAt}
             onDeletePhoto={handleDeletePhoto}
             onOpenUpload={() => {
               setAlbumTargetEvent(null);

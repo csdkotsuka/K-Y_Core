@@ -20,6 +20,7 @@ import { db, isFirebaseConfigured, storage } from './firebase';
 import type {
   ChatMessage,
   MessageAttachment,
+  MessageLocation,
   MessageNotificationSettings,
 } from '../types/message';
 
@@ -60,6 +61,8 @@ export async function sendMessage(params: {
   text: string;
   file?: File | null;
   gifUrl?: string;
+  location?: MessageLocation;
+  expiresAt?: number;
   senderUid: string;
   senderEmail: string;
   senderName: string;
@@ -69,7 +72,7 @@ export async function sendMessage(params: {
   }
   const trimmed = params.text.trim();
   const trimmedGifUrl = params.gifUrl?.trim();
-  if (!trimmed && !params.file && !trimmedGifUrl) return;
+  if (!trimmed && !params.file && !trimmedGifUrl && !params.location) return;
 
   const now = Date.now();
   const id = `msg_${now}_${crypto.randomUUID().slice(0, 8)}`;
@@ -118,6 +121,8 @@ export async function sendMessage(params: {
     createdAt: now,
     ...(attachment ? { attachment } : {}),
     ...(trimmedGifUrl ? { gifUrl: trimmedGifUrl } : {}),
+    ...(params.location ? { location: params.location } : {}),
+    ...(params.expiresAt ? { expiresAt: params.expiresAt } : {}),
   };
 
   await setDoc(doc(db, MESSAGES_COLLECTION, id), msg);

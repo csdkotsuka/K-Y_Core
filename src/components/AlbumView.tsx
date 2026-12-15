@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Calendar, Images, Trash2 } from 'lucide-react';
+import { Calendar, Clock, Images, Trash2 } from 'lucide-react';
 import { FloatingModal } from './FloatingModal';
 import type { AlbumFilter } from './AlbumBottomNav';
 import type { PhotoItem } from '../types/album';
@@ -8,20 +8,40 @@ interface AlbumViewProps {
   photos: PhotoItem[];
   filter: AlbumFilter;
   onUpdateCaption: (id: string, caption?: string) => Promise<void>;
+  onUpdateExpiresAt: (id: string, expiresAt?: number) => Promise<void>;
   onDeletePhoto: (item: PhotoItem) => Promise<void>;
   onOpenUpload: () => void;
+}
+
+function formatShortDateTime(ts: number): string {
+  const d = new Date(ts);
+  return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(
+    d.getMinutes()
+  ).padStart(2, '0')}`;
+}
+
+function toDatetimeLocalValue(ts?: number): string {
+  if (!ts) return '';
+  const d = new Date(ts);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
+    d.getHours()
+  )}:${pad(d.getMinutes())}`;
 }
 
 export function AlbumView({
   photos,
   filter,
   onUpdateCaption,
+  onUpdateExpiresAt,
   onDeletePhoto,
   onOpenUpload,
 }: AlbumViewProps) {
   const [selectedPhoto, setSelectedPhoto] = useState<PhotoItem | null>(null);
   const [captionDraft, setCaptionDraft] = useState('');
+  const [expiresDraft, setExpiresDraft] = useState('');
   const [saving, setSaving] = useState(false);
+  const [savingExpires, setSavingExpires] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   const filteredPhotos = useMemo(() => {
@@ -34,6 +54,7 @@ export function AlbumView({
   const openDetail = (item: PhotoItem) => {
     setSelectedPhoto(item);
     setCaptionDraft(item.caption || '');
+    setExpiresDraft(toDatetimeLocalValue(item.expiresAt));
   };
 
   const handleSaveCaption = async () => {
@@ -45,6 +66,20 @@ export function AlbumView({
       setSelectedPhoto((prev) => (prev ? { ...prev, caption: nextCap } : null));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSaveExpiresAt = async (nextExpiresAt?: number) => {
+    if (!selectedPhoto || savingExpires) return;
+    setSavingExpires(true);
+    try {
+      await onUpdateExpiresAt(selectedPhoto.id, nextExpiresAt);
+      setSelectedPhoto((prev) =>
+        prev ? { ...prev, expiresAt: nextExpiresAt } : null
+      );
+      setExpiresDraft(toDatetimeLocalValue(nextExpiresAt));
+    } finally {
+      setSavingExpires(false);
     }
   };
 
@@ -96,6 +131,12 @@ export function AlbumView({
                   loading="lazy"
                   className="h-full w-full object-cover"
                 />
+                {item.expiresAt && (
+                  <div className="absolute top-1 right-1 inline-flex items-center gap-0.5 rounded-lg bg-amber-500/90 px-1.5 py-0.5 text-[9px] font-extrabold text-white backdrop-blur-sm">
+                    <Clock className="h-2.5 w-2.5" />
+                    <span>{formatShortDateTime(item.expiresAt)}</span>
+                  </div>
+                )}
                 {item.eventTitle && (
                   <div className="absolute inset-x-1 bottom-1 truncate rounded-lg bg-slate-900/70 px-1.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
                     {item.eventTitle}
@@ -134,6 +175,12 @@ export function AlbumView({
                   </span>
                 </div>
               )}
+              {selectedPhoto.expiresAt && (
+                <div className="flex items-center gap-1 text-amber-700">
+                  <Clock className="h-3.5 w-3.5" />
+                  <span>消去予定: {formatShortDateTime(selectedPhoto.expiresAt)}</span>
+                </div>
+              )}
             </div>
 
             <div className="flex gap-2">
@@ -152,6 +199,46 @@ export function AlbumView({
               >
                 {saving ? '保存中' : '保存'}
               </button>
+            </div>
+
+            <div className="rounded-2xl bg-slate-900/5 p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1 text-xs font-extrabold text-slate-700">
+                  <Clock className="h-3.5 w-3.5" />
+                  自動消去日時
+                </span>
+                {selectedPhoto.expiresAt && (
+                  <button
+                    type="button"
+                    disabled={savingExpires}
+                    onClick={() => void handleSaveExpiresAt(undefined)}
+                    className="text-xs font-extrabold text-rose-600 disabled:opacity-50"
+                  >
+                    解除する
+                  </button>
+                )}
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="datetime-local"
+                  value={expiresDraft}
+                  onChange={(e) => setExpiresDraft(e.target.value)}
+                  className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:border-slate-900"
+                />
+                <button
+                  type="button"
+                  disabled={savingExpires || !expiresDraft}
+                  onClick={() => {
+                    const ts = new Date(expiresDraft).getTime();
+                    if (Number.isFinite(ts) && ts > Date.now()) {
+                      void handleSaveExpiresAt(ts);
+                    }
+                  }}
+                  className="shrink-0 rounded-xl bg-slate-900 px-3 py-2 text-xs font-extrabold text-white disabled:opacity-40"
+                >
+                  {savingExpires ? '更新中' : '設定'}
+                </button>
+              </div>
             </div>
 
             <button

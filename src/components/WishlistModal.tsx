@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Gift, Ticket, Trash2 } from 'lucide-react';
 import { FloatingModal } from './FloatingModal';
 import { WISHLIST_AUTHOR_META, WISHLIST_CATEGORY_LABELS } from './WishlistView';
 import type {
   WishlistAuthor,
   WishlistCategory,
   WishlistItem,
+  WishlistTicketType,
 } from '../types/wishlist';
 
 interface WishlistModalProps {
@@ -31,6 +32,7 @@ export function WishlistModal({
   const [title, setTitle] = useState('');
   const [addedBy, setAddedBy] = useState<WishlistAuthor>(defaultAuthor);
   const [category, setCategory] = useState<WishlistCategory>('item');
+  const [ticketType, setTicketType] = useState<WishlistTicketType | undefined>(undefined);
   const [priceEstimate, setPriceEstimate] = useState('');
   const [url, setUrl] = useState('');
   const [memo, setMemo] = useState('');
@@ -42,6 +44,7 @@ export function WishlistModal({
       setTitle(initialItem.title);
       setAddedBy(initialItem.addedBy);
       setCategory(initialItem.category);
+      setTicketType(initialItem.ticketType);
       setPriceEstimate(
         initialItem.priceEstimate ? String(initialItem.priceEstimate) : ''
       );
@@ -51,6 +54,7 @@ export function WishlistModal({
       setTitle('');
       setAddedBy(defaultAuthor);
       setCategory('item');
+      setTicketType(undefined);
       setPriceEstimate('');
       setUrl('');
       setMemo('');
@@ -77,6 +81,7 @@ export function WishlistModal({
             title: trimmed,
             addedBy,
             category,
+            ticketType,
             priceEstimate: validPrice,
             url: url.trim() || undefined,
             memo: memo.trim() || undefined,
@@ -88,6 +93,7 @@ export function WishlistModal({
             achieved: false,
             addedBy,
             category,
+            ticketType,
             priceEstimate: validPrice,
             url: url.trim() || undefined,
             memo: memo.trim() || undefined,
@@ -179,6 +185,50 @@ export function WishlistModal({
                 {WISHLIST_CATEGORY_LABELS[c]}
               </button>
             ))}
+          </div>
+        </div>
+
+        {/* ご褒美・おねだりチケット */}
+        <div>
+          <label className="mb-1.5 block text-sm font-bold text-slate-700">
+            チケット機能（任意）
+          </label>
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => setTicketType(undefined)}
+              className={`rounded-2xl py-2.5 text-xs font-extrabold transition ${
+                !ticketType
+                  ? 'bg-slate-900 text-white shadow'
+                  : 'bg-slate-900/5 text-slate-700'
+              }`}
+            >
+              通常ウィッシュ
+            </button>
+            <button
+              type="button"
+              onClick={() => setTicketType('reward')}
+              className={`flex items-center justify-center gap-1 rounded-2xl py-2.5 text-xs font-extrabold transition ${
+                ticketType === 'reward'
+                  ? 'bg-amber-500 text-white shadow'
+                  : 'bg-amber-500/10 text-amber-800'
+              }`}
+            >
+              <Gift className="h-3.5 w-3.5" />
+              ご褒美
+            </button>
+            <button
+              type="button"
+              onClick={() => setTicketType('request')}
+              className={`flex items-center justify-center gap-1 rounded-2xl py-2.5 text-xs font-extrabold transition ${
+                ticketType === 'request'
+                  ? 'bg-rose-500 text-white shadow'
+                  : 'bg-rose-500/10 text-rose-800'
+              }`}
+            >
+              <Ticket className="h-3.5 w-3.5" />
+              おねだり
+            </button>
           </div>
         </div>
 

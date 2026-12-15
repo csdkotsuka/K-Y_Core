@@ -104,6 +104,7 @@ export interface UploadAlbumPhotosInput {
   eventUid?: string;
   eventTitle?: string;
   eventDate?: string;
+  expiresAt?: number;
   uploadedBy: string;
 }
 
@@ -138,6 +139,7 @@ export async function uploadAlbumPhotos(
       ...(input.eventUid ? { eventUid: input.eventUid } : {}),
       ...(input.eventTitle ? { eventTitle: input.eventTitle } : {}),
       ...(input.eventDate ? { eventDate: input.eventDate } : {}),
+      ...(input.expiresAt ? { expiresAt: input.expiresAt } : {}),
     };
 
     await setDoc(doc(db, PHOTOS_COLLECTION, id), item);
