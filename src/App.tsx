@@ -1558,27 +1558,26 @@ export function App() {
               </div>
 
               <a
-                href="rakutenlink://"
+                href={`tel:${contact.rawNumber}`}
                 onClick={() => {
                   void copyCallNumber(contact.rawNumber);
                 }}
                 className="flex w-full items-center justify-center gap-2 rounded-2xl bg-pink-600 px-5 py-4 text-base font-extrabold text-white shadow-lg transition active:scale-[0.99]"
               >
                 <Phone className="h-5 w-5" />
-                Rakuten Link を開く
+                {contact.name} に電話をかける
               </a>
 
-              <a
-                href={`tel:${contact.rawNumber}`}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-900/10 px-4 py-3 text-sm font-extrabold text-slate-800 transition active:scale-[0.99]"
-              >
-                <Phone className="h-4 w-4" />
-                標準の電話アプリで発信
-              </a>
-
-              <p className="text-xs font-semibold leading-relaxed text-slate-500">
-                ※ 通話料無料の「Rakuten Link」でかける場合は、自動コピー済みの番号をアプリ内のダイヤル画面に貼り付けて発信してください。
-              </p>
+              <div className="space-y-1.5 rounded-2xl bg-slate-900/5 p-3.5 text-xs font-semibold leading-relaxed text-slate-600">
+                <div>
+                  ・iPhone の「設定」→「アプリ」→「デフォルトのアプリ」→「通話」で
+                  <span className="font-extrabold text-slate-900"> Rakuten Link </span>
+                  を選ぶと、上のボタンから直接無料発信できます。
+                </div>
+                <div>
+                  ・標準電話になる場合は、上のボタンを<span className="font-extrabold text-slate-900">長押し</span>して「Rakuten Link」を選ぶか、コピー済みの番号を Rakuten Link に貼り付けてください。
+                </div>
+              </div>
             </div>
           );
         })()}
