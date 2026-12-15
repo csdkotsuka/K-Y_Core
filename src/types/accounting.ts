@@ -77,6 +77,7 @@ export type AppModuleId =
   | 'calendar'
   | 'album'
   | 'messages'
+  | 'consulting'
   | 'guide'
   | 'passkey_hub';
 

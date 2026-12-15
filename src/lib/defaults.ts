@@ -38,6 +38,11 @@ export const APP_MODULES: AppModuleMeta[] = [
     subtitle: 'ふたりのチャット・ファイル共有',
   },
   {
+    id: 'consulting',
+    name: '実践スタジオ',
+    subtitle: 'セミナー実践・商品設計・2週間ログ',
+  },
+  {
     id: 'guide',
     name: 'Mac & iPhoneガイド',
     subtitle: 'フォルダ・ショートカット・困ったとき',

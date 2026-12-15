@@ -6,6 +6,7 @@ import {
   Calendar,
   Check,
   CheckSquare,
+  Compass,
   Copy,
   FolderOpen,
   Heart,
@@ -24,6 +25,8 @@ import { BottomGlassNav, type AccountingTab } from './components/BottomGlassNav'
 import { CalendarBottomNav } from './components/CalendarBottomNav';
 import { CalendarEventModal } from './components/CalendarEventModal';
 import { CalendarView, type CalendarViewMode } from './components/CalendarView';
+import { ConsultingBottomNav } from './components/ConsultingBottomNav';
+import { ConsultingView } from './components/ConsultingView';
 import { FloatingModal } from './components/FloatingModal';
 import { GuideBottomNav } from './components/GuideBottomNav';
 import { GuideView } from './components/GuideView';
@@ -125,6 +128,9 @@ import type {
   SharedItemFilterType,
   SharedSpaceItem,
 } from './types/sharedSpace';
+import { createEmptyConsultingState } from './lib/consultingData';
+import { saveConsultingState, subscribeConsultingState } from './lib/consultingService';
+import type { ConsultingStudioState, ConsultingTab } from './types/consulting';
 import type { TodoFilterStatus, TodoItem } from './types/todo';
 import type { WishlistFilterStatus, WishlistItem } from './types/wishlist';
 
@@ -136,6 +142,7 @@ const MODULE_PATHS: Record<AppModuleId, string> = {
   calendar: '/calendar',
   album: '/album',
   messages: '/messages',
+  consulting: '/consulting',
   guide: '/guide',
   passkey_hub: '/passkey',
 };
@@ -148,6 +155,7 @@ function getModuleFromPathname(pathname: string): AppModuleId {
   if (clean === '/calendar') return 'calendar';
   if (clean === '/album') return 'album';
   if (clean === '/messages') return 'messages';
+  if (clean === '/consulting') return 'consulting';
   if (clean === '/guide') return 'guide';
   if (clean === '/passkey') return 'passkey_hub';
   return 'accounting';
@@ -307,6 +315,14 @@ export function App() {
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [messagesTab, setMessagesTab] = useState<MessagesTab>('chat');
+  const [consultingState, setConsultingState] = useState<ConsultingStudioState>(() =>
+    createEmptyConsultingState()
+  );
+  const [consultingTab, setConsultingTab] = useState<ConsultingTab>('coaching');
+  const [consultingSavingState, setConsultingSavingState] = useState<
+    'idle' | 'saving' | 'saved' | 'error'
+  >('saved');
+  const consultingSaveTimerRef = useRef<number | null>(null);
   const [notificationSettings, setNotificationSettings] =
     useState<MessageNotificationSettings>(DEFAULT_NOTIFICATION_SETTINGS);
   const [lastSeenModules, setLastSeenModules] = useState<LastSeenModules>({});
@@ -429,6 +445,10 @@ export function App() {
     const unsubscribeActivity = subscribeModuleActivity((activity) => {
       setModuleActivity(activity);
     });
+    const unsubscribeConsulting = subscribeConsultingState((next) => {
+      setConsultingState(next);
+      setConsultingSavingState('saved');
+    });
     const unsubscribeMessages = subscribeMessages((items) => {
       const now = Date.now();
       const active: ChatMessage[] = [];
@@ -472,6 +492,7 @@ export function App() {
       if (unsubscribeSharedGroups) unsubscribeSharedGroups();
       if (unsubscribePhotos) unsubscribePhotos();
       if (unsubscribeActivity) unsubscribeActivity();
+      if (unsubscribeConsulting) unsubscribeConsulting();
       if (unsubscribeMessages) unsubscribeMessages();
     };
   }, [authUser]);
@@ -1170,6 +1191,24 @@ export function App() {
     await saveNotificationSettings(authUser.uid, next);
   };
 
+  const handleChangeConsultingState = (next: ConsultingStudioState) => {
+    setConsultingState(next);
+    if (!isFirebaseConfigured || !authUser) return;
+    setConsultingSavingState('saving');
+    if (consultingSaveTimerRef.current) {
+      window.clearTimeout(consultingSaveTimerRef.current);
+    }
+    consultingSaveTimerRef.current = window.setTimeout(() => {
+      void saveConsultingState(next, authUser.uid)
+        .then(() => {
+          setConsultingSavingState('saved');
+        })
+        .catch(() => {
+          setConsultingSavingState('error');
+        });
+    }, 500);
+  };
+
   const handleSelectAvatarRole = async (role: UserAvatarRole) => {
     setAvatarRole(role);
     setAvatarModalOpen(false);
@@ -1431,6 +1470,14 @@ export function App() {
             onDeleteMessage={handleDeleteMessage}
             onSaveNotificationSettings={handleSaveNotificationSettings}
           />
+        ) : activeModule === 'consulting' ? (
+          <ConsultingView
+            tab={consultingTab}
+            onSelectTab={setConsultingTab}
+            state={consultingState}
+            savingState={consultingSavingState}
+            onChangeState={handleChangeConsultingState}
+          />
         ) : activeModule === 'guide' ? (
           <GuideView
             activeCategory={guideCategory}
@@ -1518,6 +1565,17 @@ export function App() {
         <MessagesBottomNav
           activeTab={messagesTab}
           onSelectTab={setMessagesTab}
+        />
+      )}
+
+      {activeModule === 'consulting' && (
+        <ConsultingBottomNav
+          activeTab={consultingTab}
+          onSelectTab={setConsultingTab}
+          adoptedReelsCount={
+            Object.values(consultingState.reels.items || {}).filter((x) => x?.adopted)
+              .length
+          }
         />
       )}
 
@@ -1769,9 +1827,11 @@ export function App() {
                           ? Images
                           : mod.id === 'messages'
                             ? MessageCircle
-                            : mod.id === 'guide'
-                              ? BookOpen
-                              : Settings;
+                            : mod.id === 'consulting'
+                              ? Compass
+                              : mod.id === 'guide'
+                                ? BookOpen
+                                : Settings;
             return (
               <button
                 key={mod.id}
