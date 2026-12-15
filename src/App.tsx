@@ -1252,12 +1252,12 @@ export function App() {
             : 'bg-transparent'
         }`}
       >
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
             onClick={() => setMenuOpen(true)}
             aria-label="機能メニューを開く"
-            className="liquid-glass-pill relative flex h-12 w-12 items-center justify-center rounded-2xl text-slate-900 active:scale-95"
+            className="liquid-glass-pill relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-slate-900 active:scale-95"
           >
             <Menu className="h-6 w-6" />
             {totalUnreadBadges > 0 && (
@@ -1266,15 +1266,15 @@ export function App() {
               </span>
             )}
           </button>
-          <div>
-            <div className="text-xs font-bold text-slate-500">かずひろ＆ゆうアプリ</div>
-            <h1 className="text-xl font-black tracking-tight text-slate-900">
+          <div className="min-w-0">
+            <div className="truncate text-xs font-bold text-slate-500">かずひろ＆ゆうアプリ</div>
+            <h1 className="truncate text-xl font-black tracking-tight text-slate-900">
               {currentModuleMeta?.name}
             </h1>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="mr-12 flex shrink-0 items-center gap-2">
           <button
             type="button"
             onClick={handleOpenCallModal}
