@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Calendar, Clock, Images, Trash2 } from 'lucide-react';
 import { FloatingModal } from './FloatingModal';
 import type { AlbumFilter } from './AlbumBottomNav';
+import { sortAlbumPhotos } from '../lib/albumService';
 import type { PhotoItem } from '../types/album';
 
 interface AlbumViewProps {
@@ -45,10 +46,11 @@ export function AlbumView({
   const [deleting, setDeleting] = useState(false);
 
   const filteredPhotos = useMemo(() => {
-    if (filter === 'with_event') {
-      return photos.filter((p) => Boolean(p.eventUid));
-    }
-    return photos;
+    const base =
+      filter === 'with_event'
+        ? photos.filter((p) => Boolean(p.eventUid))
+        : photos;
+    return sortAlbumPhotos(base);
   }, [photos, filter]);
 
   const openDetail = (item: PhotoItem) => {
@@ -163,7 +165,12 @@ export function AlbumView({
             />
 
             <div className="space-y-1 text-xs font-bold text-slate-500">
-              <div>日付: {selectedPhoto.takenDate.replace(/-/g, '/')}</div>
+              <div>
+                日付: {(selectedPhoto.eventDate || selectedPhoto.takenDate).replace(/-/g, '/')}
+              </div>
+              {selectedPhoto.takenAt && (
+                <div>撮影: {formatShortDateTime(selectedPhoto.takenAt)}</div>
+              )}
               {selectedPhoto.eventTitle && (
                 <div className="flex items-center gap-1 text-sky-800">
                   <Calendar className="h-3.5 w-3.5" />

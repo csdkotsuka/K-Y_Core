@@ -179,7 +179,14 @@ export function AlbumUploadModal({
             </label>
             <select
               value={selectedEventUid}
-              onChange={(e) => setSelectedEventUid(e.target.value)}
+              onChange={(e) => {
+                const uid = e.target.value;
+                setSelectedEventUid(uid);
+                const ev = availableEvents.find((item) => item.uid === uid);
+                if (ev?.date) {
+                  setTakenDate(ev.date);
+                }
+              }}
               className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
             >
               <option value="">紐づけない</option>
