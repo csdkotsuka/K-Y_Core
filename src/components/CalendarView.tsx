@@ -871,7 +871,7 @@ export function CalendarView({
               const eventPhotos = photos.filter((p) => p.eventUid === detailEvent.uid);
               return (
                 <div className="rounded-2xl bg-slate-900/5 p-3.5">
-                  <div className="mb-2 flex items-center justify-between">
+                  <div className="mb-2.5 flex items-center justify-between gap-2">
                     <span className="text-xs font-extrabold text-slate-600">
                       この予定の写真（{eventPhotos.length}枚）
                     </span>
@@ -882,9 +882,9 @@ export function CalendarView({
                         setDetailEvent(null);
                         onOpenAddEventPhoto(target);
                       }}
-                      className="flex items-center gap-1 rounded-full bg-slate-900 px-3 py-1.5 text-xs font-extrabold text-white transition active:scale-95"
+                      className="flex items-center gap-1.5 rounded-full bg-slate-900 px-4 py-2.5 text-sm font-extrabold text-white transition active:scale-95"
                     >
-                      <ImagePlus className="h-3.5 w-3.5" />
+                      <ImagePlus className="h-4 w-4" />
                       写真を追加
                     </button>
                   </div>
