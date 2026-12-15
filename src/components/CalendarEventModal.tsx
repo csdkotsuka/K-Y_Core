@@ -51,7 +51,9 @@ export function CalendarEventModal({
       setEndTime(initialEvent.endTime || '11:00');
       setLocation(initialEvent.location || '');
       setMemo(initialEvent.memo || '');
-      setTargetCalendarUrl(initialEvent.calendarUrl || defaultCalendarUrl || '');
+      setTargetCalendarUrl(
+        initialEvent.calendarUrl || defaultCalendarUrl || calendars[0]?.url || ''
+      );
     } else {
       setTitle('');
       setDate(initialDate);
@@ -75,6 +77,8 @@ export function CalendarEventModal({
         await onUpdate({
           eventUrl: initialEvent.href,
           uid: initialEvent.uid,
+          calendarUrl: targetCalendarUrl || initialEvent.calendarUrl,
+          sourceCalendarUrl: initialEvent.calendarUrl,
           title: title.trim(),
           date,
           allDay,
@@ -116,9 +120,11 @@ export function CalendarEventModal({
       title={isEditing ? '予定を編集' : '予定を追加'}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        {!isEditing && calendars.length > 0 && (
+        {calendars.length > 0 && (
           <div>
-            <div className="mb-1.5 text-xs font-extrabold text-slate-500">登録先カレンダー</div>
+            <div className="mb-1.5 text-xs font-extrabold text-slate-500">
+              {isEditing ? 'カレンダー' : '登録先カレンダー'}
+            </div>
             <div className="flex flex-wrap gap-2">
               {calendars.map((cal) => {
                 const selected = cal.url === targetCalendarUrl;

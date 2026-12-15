@@ -35,6 +35,8 @@ export interface CreateCalendarEventPayload {
 export interface UpdateCalendarEventPayload {
   eventUrl: string;
   uid: string;
+  calendarUrl?: string;
+  sourceCalendarUrl?: string;
   title: string;
   date: string;
   allDay: boolean;

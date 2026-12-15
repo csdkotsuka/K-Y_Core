@@ -647,11 +647,13 @@ export async function handleCalendarRequest(
       return json({ created: true, href: eventUrl, uid });
     }
 
-    // 4. 予定更新
+    // 4. 予定更新（カレンダー移動にも対応）
     if (pathname === '/api/calendar/events' && request.method === 'PUT') {
       const body = (await request.json()) as {
         eventUrl: string;
         uid: string;
+        calendarUrl?: string;
+        sourceCalendarUrl?: string;
         title: string;
         date: string;
         allDay: boolean;
@@ -676,6 +678,40 @@ export async function handleCalendarRequest(
         location: body.location,
         memo: body.memo,
       });
+
+      const currentParentCal = body.eventUrl.replace(/\/[^/]+$/, '');
+      const sourceCal = (body.sourceCalendarUrl || currentParentCal).replace(/\/+$/, '');
+      const targetCal = body.calendarUrl ? body.calendarUrl.replace(/\/+$/, '') : '';
+      const isMovingCalendar = Boolean(targetCal && targetCal !== sourceCal && targetCal !== currentParentCal);
+
+      if (isMovingCalendar && body.calendarUrl) {
+        await assertAllowedCalendarTarget(authHeader, body.calendarUrl);
+        const baseCal = body.calendarUrl.endsWith('/')
+          ? body.calendarUrl
+          : `${body.calendarUrl}/`;
+        const newEventUrl = `${baseCal}${encodeURIComponent(body.uid)}.ics`;
+
+        const putRes = await caldavFetch(newEventUrl, authHeader, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'text/calendar; charset=utf-8',
+          },
+          body: icsBody,
+        });
+
+        if (putRes.status < 200 || putRes.status >= 300) {
+          throw new Error(`予定の移動に失敗しました (${putRes.status})`);
+        }
+
+        const delRes = await caldavFetch(body.eventUrl, authHeader, {
+          method: 'DELETE',
+        });
+        if (delRes.status < 200 || (delRes.status >= 300 && delRes.status !== 404)) {
+          throw new Error(`移動元カレンダーからの削除に失敗しました (${delRes.status})`);
+        }
+
+        return json({ updated: true, href: newEventUrl });
+      }
 
       const putRes = await caldavFetch(body.eventUrl, authHeader, {
         method: 'PUT',

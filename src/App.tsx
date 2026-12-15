@@ -1100,6 +1100,11 @@ export function App() {
   const handleUpdateCalendarEvent = async (payload: UpdateCalendarEventPayload) => {
     if (!authUser) return;
     await updateICloudEvent(authUser, payload);
+    if (payload.calendarUrl) {
+      setVisibleCalendarUrls((prev) =>
+        prev.includes(payload.calendarUrl!) ? prev : [...prev, payload.calendarUrl!]
+      );
+    }
     notifyPartner(
       'カレンダーの予定を更新',
       `${actorDisplayName}が「${payload.title}」（${payload.date.replace(/-/g, '/')}）を更新しました`
