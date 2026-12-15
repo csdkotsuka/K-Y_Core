@@ -689,28 +689,89 @@ export async function handleCalendarRequest(
         const baseCal = body.calendarUrl.endsWith('/')
           ? body.calendarUrl
           : `${body.calendarUrl}/`;
-        const newEventUrl = `${baseCal}${encodeURIComponent(body.uid)}.ics`;
+        const safeUid = sanitizeUid(body.uid);
+        const newEventUrl = `${baseCal}${encodeURIComponent(safeUid)}.ics`;
 
+        // 1) WebDAV MOVE を試す（iCloud 同一アカウント内のカレンダー移動）
+        const moveRes = await caldavFetch(body.eventUrl, authHeader, {
+          method: 'MOVE',
+          headers: {
+            Destination: newEventUrl,
+            Overwrite: 'T',
+          },
+        });
+        if (moveRes.status >= 200 && moveRes.status < 300) {
+          const putAfterMove = await caldavFetch(newEventUrl, authHeader, {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'text/calendar; charset=utf-8',
+            },
+            body: icsBody,
+          });
+          if (putAfterMove.status >= 200 && putAfterMove.status < 300) {
+            return json({ updated: true, href: newEventUrl });
+          }
+          throw new Error(`予定の移動後の更新に失敗しました (${putAfterMove.status})`);
+        }
+
+        // 2) PUT -> DELETE を試す
         const putRes = await caldavFetch(newEventUrl, authHeader, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'text/calendar; charset=utf-8',
+            'If-None-Match': '*',
+          },
+          body: icsBody,
+        });
+        if (putRes.status >= 200 && putRes.status < 300) {
+          const delRes = await caldavFetch(body.eventUrl, authHeader, {
+            method: 'DELETE',
+          });
+          if (delRes.status < 200 || (delRes.status >= 300 && delRes.status !== 404)) {
+            throw new Error(`移動元カレンダーからの削除に失敗しました (${delRes.status})`);
+          }
+          return json({ updated: true, href: newEventUrl });
+        }
+
+        // 3) iCloud の UID 重複制限 (403/409/412) 回避のため、バックアップ取得 -> 元削除 -> 移動先へ PUT
+        const backupRes = await caldavFetch(body.eventUrl, authHeader, {
+          method: 'GET',
+        });
+        const backupIcs =
+          backupRes.status >= 200 && backupRes.status < 300 ? backupRes.text : null;
+
+        const delOldRes = await caldavFetch(body.eventUrl, authHeader, {
+          method: 'DELETE',
+        });
+        if (delOldRes.status < 200 || (delOldRes.status >= 300 && delOldRes.status !== 404)) {
+          throw new Error(
+            `予定の移動に失敗しました (MOVE ${moveRes.status} / PUT ${putRes.status} / DELETE ${delOldRes.status})`
+          );
+        }
+
+        const putRetryRes = await caldavFetch(newEventUrl, authHeader, {
           method: 'PUT',
           headers: {
             'Content-Type': 'text/calendar; charset=utf-8',
           },
           body: icsBody,
         });
-
-        if (putRes.status < 200 || putRes.status >= 300) {
-          throw new Error(`予定の移動に失敗しました (${putRes.status})`);
+        if (putRetryRes.status >= 200 && putRetryRes.status < 300) {
+          return json({ updated: true, href: newEventUrl });
         }
 
-        const delRes = await caldavFetch(body.eventUrl, authHeader, {
-          method: 'DELETE',
-        });
-        if (delRes.status < 200 || (delRes.status >= 300 && delRes.status !== 404)) {
-          throw new Error(`移動元カレンダーからの削除に失敗しました (${delRes.status})`);
+        // 失敗時は元イベントを復元
+        if (backupIcs) {
+          await caldavFetch(body.eventUrl, authHeader, {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'text/calendar; charset=utf-8',
+            },
+            body: backupIcs,
+          }).catch(() => undefined);
         }
 
-        return json({ updated: true, href: newEventUrl });
+        throw new Error(`予定の移動に失敗しました (${putRetryRes.status})`);
       }
 
       const putRes = await caldavFetch(body.eventUrl, authHeader, {
