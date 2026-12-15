@@ -1099,7 +1099,8 @@ export function App() {
 
   const handleUpdateCalendarEvent = async (payload: UpdateCalendarEventPayload) => {
     if (!authUser) return;
-    await updateICloudEvent(authUser, payload);
+    const res = await updateICloudEvent(authUser, payload);
+    const moved = Boolean(res.href && res.href !== payload.eventUrl);
     if (payload.calendarUrl) {
       setVisibleCalendarUrls((prev) =>
         prev.includes(payload.calendarUrl!) ? prev : [...prev, payload.calendarUrl!]
@@ -1111,6 +1112,9 @@ export function App() {
     );
     void recordModuleActivity('calendar', authUser.uid);
     await refreshCalendarEvents(calendars, calYear, calMonth);
+    if (moved) {
+      setCalendarEvents((prev) => prev.filter((ev) => ev.href !== payload.eventUrl));
+    }
   };
 
   const handleDeleteCalendarEvent = async (eventUrl: string) => {

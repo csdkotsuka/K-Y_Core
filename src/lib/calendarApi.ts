@@ -68,11 +68,15 @@ export async function createICloudEvent(
 export async function updateICloudEvent(
   user: User,
   payload: UpdateCalendarEventPayload
-): Promise<void> {
-  await authFetchJson<{ updated: boolean }>(user, '/api/calendar/events', {
-    method: 'PUT',
-    body: JSON.stringify(payload),
-  });
+): Promise<{ updated: boolean; href?: string }> {
+  return authFetchJson<{ updated: boolean; href?: string }>(
+    user,
+    '/api/calendar/events',
+    {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }
+  );
 }
 
 export async function deleteICloudEvent(
