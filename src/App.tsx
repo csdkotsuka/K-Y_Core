@@ -835,7 +835,7 @@ export function App() {
       setCalendarLoading(true);
       setCalendarError(null);
       try {
-        const perCalEvents = await Promise.all(
+        const results = await Promise.allSettled(
           targetCalendars.map(async (cal) => {
             const evs = await fetchICloudEvents(authUser, cal.url, y, m);
             return evs.map((ev) => ({
@@ -846,12 +846,32 @@ export function App() {
             }));
           })
         );
+
+        const perCalEvents: CalendarEvent[][] = [];
+        const errors: string[] = [];
+        results.forEach((res, idx) => {
+          if (res.status === 'fulfilled') {
+            perCalEvents.push(res.value);
+          } else {
+            const calName = targetCalendars[idx]?.name || 'カレンダー';
+            const msg =
+              res.reason instanceof Error
+                ? res.reason.message
+                : '予定の取得に失敗しました';
+            errors.push(`${calName}: ${msg}`);
+          }
+        });
+
         const merged = perCalEvents.flat().sort((a, b) => {
           if (a.date !== b.date) return a.date.localeCompare(b.date);
           if (a.allDay !== b.allDay) return a.allDay ? -1 : 1;
           return (a.startTime || '').localeCompare(b.startTime || '');
         });
         setCalendarEvents(merged);
+
+        if (errors.length > 0) {
+          setCalendarError(errors.join(' / '));
+        }
       } catch (err) {
         setCalendarError(
           err instanceof Error ? err.message : 'カレンダーの予定取得に失敗しました。'

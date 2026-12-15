@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type TouchEvent as ReactTouchEvent } from 'react';
 import {
   Calendar as CalendarIcon,
+  Check,
   Clock,
   ImagePlus,
   MapPin,
@@ -378,11 +379,13 @@ export function CalendarView({
                 }`}
               >
                 <span
-                  className="h-2.5 w-2.5 rounded-full transition"
+                  className="flex h-4 w-4 items-center justify-center rounded-full text-white transition"
                   style={{
                     backgroundColor: active ? safeColor : '#cbd5e1',
                   }}
-                />
+                >
+                  {active && <Check className="h-2.5 w-2.5" strokeWidth={3.5} />}
+                </span>
                 {cal.name}
               </button>
             );
