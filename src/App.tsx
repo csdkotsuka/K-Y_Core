@@ -35,6 +35,7 @@ import { GuideView } from './components/GuideView';
 import { HomeView } from './components/HomeView';
 import { InvoiceBottomNav, type InvoiceTab } from './components/InvoiceBottomNav';
 import { InvoiceView } from './components/InvoiceView';
+import { KazuhiroBackgroundPhotos } from './components/KazuhiroBackgroundPhotos';
 import { LoginView } from './components/LoginView';
 import { MessagesBottomNav, type MessagesTab } from './components/MessagesBottomNav';
 import { MessagesView } from './components/MessagesView';
@@ -1415,7 +1416,7 @@ export function App() {
       )}
 
       {/* メインコンテンツ */}
-      <main>
+      <main className="relative z-10">
         {activeModule === 'accounting' ? (
           <>
             {activeTab === 'home' && (
@@ -2016,6 +2017,7 @@ export function App() {
       </FloatingModal>
 
       {avatarRole === 'yu' && <MochikunCompanion activeModule={activeModule} />}
+      {avatarRole === 'kazuhiro' && <KazuhiroBackgroundPhotos />}
     </div>
   );
 }
