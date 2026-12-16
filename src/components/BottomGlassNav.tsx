@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { Camera, Home, List, Settings, type LucideIcon } from 'lucide-react';
 
 export type AccountingTab = 'home' | 'scan' | 'list' | 'settings';
@@ -27,10 +28,10 @@ export function GlassBottomBar({
   activeId,
   onSelect,
 }: GlassBottomBarProps) {
-  return (
+  const nav = (
     <nav
       aria-label={ariaLabel}
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center bg-gradient-to-t from-[#f4f7fb]/90 via-[#f4f7fb]/55 to-transparent px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-3 print:hidden"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center bg-gradient-to-t from-[#f4f7fb]/90 via-[#f4f7fb]/55 to-transparent px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-3 [transform:translate3d(0,0,0)] print:hidden"
     >
       <div className="liquid-glass-bar pointer-events-auto flex w-full max-w-md items-center justify-between gap-1 rounded-[28px] p-1.5">
         {items.map((item) => {
@@ -64,6 +65,8 @@ export function GlassBottomBar({
       </div>
     </nav>
   );
+
+  return typeof document !== 'undefined' ? createPortal(nav, document.body) : nav;
 }
 
 interface BottomGlassNavProps {
