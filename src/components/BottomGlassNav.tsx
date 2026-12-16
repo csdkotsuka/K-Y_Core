@@ -32,7 +32,7 @@ export function GlassBottomBar({
       aria-label={ariaLabel}
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center bg-gradient-to-t from-[#f4f7fb]/90 via-[#f4f7fb]/55 to-transparent px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-3 print:hidden"
     >
-      <div className="liquid-glass-bar pointer-events-auto flex w-full max-w-[350px] items-center justify-between gap-1 rounded-[28px] p-1.5">
+      <div className="liquid-glass-bar pointer-events-auto flex w-full max-w-md items-center justify-between gap-1 rounded-[28px] p-1.5">
         {items.map((item) => {
           const Icon = item.icon;
           const isActive = activeId === item.id;

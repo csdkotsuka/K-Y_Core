@@ -55,9 +55,10 @@ export async function generateInvoicePdfBlob(
 
     const pageWidth = pdf.internal.pageSize.getWidth(); // 210mm
     const pageHeight = pdf.internal.pageSize.getHeight(); // 297mm
-    const margin = 8; // mm
-    const maxW = pageWidth - margin * 2;
-    const maxH = pageHeight - margin * 2;
+    const marginX = 24; // mm（請求書コンテンツの横幅を狭めて左右にゆとりを持たせる）
+    const marginY = 14; // mm
+    const maxW = pageWidth - marginX * 2;
+    const maxH = pageHeight - marginY * 2;
 
     const aspect = img.width / img.height;
     let renderW = maxW;
@@ -69,7 +70,7 @@ export async function generateInvoicePdfBlob(
     }
 
     const offsetX = (pageWidth - renderW) / 2;
-    const offsetY = margin;
+    const offsetY = marginY;
 
     pdf.addImage(dataUrl, 'PNG', offsetX, offsetY, renderW, renderH, undefined, 'FAST');
     return pdf.output('blob');
