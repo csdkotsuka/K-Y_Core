@@ -37,6 +37,7 @@ import { InvoiceView } from './components/InvoiceView';
 import { LoginView } from './components/LoginView';
 import { MessagesBottomNav, type MessagesTab } from './components/MessagesBottomNav';
 import { MessagesView } from './components/MessagesView';
+import { MochikunCompanion } from './components/MochikunCompanion';
 import { PasskeyHubView } from './components/PasskeyHubView';
 import { ScanModal } from './components/ScanModal';
 import { SettingsView } from './components/SettingsView';
@@ -1969,6 +1970,8 @@ export function App() {
           })}
         </div>
       </FloatingModal>
+
+      {avatarRole === 'yu' && <MochikunCompanion activeModule={activeModule} />}
     </div>
   );
 }
