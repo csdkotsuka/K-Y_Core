@@ -1,4 +1,4 @@
-import type { InvoiceParty } from '../types/invoice';
+import type { InvoiceItemPreset, InvoiceParty } from '../types/invoice';
 
 const SEED_TIME = 1765843200000;
 
@@ -279,4 +279,35 @@ export const SEED_INVOICE_PARTIES: InvoiceParty[] = [
     createdAt: SEED_TIME,
     updatedAt: SEED_TIME + 22,
   },
+];
+
+export const SEED_INVOICE_ITEM_PRESETS: InvoiceItemPreset[] = [
+  { id: 'seed_item_01', name: '活動行動費', unit: 1, unitPrice: 200000, createdAt: SEED_TIME, updatedAt: SEED_TIME + 1 },
+  { id: 'seed_item_02', name: '活動行動費（大留奈津子）', unit: 1, unitPrice: 14250, createdAt: SEED_TIME, updatedAt: SEED_TIME + 2 },
+  { id: 'seed_item_03', name: '活動行動費（河村唯）', unit: 1, unitPrice: 14250, createdAt: SEED_TIME, updatedAt: SEED_TIME + 3 },
+  { id: 'seed_item_04', name: '活動行動費（鈴木美帆）', unit: 1, unitPrice: 30000, createdAt: SEED_TIME, updatedAt: SEED_TIME + 4 },
+  { id: 'seed_item_05', name: '活動行動費（向井千奈美）', unit: 1, unitPrice: 28500, createdAt: SEED_TIME, updatedAt: SEED_TIME + 5 },
+  { id: 'seed_item_06', name: '活動行動費（大垣真穂）', unit: 1, unitPrice: 28500, createdAt: SEED_TIME, updatedAt: SEED_TIME + 6 },
+  { id: 'seed_item_07', name: '活動行動費（小野さやか）', unit: 1, unitPrice: 203250, createdAt: SEED_TIME, updatedAt: SEED_TIME + 7 },
+  { id: 'seed_item_08', name: '活動行動費（早尾知也）', unit: 1, unitPrice: 0, createdAt: SEED_TIME, updatedAt: SEED_TIME + 8 },
+  { id: 'seed_item_09', name: '活動行動費（渡辺佐織）', unit: 1, unitPrice: 0, createdAt: SEED_TIME, updatedAt: SEED_TIME + 9 },
+  { id: 'seed_item_10', name: '活動行動費（チームビルディング）', unit: 1, unitPrice: 62000, createdAt: SEED_TIME, updatedAt: SEED_TIME + 10 },
+  { id: 'seed_item_11', name: '活動行動費（大野渚）', unit: 1, unitPrice: 148250, createdAt: SEED_TIME, updatedAt: SEED_TIME + 11 },
+  { id: 'seed_item_12', name: '活動行動費（中崎さやか）', unit: 1, unitPrice: 0, createdAt: SEED_TIME, updatedAt: SEED_TIME + 12 },
+  { id: 'seed_item_13', name: '活動行動費（佐藤未夢）', unit: 1, unitPrice: 0, createdAt: SEED_TIME, updatedAt: SEED_TIME + 13 },
+  { id: 'seed_item_14', name: '活動行動費（福田優希）', unit: 1, unitPrice: 42750, createdAt: SEED_TIME, updatedAt: SEED_TIME + 14 },
+  { id: 'seed_item_15', name: '活動行動費（工藤玲子）', unit: 1, unitPrice: 42750, createdAt: SEED_TIME, updatedAt: SEED_TIME + 15 },
+  { id: 'seed_item_16', name: '活動行動費（芝崎裕也）', unit: 1, unitPrice: 15000, createdAt: SEED_TIME, updatedAt: SEED_TIME + 16 },
+  { id: 'seed_item_17', name: '活動行動費（徳岡里実）', unit: 1, unitPrice: 42750, createdAt: SEED_TIME, updatedAt: SEED_TIME + 17 },
+  { id: 'seed_item_18', name: '活動行動費（宮川愛可）', unit: 1, unitPrice: 28500, createdAt: SEED_TIME, updatedAt: SEED_TIME + 18 },
+  { id: 'seed_item_19', name: '活動行動費（大塚和宏）', unit: 1, unitPrice: 28500, createdAt: SEED_TIME, updatedAt: SEED_TIME + 19 },
+  { id: 'seed_item_20', name: '事務処理代', unit: 1, unitPrice: 10000, createdAt: SEED_TIME, updatedAt: SEED_TIME + 20 },
+  { id: 'seed_item_21', name: '活動行動費（高橋美里）', unit: 1, unitPrice: 386250, createdAt: SEED_TIME, updatedAt: SEED_TIME + 21 },
+  { id: 'seed_item_22', name: '活動行動費（徳山真奈美）', unit: 1, unitPrice: 0, createdAt: SEED_TIME, updatedAt: SEED_TIME + 22 },
+  { id: 'seed_item_23', name: '活動行動費（佐藤仁美）', unit: 1, unitPrice: 0, createdAt: SEED_TIME, updatedAt: SEED_TIME + 23 },
+  { id: 'seed_item_24', name: '活動行動費（大場幸恵）', unit: 1, unitPrice: 0, createdAt: SEED_TIME, updatedAt: SEED_TIME + 24 },
+  { id: 'seed_item_25', name: '活動行動費（小池里美）', unit: 1, unitPrice: 0, createdAt: SEED_TIME, updatedAt: SEED_TIME + 25 },
+  { id: 'seed_item_26', name: '活動行動費（遠藤紀子）', unit: 1, unitPrice: 0, createdAt: SEED_TIME, updatedAt: SEED_TIME + 26 },
+  { id: 'seed_item_27', name: '活動行動費（是澤良昭）', unit: 1, unitPrice: 14250, createdAt: SEED_TIME, updatedAt: SEED_TIME + 27 },
+  { id: 'seed_item_28', name: '活動行動費(工藤早樂)', unit: 1, unitPrice: 28500, createdAt: SEED_TIME, updatedAt: SEED_TIME + 28 },
 ];

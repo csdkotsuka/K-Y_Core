@@ -10,12 +10,12 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from './firebase';
-import { SEED_INVOICE_PARTIES } from './invoiceSeedData';
+import { SEED_INVOICE_ITEM_PRESETS, SEED_INVOICE_PARTIES } from './invoiceSeedData';
 import type { InvoiceItemPreset, InvoiceParty } from '../types/invoice';
 
 const PARTIES_COLLECTION = 'invoiceParties';
 const ITEM_PRESETS_COLLECTION = 'invoiceItemPresets';
-const SEED_MARKER_DOC = 'invoiceSeed_v2';
+const SEED_MARKER_DOC = 'invoiceSeed_v3';
 
 function stripUndefined(obj: object): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -105,15 +105,22 @@ export async function seedInvoicePartiesIfNeeded(): Promise<void> {
     const markerSnap = await getDoc(markerRef);
     if (markerSnap.exists()) return;
 
-    await Promise.all(
-      SEED_INVOICE_PARTIES.map(async (party) => {
+    await Promise.all([
+      ...SEED_INVOICE_PARTIES.map(async (party) => {
         const ref = doc(firestore, PARTIES_COLLECTION, party.id);
         const existing = await getDoc(ref);
         if (!existing.exists()) {
           await setDoc(ref, stripUndefined(party));
         }
-      })
-    );
+      }),
+      ...SEED_INVOICE_ITEM_PRESETS.map(async (preset) => {
+        const ref = doc(firestore, ITEM_PRESETS_COLLECTION, preset.id);
+        const existing = await getDoc(ref);
+        if (!existing.exists()) {
+          await setDoc(ref, stripUndefined(preset));
+        }
+      }),
+    ]);
     await setDoc(markerRef, { seededAt: Date.now() });
   } catch {
     // 権限不足等の場合は次回再試行できるよう無視
