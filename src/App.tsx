@@ -1891,7 +1891,7 @@ export function App() {
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-slate-900/5 px-4 py-3">
             <div className="min-w-0">
               <div className="text-sm font-extrabold text-slate-900">
-                {avatarRole === 'yu' ? 'もちくん（ネコ）表示' : 'ゆう背景写真の表示'}
+                {avatarRole === 'yu' ? 'もちくん表示' : 'ゆう背景写真の表示'}
               </div>
               <div className="text-[11px] font-bold text-slate-500">
                 {companionEnabled ? 'オン' : 'オフ'}
@@ -1902,7 +1902,7 @@ export function App() {
               role="switch"
               aria-checked={companionEnabled}
               aria-label={
-                avatarRole === 'yu' ? 'もちくん（ネコ）表示' : 'ゆう背景写真の表示'
+                avatarRole === 'yu' ? 'もちくん表示' : 'ゆう背景写真の表示'
               }
               onClick={() => handleToggleCompanion(!companionEnabled)}
               className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${

@@ -117,7 +117,7 @@ export function PasskeyHubView({
   };
 
   const companionTitle =
-    avatarRole === 'yu' ? 'もちくん（ネコ）の表示' : 'ゆう背景写真の表示';
+    avatarRole === 'yu' ? 'もちくんの表示' : 'ゆう背景写真の表示';
   const companionSubtitle =
     avatarRole === 'yu'
       ? '画面内を動き回るもちくんを表示します'
