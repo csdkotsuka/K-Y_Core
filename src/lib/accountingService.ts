@@ -7,7 +7,6 @@ import {
   query,
   setDoc,
   updateDoc,
-  where,
 } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { compressImageToJpeg } from './albumService';
@@ -24,12 +23,16 @@ export async function fetchTransactions(): Promise<TransactionRecord[]> {
   }
   const q = query(
     collection(db, TRANSACTIONS_COLLECTION),
-    where('status', '!=', 'void'),
-    orderBy('status'),
     orderBy('date', 'desc')
   );
   const snap = await getDocs(q);
-  return snap.docs.map((d) => ({ ...(d.data() as TransactionRecord), id: d.id }));
+  return snap.docs
+    .map((d) => ({ ...(d.data() as TransactionRecord), id: d.id }))
+    .filter((r) => r.status !== 'void')
+    .sort((a, b) => {
+      if (a.date !== b.date) return b.date.localeCompare(a.date);
+      return (b.createdAt ?? 0) - (a.createdAt ?? 0);
+    });
 }
 
 export async function saveTransaction(record: TransactionRecord): Promise<void> {
