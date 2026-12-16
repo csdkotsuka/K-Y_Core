@@ -1259,9 +1259,7 @@ export function App() {
   ) => {
     if (!authUser) return;
     const email = authUser.email || '';
-    const senderName =
-      authUser.displayName ||
-      (email ? email.split('@')[0] : 'メンバー');
+    const senderName = avatarRole === 'yu' ? 'ゆう' : 'かずひろ';
     await sendMessage({
       text,
       file,

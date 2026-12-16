@@ -12,14 +12,24 @@ import {
   Search,
   Send,
   Smile,
-  Trash2,
   X,
 } from 'lucide-react';
 import { FloatingModal } from './FloatingModal';
 import type { MessagesTab } from './MessagesBottomNav';
 import { EMOJI_CATEGORIES, REACTION_GIFS } from '../lib/emojiCatalog';
+import { markMessagesAsRead } from '../lib/messageService';
 import { registerPushToken } from '../lib/pushClient';
 import type { ChatMessage, MessageLocation, MessageNotificationSettings } from '../types/message';
+
+function resolveSenderDisplayName(msg: ChatMessage): string {
+  if (msg.senderName === 'ゆう' || msg.senderName === 'かずひろ') {
+    return msg.senderName;
+  }
+  const combined = `${msg.senderName || ''} ${msg.senderEmail || ''}`.toLowerCase();
+  if (/yu|yuko|naito|裕|ゆう/.test(combined)) return 'ゆう';
+  if (/kazuhiro|kotsuka|和宏|かずひろ/.test(combined)) return 'かずひろ';
+  return msg.senderName || 'メンバー';
+}
 
 interface MessagesViewProps {
   tab: MessagesTab;
@@ -77,6 +87,7 @@ export function MessagesView({
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
   const [deleteTargetMsg, setDeleteTargetMsg] = useState<ChatMessage | null>(null);
   const [deletingMsg, setDeletingMsg] = useState(false);
+  const [longPressMsgId, setLongPressMsgId] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerTab, setPickerTab] = useState<'emoji' | 'gif'>('emoji');
   const [emojiCategory, setEmojiCategory] = useState<string>('popular');
@@ -86,6 +97,8 @@ export function MessagesView({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textInputRef = useRef<HTMLTextAreaElement | null>(null);
   const composerRef = useRef<HTMLFormElement | null>(null);
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressOriginRef = useRef<{ x: number; y: number } | null>(null);
 
   const [enabled, setEnabled] = useState(notificationSettings.enabled);
   const [startTime, setStartTime] = useState(notificationSettings.startTime);
@@ -109,6 +122,37 @@ export function MessagesView({
       bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
   }, [messages.length, tab]);
+
+  useEffect(() => {
+    if (tab !== 'chat' || !currentUid) return;
+    const unreadIds = messages
+      .filter(
+        (m) =>
+          m.senderUid !== currentUid &&
+          !(Array.isArray(m.readBy) && m.readBy.includes(currentUid))
+      )
+      .map((m) => m.id);
+    if (unreadIds.length > 0) {
+      void markMessagesAsRead(unreadIds, currentUid);
+    }
+  }, [messages, tab, currentUid]);
+
+  const cancelLongPress = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    longPressOriginRef.current = null;
+    setLongPressMsgId(null);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (longPressTimerRef.current !== null) {
+        window.clearTimeout(longPressTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!pickerOpen) return;
@@ -448,7 +492,7 @@ export function MessagesView({
   let lastDateLabel = '';
 
   return (
-    <div className="flex flex-col pb-24">
+    <div className="-mx-1.5 flex flex-col pb-24">
       {sendError && (
         <div
           role="alert"
@@ -467,6 +511,11 @@ export function MessagesView({
         ) : (
           messages.map((msg) => {
             const isMine = msg.senderUid === currentUid;
+            const isRead =
+              isMine &&
+              Array.isArray(msg.readBy) &&
+              msg.readBy.some((uid) => uid !== msg.senderUid);
+            const isPressing = longPressMsgId === msg.id;
             const dateLabel = formatDateLabel(msg.createdAt);
             const showDate = dateLabel !== lastDateLabel;
             lastDateLabel = dateLabel;
@@ -486,19 +535,66 @@ export function MessagesView({
                 >
                   {!isMine && (
                     <span className="mb-1 ml-1 text-[11px] font-extrabold text-slate-500">
-                      {msg.senderName}
+                      {resolveSenderDisplayName(msg)}
                     </span>
                   )}
 
                   <div
-                    className={`flex max-w-[82%] items-end gap-1.5 ${
+                    className={`flex max-w-[92%] items-end gap-1.5 ${
                       isMine ? 'flex-row-reverse' : 'flex-row'
                     }`}
                   >
                     <div
-                      className={`rounded-2xl px-3.5 py-2.5 text-sm font-semibold leading-relaxed shadow-xs ${
+                      onPointerDown={
                         isMine
-                          ? 'bg-slate-900 text-white'
+                          ? (e) => {
+                              if (e.button !== 0 && e.pointerType === 'mouse') return;
+                              cancelLongPress();
+                              setLongPressMsgId(msg.id);
+                              longPressOriginRef.current = {
+                                x: e.clientX,
+                                y: e.clientY,
+                              };
+                              longPressTimerRef.current = window.setTimeout(() => {
+                                longPressTimerRef.current = null;
+                                longPressOriginRef.current = null;
+                                setLongPressMsgId(null);
+                                setDeleteTargetMsg(msg);
+                              }, 500);
+                            }
+                          : undefined
+                      }
+                      onPointerMove={
+                        isMine
+                          ? (e) => {
+                              const origin = longPressOriginRef.current;
+                              if (!origin) return;
+                              if (
+                                Math.abs(e.clientX - origin.x) > 10 ||
+                                Math.abs(e.clientY - origin.y) > 10
+                              ) {
+                                cancelLongPress();
+                              }
+                            }
+                          : undefined
+                      }
+                      onPointerUp={isMine ? cancelLongPress : undefined}
+                      onPointerCancel={isMine ? cancelLongPress : undefined}
+                      onPointerLeave={isMine ? cancelLongPress : undefined}
+                      onContextMenu={
+                        isMine
+                          ? (e) => {
+                              e.preventDefault();
+                              cancelLongPress();
+                              setDeleteTargetMsg(msg);
+                            }
+                          : undefined
+                      }
+                      className={`rounded-2xl px-3.5 py-2.5 text-sm font-semibold leading-relaxed shadow-xs transition-transform ${
+                        isMine
+                          ? `select-none bg-slate-900 text-white ${
+                              isPressing ? 'scale-[0.97] opacity-90' : ''
+                            }`
                           : 'liquid-glass text-slate-900'
                       }`}
                     >
@@ -637,16 +733,11 @@ export function MessagesView({
                       )}
                     </div>
 
-                    <div className="flex shrink-0 flex-col items-center gap-1 pb-0.5">
-                      {isMine && (
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTargetMsg(msg)}
-                          aria-label="メッセージを削除"
-                          className="text-slate-400 hover:text-rose-500"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                    <div className="flex shrink-0 flex-col items-end gap-0.5 pb-0.5">
+                      {isRead && (
+                        <span className="text-[10px] font-extrabold text-sky-700">
+                          既読
+                        </span>
                       )}
                       <span className="text-[10px] font-bold text-slate-400">
                         {formatTimeHm(msg.createdAt)}

@@ -1,4 +1,5 @@
 import {
+  arrayUnion,
   collection,
   deleteDoc,
   doc,
@@ -7,6 +8,7 @@ import {
   orderBy,
   query,
   setDoc,
+  updateDoc,
   type Unsubscribe,
 } from 'firebase/firestore';
 import {
@@ -118,6 +120,7 @@ export async function sendMessage(params: {
     senderUid: params.senderUid,
     senderEmail: params.senderEmail,
     senderName: params.senderName,
+    readBy: [params.senderUid],
     createdAt: now,
     ...(attachment ? { attachment } : {}),
     ...(trimmedGifUrl ? { gifUrl: trimmedGifUrl } : {}),
@@ -126,6 +129,23 @@ export async function sendMessage(params: {
   };
 
   await setDoc(doc(db, MESSAGES_COLLECTION, id), msg);
+}
+
+export async function markMessagesAsRead(
+  messageIds: string[],
+  readerUid: string
+): Promise<void> {
+  if (!isFirebaseConfigured || !db || !readerUid || messageIds.length === 0) {
+    return;
+  }
+  const firestore = db;
+  await Promise.allSettled(
+    messageIds.map((id) =>
+      updateDoc(doc(firestore, MESSAGES_COLLECTION, id), {
+        readBy: arrayUnion(readerUid),
+      })
+    )
+  );
 }
 
 export async function deleteMessage(msg: ChatMessage): Promise<void> {

@@ -24,6 +24,7 @@ export interface ChatMessage {
   gifUrl?: string;
   location?: MessageLocation;
   expiresAt?: number;
+  readBy?: string[];
   createdAt: number;
 }
 
