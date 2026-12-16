@@ -265,4 +265,18 @@ export const SEED_INVOICE_PARTIES: InvoiceParty[] = [
     createdAt: SEED_TIME,
     updatedAt: SEED_TIME + 20,
   },
+  {
+    id: 'seed_party_tahara_nanase',
+    name: '田原七瀬',
+    honorific: '様',
+    createdAt: SEED_TIME,
+    updatedAt: SEED_TIME + 21,
+  },
+  {
+    id: 'seed_party_koresawa_yoshiaki',
+    name: '是澤良昭',
+    honorific: '様',
+    createdAt: SEED_TIME,
+    updatedAt: SEED_TIME + 22,
+  },
 ];

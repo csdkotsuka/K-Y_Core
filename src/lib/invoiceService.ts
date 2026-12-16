@@ -15,7 +15,7 @@ import type { InvoiceItemPreset, InvoiceParty } from '../types/invoice';
 
 const PARTIES_COLLECTION = 'invoiceParties';
 const ITEM_PRESETS_COLLECTION = 'invoiceItemPresets';
-const SEED_MARKER_DOC = 'invoiceSeed_v1';
+const SEED_MARKER_DOC = 'invoiceSeed_v2';
 
 function stripUndefined(obj: object): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -106,11 +106,13 @@ export async function seedInvoicePartiesIfNeeded(): Promise<void> {
     if (markerSnap.exists()) return;
 
     await Promise.all(
-      SEED_INVOICE_PARTIES.map((party) =>
-        setDoc(doc(firestore, PARTIES_COLLECTION, party.id), stripUndefined(party), {
-          merge: true,
-        })
-      )
+      SEED_INVOICE_PARTIES.map(async (party) => {
+        const ref = doc(firestore, PARTIES_COLLECTION, party.id);
+        const existing = await getDoc(ref);
+        if (!existing.exists()) {
+          await setDoc(ref, stripUndefined(party));
+        }
+      })
     );
     await setDoc(markerRef, { seededAt: Date.now() });
   } catch {
