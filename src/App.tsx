@@ -1322,7 +1322,7 @@ export function App() {
   }
 
   return (
-    <div className="mx-auto min-h-dvh max-w-md px-4 pb-[calc(8rem+env(safe-area-inset-bottom))] print:max-w-none print:p-0">
+    <div className="mx-auto min-h-dvh max-w-md px-4 pb-[calc(9.5rem+env(safe-area-inset-bottom))] print:max-w-none print:p-0">
       {/* ヘッダー（ハンバーガーメニュー・固定ヘッダー） */}
       <header
         className={`sticky top-0 z-30 -mx-4 mb-4 flex items-center justify-between px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] transition-all duration-200 print:hidden ${

@@ -466,9 +466,9 @@ export function PspoView({
   })();
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5 pb-6">
       {/* トップアクション＆検索・絞り込みカード */}
-      <section className="liquid-glass rounded-3xl p-4">
+      <section className="liquid-glass rounded-3xl p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex min-w-0 items-center gap-2.5">
             <img
