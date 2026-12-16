@@ -15,7 +15,7 @@ import type { InvoiceItemPreset, InvoiceParty } from '../types/invoice';
 
 const PARTIES_COLLECTION = 'invoiceParties';
 const ITEM_PRESETS_COLLECTION = 'invoiceItemPresets';
-const SEED_MARKER_DOC = 'invoiceSeed_v3';
+const SEED_MARKER_DOC = 'invoiceSeed_v4';
 
 function stripUndefined(obj: object): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -105,6 +105,16 @@ export async function seedInvoicePartiesIfNeeded(): Promise<void> {
     const markerSnap = await getDoc(markerRef);
     if (markerSnap.exists()) return;
 
+    const obsoleteItemIds = [
+      'seed_item_02', 'seed_item_03', 'seed_item_04', 'seed_item_05',
+      'seed_item_06', 'seed_item_07', 'seed_item_08', 'seed_item_09',
+      'seed_item_10', 'seed_item_11', 'seed_item_12', 'seed_item_13',
+      'seed_item_14', 'seed_item_15', 'seed_item_16', 'seed_item_17',
+      'seed_item_18', 'seed_item_19', 'seed_item_21', 'seed_item_22',
+      'seed_item_23', 'seed_item_24', 'seed_item_25', 'seed_item_26',
+      'seed_item_27', 'seed_item_28',
+    ];
+
     await Promise.all([
       ...SEED_INVOICE_PARTIES.map(async (party) => {
         const ref = doc(firestore, PARTIES_COLLECTION, party.id);
@@ -113,13 +123,12 @@ export async function seedInvoicePartiesIfNeeded(): Promise<void> {
           await setDoc(ref, stripUndefined(party));
         }
       }),
-      ...SEED_INVOICE_ITEM_PRESETS.map(async (preset) => {
-        const ref = doc(firestore, ITEM_PRESETS_COLLECTION, preset.id);
-        const existing = await getDoc(ref);
-        if (!existing.exists()) {
-          await setDoc(ref, stripUndefined(preset));
-        }
-      }),
+      ...SEED_INVOICE_ITEM_PRESETS.map((preset) =>
+        setDoc(doc(firestore, ITEM_PRESETS_COLLECTION, preset.id), stripUndefined(preset))
+      ),
+      ...obsoleteItemIds.map((id) =>
+        deleteDoc(doc(firestore, ITEM_PRESETS_COLLECTION, id)).catch(() => undefined)
+      ),
     ]);
     await setDoc(markerRef, { seededAt: Date.now() });
   } catch {

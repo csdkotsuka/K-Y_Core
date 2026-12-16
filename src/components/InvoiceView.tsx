@@ -79,13 +79,6 @@ export function InvoiceView({
   const [lines, setLines] = useState<InvoiceLineItem[]>(() => [createEmptyLine()]);
   const [remarks, setRemarks] = useState('');
 
-  // 振込先（請求元選択時に自動反映・個別編集も可能）
-  const [bankName, setBankName] = useState('');
-  const [branchName, setBranchName] = useState('');
-  const [accountType, setAccountType] = useState<'普通' | '当座'>('普通');
-  const [accountNumber, setAccountNumber] = useState('');
-  const [accountHolder, setAccountHolder] = useState('');
-
   const [savedLineIds, setSavedLineIds] = useState<Record<string, boolean>>({});
 
   // 宛先・請求元（振込先含む）登録・編集モーダル
@@ -125,22 +118,11 @@ export function InvoiceView({
     [parties, senderId]
   );
 
-  const applySenderBankInfo = (party?: InvoiceParty | null) => {
-    if (!party) return;
-    setBankName(party.bankName || '');
-    setBranchName(party.branchName || '');
-    setAccountType(party.accountType || '普通');
-    setAccountNumber(party.accountNumber || '');
-    setAccountHolder(party.accountHolder || '');
-  };
-
-  const handleSelectSender = (id: string) => {
-    setSenderId(id);
-    const found = parties.find((p) => p.id === id);
-    if (found) {
-      applySenderBankInfo(found);
-    }
-  };
+  const bankName = sender?.bankName || '';
+  const branchName = sender?.branchName || '';
+  const accountType = sender?.accountType || '普通';
+  const accountNumber = sender?.accountNumber || '';
+  const accountHolder = sender?.accountHolder || '';
 
   const subtotal = useMemo(
     () => lines.reduce((sum, item) => sum + (Number(item.amount) || 0), 0),
@@ -248,9 +230,6 @@ export function InvoiceView({
         setRecipientId(party.id);
       } else if (partyAssignTarget === 'sender') {
         setSenderId(party.id);
-        applySenderBankInfo(party);
-      } else if (party.id === senderId) {
-        applySenderBankInfo(party);
       }
       setPartyModalOpen(false);
     } finally {
@@ -371,7 +350,7 @@ export function InvoiceView({
                 </div>
                 <select
                   value={senderId}
-                  onChange={(e) => handleSelectSender(e.target.value)}
+                  onChange={(e) => setSenderId(e.target.value)}
                   className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-base font-bold text-slate-900 outline-none focus:border-slate-900"
                 >
                   <option value="">選択してください...</option>
@@ -454,7 +433,10 @@ export function InvoiceView({
                         <option value="">登録済み明細から選ぶ（任意）</option>
                         {itemPresets.map((pr) => (
                           <option key={pr.id} value={pr.id}>
-                            {pr.name}（{formatYen(pr.unit * pr.unitPrice)}）
+                            {pr.name}
+                            {pr.unitPrice > 0
+                              ? `（${formatYen(pr.unit * pr.unitPrice)}）`
+                              : ''}
                           </option>
                         ))}
                       </select>
@@ -464,7 +446,7 @@ export function InvoiceView({
                       type="text"
                       value={line.name}
                       onChange={(e) => updateLine(line.id, { name: e.target.value })}
-                      placeholder="内容・品名（例：活動行動費（大留奈津子））"
+                      placeholder="例：活動行動費（大留奈津子）"
                       className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
                     />
 
@@ -478,6 +460,7 @@ export function InvoiceView({
                           min="0"
                           step="any"
                           value={line.unit}
+                          onFocus={(e) => e.currentTarget.select()}
                           onChange={(e) =>
                             updateLine(line.id, { unit: Number(e.target.value) || 0 })
                           }
@@ -493,6 +476,7 @@ export function InvoiceView({
                           min="0"
                           step="1"
                           value={line.unitPrice}
+                          onFocus={(e) => e.currentTarget.select()}
                           onChange={(e) =>
                             updateLine(line.id, {
                               unitPrice: Number(e.target.value) || 0,
@@ -503,18 +487,21 @@ export function InvoiceView({
                       </div>
                       <div>
                         <label className="mb-0.5 block text-[11px] font-bold text-slate-500">
-                          金額（変更可）
+                          金額（手入力可）
                         </label>
                         <input
                           type="number"
                           min="0"
                           step="1"
                           value={line.amount}
-                          onChange={(e) =>
+                          onFocus={(e) => e.currentTarget.select()}
+                          onChange={(e) => {
+                            const nextAmount = Number(e.target.value) || 0;
                             updateLine(line.id, {
-                              amount: Number(e.target.value) || 0,
-                            })
-                          }
+                              amount: nextAmount,
+                              ...(line.unit === 1 ? { unitPrice: nextAmount } : {}),
+                            });
+                          }}
                           className="w-full rounded-xl border border-slate-200 bg-sky-50/70 px-2.5 py-2 text-right text-sm font-extrabold text-slate-900 outline-none focus:border-slate-900"
                         />
                       </div>
@@ -535,54 +522,42 @@ export function InvoiceView({
               </div>
             </section>
 
-            {/* 振込先 */}
-            <section className="liquid-glass rounded-3xl p-4 space-y-3">
+            {/* 振込先（選択した請求元に紐づく情報を自動表示） */}
+            <section className="liquid-glass rounded-3xl p-4 space-y-2">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-extrabold text-slate-800">振込先</h2>
-                <span className="text-[11px] font-bold text-slate-500">
-                  請求元と連動（編集可）
-                </span>
+                <h2 className="text-sm font-extrabold text-slate-800">
+                  振込先（請求元に連動）
+                </h2>
+                {sender && (
+                  <button
+                    type="button"
+                    onClick={() => openPartyModal(sender, 'sender')}
+                    className="inline-flex items-center gap-1 rounded-full bg-slate-900/10 px-2.5 py-1 text-xs font-extrabold text-slate-800"
+                  >
+                    <Pencil className="h-3 w-3" />
+                    請求元を編集
+                  </button>
+                )}
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  type="text"
-                  value={bankName}
-                  onChange={(e) => setBankName(e.target.value)}
-                  placeholder="金融機関（例：楽天銀行）"
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
-                />
-                <input
-                  type="text"
-                  value={branchName}
-                  onChange={(e) => setBranchName(e.target.value)}
-                  placeholder="支店名（例：アリア支店）"
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
-                />
-                <select
-                  value={accountType}
-                  onChange={(e) =>
-                    setAccountType(e.target.value as '普通' | '当座')
-                  }
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
-                >
-                  <option value="普通">普通</option>
-                  <option value="当座">当座</option>
-                </select>
-                <input
-                  type="text"
-                  value={accountNumber}
-                  onChange={(e) => setAccountNumber(e.target.value)}
-                  placeholder="口座番号"
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
-                />
-              </div>
-              <input
-                type="text"
-                value={accountHolder}
-                onChange={(e) => setAccountHolder(e.target.value)}
-                placeholder="口座名義（例：モチヅキマミ）"
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
-              />
+              {sender ? (
+                bankName || accountNumber || accountHolder ? (
+                  <div className="rounded-2xl bg-white/80 px-3.5 py-2.5 text-xs font-bold leading-relaxed text-slate-700">
+                    <div>{[bankName, branchName].filter(Boolean).join('　')}</div>
+                    <div>
+                      {[accountType, accountNumber].filter(Boolean).join('　')}
+                    </div>
+                    {accountHolder && <div>{accountHolder}</div>}
+                  </div>
+                ) : (
+                  <p className="text-xs font-semibold text-amber-700">
+                    選択中の請求元に振込先が未登録です。「請求元を編集」から登録してください。
+                  </p>
+                )
+              ) : (
+                <p className="text-xs font-semibold text-slate-500">
+                  請求元を選択すると、紐づく振込先が自動で表示されます。
+                </p>
+              )}
             </section>
 
             {/* 備考 */}
