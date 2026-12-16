@@ -53,6 +53,11 @@ export const APP_MODULES: AppModuleMeta[] = [
     subtitle: 'フォルダ・ショートカット・困ったとき',
   },
   {
+    id: 'pspo',
+    name: 'P・SPOナビ',
+    subtitle: '店舗マップ・CarPlayナビ・検定クイズ',
+  },
+  {
     id: 'passkey_hub',
     name: '設定',
     subtitle: 'Passkey・ログアウト・アプリ更新',

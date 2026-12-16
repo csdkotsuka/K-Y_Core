@@ -53,6 +53,15 @@
   border: 1px solid rgba(255, 255, 255, 0.8);
 }
 
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 @media print {
   @page {
     size: A4 portrait;
@@ -145,6 +154,129 @@
   .animate-mochi-squish,
   .animate-mochi-wiggle {
     animation: none;
+  }
+}
+
+/* P・SPO 店舗マップ カスタムピン＆現在地マーカー */
+.pspo-pin-wrapper {
+  background: transparent;
+  border: none;
+}
+
+.pspo-custom-pin {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  border: 2px solid #ffffff;
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.28);
+  transition: transform 0.15s ease;
+}
+
+.pspo-custom-pin.is-selected-pin {
+  transform: rotate(-45deg) scale(1.16);
+  border-color: #0f172a;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.38);
+}
+
+.pspo-custom-pin.is-fav-pin {
+  border-color: #facc15;
+}
+
+.pspo-custom-pin-inner {
+  transform: rotate(45deg);
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.pspo-pin-fav-badge {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  transform: rotate(45deg);
+  font-size: 12px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+}
+
+.pin-crunch {
+  background: linear-gradient(135deg, #fb923c, #ea580c);
+}
+
+.pin-study {
+  background: linear-gradient(135deg, #38bdf8, #0284c7);
+}
+
+.pin-gym {
+  background: linear-gradient(135deg, #34d399, #059669);
+}
+
+.pin-sauna {
+  background: linear-gradient(135deg, #c084fc, #7e22ce);
+}
+
+.pin-office {
+  background: linear-gradient(135deg, #60a5fa, #1d4ed8);
+}
+
+.pin-tennis {
+  background: linear-gradient(135deg, #a3e635, #65a30d);
+}
+
+.pin-boulder {
+  background: linear-gradient(135deg, #fb923c, #c2410c);
+}
+
+.pin-karaoke {
+  background: linear-gradient(135deg, #f472b6, #db2777);
+}
+
+.pin-default {
+  background: linear-gradient(135deg, #64748b, #475569);
+}
+
+.pspo-user-location-icon {
+  background: transparent;
+  border: none;
+  position: relative;
+}
+
+.pspo-user-location-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  transform: translate(-50%, -50%);
+  background: #0284c7;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  box-shadow: 0 2px 6px rgba(2, 132, 199, 0.55);
+}
+
+.pspo-user-location-pulse {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 32px;
+  height: 32px;
+  transform: translate(-50%, -50%);
+  background: rgba(2, 132, 199, 0.25);
+  border-radius: 50%;
+  animation: pspoUserLocationPulse 2s ease-out infinite;
+}
+
+@keyframes pspoUserLocationPulse {
+  0% {
+    transform: translate(-50%, -50%) scale(0.45);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.35);
+    opacity: 0;
   }
 }
 

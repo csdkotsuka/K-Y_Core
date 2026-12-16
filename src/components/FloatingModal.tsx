@@ -47,23 +47,23 @@ export function FloatingModal({
         aria-modal="true"
       >
         <div
-          className="liquid-glass relative flex h-full w-[82%] max-w-xs flex-col rounded-r-3xl p-6 shadow-2xl"
+          className="liquid-glass relative flex h-full w-[82%] max-w-xs flex-col rounded-r-3xl p-4 sm:p-5 shadow-2xl"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="mb-6 flex items-center justify-between">
-            <span className="text-xl font-bold tracking-tight text-slate-900">
+          <div className="mb-3.5 flex items-center justify-between">
+            <span className="text-lg font-bold tracking-tight text-slate-900">
               {title || 'メニュー'}
             </span>
             <button
               type="button"
               onClick={onClose}
               aria-label="閉じる"
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-900/5 text-slate-700 active:scale-95"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-900/5 text-slate-700 active:scale-95"
             >
-              <X className="h-6 w-6" />
+              <X className="h-5 w-5" />
             </button>
           </div>
-          <div className="flex-1 overflow-y-auto">{children}</div>
+          <div className="no-scrollbar flex-1 overflow-y-auto">{children}</div>
         </div>
       </div>
     );

@@ -12,6 +12,7 @@ import {
   FolderOpen,
   Heart,
   Images,
+  MapPin,
   Menu,
   MessageCircle,
   Phone,
@@ -39,6 +40,8 @@ import { MessagesBottomNav, type MessagesTab } from './components/MessagesBottom
 import { MessagesView } from './components/MessagesView';
 import { MochikunCompanion } from './components/MochikunCompanion';
 import { PasskeyHubView } from './components/PasskeyHubView';
+import { PspoBottomNav } from './components/PspoBottomNav';
+import { PspoView } from './components/PspoView';
 import { ScanModal } from './components/ScanModal';
 import { SettingsView } from './components/SettingsView';
 import { SharedSpaceBottomNav } from './components/SharedSpaceBottomNav';
@@ -143,8 +146,10 @@ import {
   subscribeInvoiceItemPresets,
   subscribeInvoiceParties,
 } from './lib/invoiceService';
+import { savePspoFavorites, subscribePspoFavorites } from './lib/pspoService';
 import type { ConsultingStudioState, ConsultingTab } from './types/consulting';
 import type { InvoiceItemPreset, InvoiceParty } from './types/invoice';
+import type { PspoTab } from './types/pspo';
 import type { TodoFilterStatus, TodoItem } from './types/todo';
 import type { WishlistFilterStatus, WishlistItem } from './types/wishlist';
 
@@ -159,6 +164,7 @@ const MODULE_PATHS: Record<AppModuleId, string> = {
   messages: '/messages',
   consulting: '/consulting',
   guide: '/guide',
+  pspo: '/pspo',
   passkey_hub: '/passkey',
 };
 
@@ -173,6 +179,7 @@ function getModuleFromPathname(pathname: string): AppModuleId {
   if (clean === '/messages') return 'messages';
   if (clean === '/consulting') return 'consulting';
   if (clean === '/guide') return 'guide';
+  if (clean === '/pspo') return 'pspo';
   if (clean === '/passkey') return 'passkey_hub';
   return 'accounting';
 }
@@ -307,6 +314,8 @@ export function App() {
   const [editingSharedItem, setEditingSharedItem] = useState<SharedSpaceItem | null>(null);
 
   const [guideCategory, setGuideCategory] = useState<GuideCategory>('all');
+  const [pspoTab, setPspoTab] = useState<PspoTab>('map');
+  const [pspoFavorites, setPspoFavorites] = useState<string[]>([]);
 
   const [calYear, setCalYear] = useState(now.getFullYear());
   const [calMonth, setCalMonth] = useState(now.getMonth() + 1);
@@ -386,6 +395,7 @@ export function App() {
       setSharedGroups([]);
       setPhotos([]);
       setMessages([]);
+      setPspoFavorites([]);
       setLastSeenModules({});
       setLastSeenReady(false);
       setModuleActivity({});
@@ -477,6 +487,9 @@ export function App() {
     const unsubscribeInvoicePresets = subscribeInvoiceItemPresets((items) => {
       setInvoiceItemPresets(items);
     });
+    const unsubscribePspoFavorites = subscribePspoFavorites(authUser.uid, (favs) => {
+      setPspoFavorites(favs);
+    });
     const unsubscribeMessages = subscribeMessages((items) => {
       const now = Date.now();
       const active: ChatMessage[] = [];
@@ -523,6 +536,7 @@ export function App() {
       if (unsubscribeConsulting) unsubscribeConsulting();
       if (unsubscribeInvoiceParties) unsubscribeInvoiceParties();
       if (unsubscribeInvoicePresets) unsubscribeInvoicePresets();
+      if (unsubscribePspoFavorites) unsubscribePspoFavorites();
       if (unsubscribeMessages) unsubscribeMessages();
     };
   }, [authUser]);
@@ -1278,6 +1292,18 @@ export function App() {
     }
   };
 
+  const handleTogglePspoFavorite = (storeId: string) => {
+    setPspoFavorites((prev) => {
+      const next = prev.includes(storeId)
+        ? prev.filter((id) => id !== storeId)
+        : [...prev, storeId];
+      if (isFirebaseConfigured && authUser) {
+        void savePspoFavorites(authUser.uid, next);
+      }
+      return next;
+    });
+  };
+
   const currentModuleMeta = APP_MODULES.find((m) => m.id === activeModule);
 
   if (isFirebaseConfigured && !authReady) {
@@ -1562,6 +1588,14 @@ export function App() {
             activeCategory={guideCategory}
             onSelectCategory={setGuideCategory}
           />
+        ) : activeModule === 'pspo' ? (
+          <PspoView
+            activeTab={pspoTab}
+            onSelectTab={setPspoTab}
+            favoriteIds={pspoFavorites}
+            onToggleFavorite={handleTogglePspoFavorite}
+            isCloudSynced={Boolean(isFirebaseConfigured && authUser)}
+          />
         ) : (
           <PasskeyHubView user={authUser} />
         )}
@@ -1670,6 +1704,14 @@ export function App() {
         <GuideBottomNav
           activeCategory={guideCategory}
           onSelectCategory={setGuideCategory}
+        />
+      )}
+
+      {activeModule === 'pspo' && (
+        <PspoBottomNav
+          activeTab={pspoTab}
+          onSelectTab={setPspoTab}
+          favoriteCount={pspoFavorites.length}
         />
       )}
 
@@ -1901,7 +1943,7 @@ export function App() {
         title="機能を選ぶ"
         variant="drawer"
       >
-        <div className="space-y-3">
+        <div className="space-y-2">
           {APP_MODULES.map((mod) => {
             const isSelected = activeModule === mod.id;
             const Icon =
@@ -1911,21 +1953,23 @@ export function App() {
                   ? FileText
                   : mod.id === 'todo'
                     ? CheckSquare
-                  : mod.id === 'wishlist'
-                    ? Heart
-                    : mod.id === 'shared_space'
-                      ? FolderOpen
-                      : mod.id === 'calendar'
-                        ? Calendar
-                        : mod.id === 'album'
-                          ? Images
-                          : mod.id === 'messages'
-                            ? MessageCircle
-                            : mod.id === 'consulting'
-                              ? Compass
-                              : mod.id === 'guide'
-                                ? BookOpen
-                                : Settings;
+                    : mod.id === 'wishlist'
+                      ? Heart
+                      : mod.id === 'shared_space'
+                        ? FolderOpen
+                        : mod.id === 'calendar'
+                          ? Calendar
+                          : mod.id === 'album'
+                            ? Images
+                            : mod.id === 'messages'
+                              ? MessageCircle
+                              : mod.id === 'consulting'
+                                ? Compass
+                                : mod.id === 'guide'
+                                  ? BookOpen
+                                  : mod.id === 'pspo'
+                                    ? MapPin
+                                    : Settings;
             return (
               <button
                 key={mod.id}
@@ -1934,25 +1978,25 @@ export function App() {
                   navigateModule(mod.id);
                   setMenuOpen(false);
                 }}
-                className={`flex w-full items-center gap-3.5 rounded-2xl p-4 text-left transition active:scale-[0.98] ${
+                className={`flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition active:scale-[0.98] ${
                   isSelected
-                    ? 'bg-slate-900 text-white shadow-lg'
-                    : 'bg-white/70 text-slate-900 hover:bg-white'
+                    ? 'bg-slate-900 text-white shadow-md'
+                    : 'bg-white/75 text-slate-900 hover:bg-white'
                 }`}
               >
                 <div
-                  className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
                     isSelected ? 'bg-white/15' : 'bg-slate-900/5'
                   }`}
                 >
-                  <Icon className="h-6 w-6" />
+                  <Icon className="h-5 w-5" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-lg font-extrabold">{mod.name}</span>
+                    <span className="truncate text-[15px] font-extrabold">{mod.name}</span>
                     {(moduleBadges[mod.id] || mod.badge) && (
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
                           moduleBadges[mod.id]
                             ? 'bg-rose-500 text-white shadow-xs'
                             : isSelected

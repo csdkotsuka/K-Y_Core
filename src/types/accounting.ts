@@ -80,6 +80,7 @@ export type AppModuleId =
   | 'messages'
   | 'consulting'
   | 'guide'
+  | 'pspo'
   | 'passkey_hub';
 
 export interface AppModuleMeta {
