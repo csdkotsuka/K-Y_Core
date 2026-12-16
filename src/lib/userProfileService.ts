@@ -78,6 +78,33 @@ export async function saveUserAvatarRole(
   );
 }
 
+export async function fetchCompanionEnabled(uid: string): Promise<boolean> {
+  if (!isFirebaseConfigured || !db || !uid) return true;
+  try {
+    const snap = await getDoc(doc(db, PROFILES_COLLECTION, uid));
+    const val = snap.exists() ? snap.data()?.companionEnabled : undefined;
+    return typeof val === 'boolean' ? val : true;
+  } catch {
+    return true;
+  }
+}
+
+export async function saveCompanionEnabled(
+  uid: string,
+  enabled: boolean
+): Promise<void> {
+  if (!isFirebaseConfigured || !db || !uid) return;
+  try {
+    await setDoc(
+      doc(db, PROFILES_COLLECTION, uid),
+      { companionEnabled: enabled, updatedAt: Date.now() },
+      { merge: true }
+    );
+  } catch {
+    // ignore background preference sync error
+  }
+}
+
 export async function fetchLastSeenModules(uid: string): Promise<LastSeenModules> {
   const now = Date.now();
   const fallback: LastSeenModules = {};

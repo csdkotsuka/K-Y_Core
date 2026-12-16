@@ -5,6 +5,7 @@ import {
   LogOut,
   Plus,
   RefreshCw,
+  Sparkles,
   Trash2,
   UserCheck,
 } from 'lucide-react';
@@ -16,12 +17,21 @@ import {
   registerPasskey,
   type PasskeySummary,
 } from '../lib/passkeyClient';
+import type { UserAvatarRole } from '../lib/userProfileService';
 
 interface PasskeyHubViewProps {
   user: User | null;
+  avatarRole: UserAvatarRole;
+  companionEnabled: boolean;
+  onToggleCompanion: (enabled: boolean) => void;
 }
 
-export function PasskeyHubView({ user }: PasskeyHubViewProps) {
+export function PasskeyHubView({
+  user,
+  avatarRole,
+  companionEnabled,
+  onToggleCompanion,
+}: PasskeyHubViewProps) {
   const [passkeys, setPasskeys] = useState<PasskeySummary[]>([]);
   const [loadingList, setLoadingList] = useState(false);
   const [registering, setRegistering] = useState(false);
@@ -106,8 +116,46 @@ export function PasskeyHubView({ user }: PasskeyHubViewProps) {
     window.location.reload();
   };
 
+  const companionTitle =
+    avatarRole === 'yu' ? 'もちくん（ネコ）の表示' : 'ゆう背景写真の表示';
+  const companionSubtitle =
+    avatarRole === 'yu'
+      ? '画面内を動き回るもちくんを表示します'
+      : '背景にゆう＆ツーショット写真を表示します';
+
   return (
     <div className="space-y-5">
+      <section className="liquid-glass rounded-3xl p-6">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-pink-500/15 text-pink-600">
+              <Sparkles className="h-6 w-6" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h3 className="text-lg font-extrabold text-slate-900">{companionTitle}</h3>
+              <div className="text-xs font-bold text-slate-500">{companionSubtitle}</div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={companionEnabled}
+            aria-label={companionTitle}
+            onClick={() => onToggleCompanion(!companionEnabled)}
+            className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full transition-colors ${
+              companionEnabled ? 'bg-slate-900' : 'bg-slate-300'
+            }`}
+          >
+            <span
+              className={`inline-block h-6 w-6 transform rounded-full bg-white shadow transition-transform ${
+                companionEnabled ? 'translate-x-7' : 'translate-x-1'
+              }`}
+            />
+          </button>
+        </div>
+      </section>
+
       <section className="liquid-glass rounded-3xl p-6">
         <div className="flex items-center gap-3">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-700">

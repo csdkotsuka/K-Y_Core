@@ -111,10 +111,12 @@ import {
   updateSharedItem,
 } from './lib/sharedSpaceService';
 import {
+  fetchCompanionEnabled,
   fetchLastSeenModules,
   fetchUserAvatarRole,
   inferRoleFromUser,
   recordModuleActivity,
+  saveCompanionEnabled,
   saveLastSeenModule,
   saveUserAvatarRole,
   subscribeModuleActivity,
@@ -210,6 +212,7 @@ export function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [pwaBannerDismissed, setPwaBannerDismissed] = useState(false);
   const [avatarRole, setAvatarRole] = useState<UserAvatarRole>('kazuhiro');
+  const [companionEnabled, setCompanionEnabled] = useState<boolean>(true);
   const [avatarModalOpen, setAvatarModalOpen] = useState(false);
   const [callModalOpen, setCallModalOpen] = useState(false);
   const [callTargetRole, setCallTargetRole] = useState<UserAvatarRole>('yu');
@@ -397,6 +400,7 @@ export function App() {
       setPhotos([]);
       setMessages([]);
       setPspoFavorites([]);
+      setCompanionEnabled(true);
       setLastSeenModules({});
       setLastSeenReady(false);
       setModuleActivity({});
@@ -409,6 +413,11 @@ export function App() {
     void fetchUserAvatarRole(authUser).then((loadedAvatarRole) => {
       if (!cancelled) {
         setAvatarRole(loadedAvatarRole);
+      }
+    });
+    void fetchCompanionEnabled(authUser.uid).then((enabled) => {
+      if (!cancelled) {
+        setCompanionEnabled(enabled);
       }
     });
     void fetchLastSeenModules(authUser.uid).then((loadedSeen) => {
@@ -1293,6 +1302,13 @@ export function App() {
     }
   };
 
+  const handleToggleCompanion = (enabled: boolean) => {
+    setCompanionEnabled(enabled);
+    if (authUser) {
+      void saveCompanionEnabled(authUser.uid, enabled);
+    }
+  };
+
   const handleTogglePspoFavorite = (storeId: string) => {
     setPspoFavorites((prev) => {
       const next = prev.includes(storeId)
@@ -1598,7 +1614,12 @@ export function App() {
             isCloudSynced={Boolean(isFirebaseConfigured && authUser)}
           />
         ) : (
-          <PasskeyHubView user={authUser} />
+          <PasskeyHubView
+            user={authUser}
+            avatarRole={avatarRole}
+            companionEnabled={companionEnabled}
+            onToggleCompanion={handleToggleCompanion}
+          />
         )}
       </main>
 
@@ -1756,6 +1777,35 @@ export function App() {
                 className="h-16 w-16 rounded-full border-2 border-white bg-white object-cover"
               />
               <span className="text-sm font-extrabold">ゆうこ</span>
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 rounded-2xl bg-slate-900/5 px-4 py-3">
+            <div className="min-w-0">
+              <div className="text-sm font-extrabold text-slate-900">
+                {avatarRole === 'yu' ? 'もちくん（ネコ）表示' : 'ゆう背景写真の表示'}
+              </div>
+              <div className="text-[11px] font-bold text-slate-500">
+                {companionEnabled ? 'オン' : 'オフ'}
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={companionEnabled}
+              aria-label={
+                avatarRole === 'yu' ? 'もちくん（ネコ）表示' : 'ゆう背景写真の表示'
+              }
+              onClick={() => handleToggleCompanion(!companionEnabled)}
+              className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${
+                companionEnabled ? 'bg-slate-900' : 'bg-slate-300'
+              }`}
+            >
+              <span
+                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                  companionEnabled ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
             </button>
           </div>
 
@@ -2016,8 +2066,12 @@ export function App() {
         </div>
       </FloatingModal>
 
-      {avatarRole === 'yu' && <MochikunCompanion activeModule={activeModule} />}
-      {avatarRole === 'kazuhiro' && <KazuhiroBackgroundPhotos />}
+      {companionEnabled && avatarRole === 'yu' && (
+        <MochikunCompanion activeModule={activeModule} />
+      )}
+      {companionEnabled && avatarRole === 'kazuhiro' && (
+        <KazuhiroBackgroundPhotos />
+      )}
     </div>
   );
 }

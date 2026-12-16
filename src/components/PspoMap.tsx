@@ -107,27 +107,27 @@ function buildPopupElement(
   }
 ): HTMLElement {
   const root = document.createElement('div');
-  root.style.cssText = 'width:248px; padding:12px; color:#0f172a;';
+  root.style.cssText = 'width:240px; padding:10px; color:#0f172a;';
 
   // Header row (thumbnail + title/area + fav button)
   const header = document.createElement('div');
-  header.style.cssText = 'display:flex; gap:10px; align-items:flex-start; padding-right:20px;';
+  header.style.cssText = 'display:flex; gap:8px; align-items:flex-start; padding-right:22px;';
 
   const img = document.createElement('img');
   img.src = store.image || PSPO_LOGO_IMAGE;
   img.alt = store.title;
   img.style.cssText =
-    'width:48px; height:48px; border-radius:12px; object-fit:cover; background:#f1f5f9; flex-shrink:0;';
+    'width:42px; height:42px; border-radius:10px; object-fit:cover; background:#f1f5f9; flex-shrink:0;';
   img.onerror = () => {
     img.src = PSPO_LOGO_IMAGE;
     img.style.objectFit = 'contain';
     img.style.background = '#0f172a';
-    img.style.padding = '6px';
+    img.style.padding = '5px';
   };
   header.appendChild(img);
 
   const info = document.createElement('div');
-  info.style.cssText = 'min-width:0; flex:1;';
+  info.style.cssText = 'min-w:0; min-width:0; flex:1;';
 
   const topMeta = document.createElement('div');
   topMeta.style.cssText = 'display:flex; align-items:center; gap:4px; flex-wrap:wrap;';
@@ -135,14 +135,14 @@ function buildPopupElement(
   const areaSpan = document.createElement('span');
   areaSpan.textContent = store.area_name;
   areaSpan.style.cssText =
-    'background:rgba(14,165,233,0.14); color:#0c4a6e; font-size:10px; font-weight:800; padding:2px 7px; border-radius:9999px;';
+    'background:rgba(14,165,233,0.14); color:#0c4a6e; font-size:10px; font-weight:800; padding:1px 6px; border-radius:9999px;';
   topMeta.appendChild(areaSpan);
 
   const favBtn = document.createElement('button');
   favBtn.type = 'button';
   favBtn.textContent = isFav ? '⭐' : '☆';
   favBtn.title = isFav ? 'お気に入り解除' : 'お気に入り登録';
-  favBtn.style.cssText = `border:none; cursor:pointer; font-size:12px; line-height:1; padding:2px 6px; border-radius:9999px; font-weight:800; ${
+  favBtn.style.cssText = `border:none; cursor:pointer; font-size:11px; line-height:1; padding:2px 6px; border-radius:9999px; font-weight:800; ${
     isFav
       ? 'background:rgba(250,204,21,0.28); color:#b45309;'
       : 'background:rgba(15,23,42,0.06); color:#64748b;'
@@ -158,7 +158,7 @@ function buildPopupElement(
   const titleEl = document.createElement('div');
   titleEl.textContent = store.title;
   titleEl.style.cssText =
-    'margin-top:4px; font-size:13px; font-weight:900; line-height:1.3; color:#0f172a;';
+    'margin-top:3px; font-size:12.5px; font-weight:900; line-height:1.25; color:#0f172a;';
   info.appendChild(titleEl);
 
   header.appendChild(info);
@@ -167,7 +167,7 @@ function buildPopupElement(
   // Address + hours summary
   const summary = document.createElement('div');
   summary.style.cssText =
-    'margin-top:8px; font-size:11px; font-weight:600; line-height:1.45; color:#475569;';
+    'margin-top:6px; font-size:10.5px; font-weight:600; line-height:1.35; color:#475569;';
   const addrLine = document.createElement('div');
   addrLine.textContent = `📍 ${store.address}`;
   summary.appendChild(addrLine);
@@ -176,33 +176,33 @@ function buildPopupElement(
   if (firstHours) {
     const hoursLine = document.createElement('div');
     hoursLine.textContent = `🕒 ${firstHours}`;
-    hoursLine.style.marginTop = '2px';
+    hoursLine.style.marginTop = '1px';
     summary.appendChild(hoursLine);
   }
   root.appendChild(summary);
 
   // Primary navigation button (Apple Maps / CarPlay)
   const actions = document.createElement('div');
-  actions.style.cssText = 'margin-top:10px; display:flex; flex-direction:column; gap:6px;';
+  actions.style.cssText = 'margin-top:8px; display:flex; flex-direction:column; gap:5px;';
 
   const appleLink = document.createElement('a');
   appleLink.href = getAppleMapsNavUrl(store);
   appleLink.target = '_blank';
   appleLink.rel = 'noopener noreferrer';
   appleLink.style.cssText =
-    'display:flex; align-items:center; justify-content:center; gap:5px; background:#0f172a; color:#ffffff; text-decoration:none; font-size:11px; font-weight:800; padding:8px 10px; border-radius:12px;';
+    'display:flex; align-items:center; justify-content:center; gap:5px; background:#0f172a; color:#ffffff; text-decoration:none; font-size:11px; font-weight:800; padding:7px 8px; border-radius:10px;';
   appleLink.textContent = '🧭 Appleマップでナビ（CarPlay）';
   actions.appendChild(appleLink);
 
   // Secondary buttons (Route / Google / Detail)
   const subRow = document.createElement('div');
-  subRow.style.cssText = 'display:grid; grid-template-columns:1fr 1fr 1fr; gap:5px;';
+  subRow.style.cssText = 'display:grid; grid-template-columns:1fr 1fr 1fr; gap:4px;';
 
   const routeBtn = document.createElement('button');
   routeBtn.type = 'button';
   routeBtn.textContent = '🚗 ルート';
   routeBtn.style.cssText =
-    'border:none; cursor:pointer; background:rgba(14,165,233,0.14); color:#0c4a6e; font-size:11px; font-weight:800; padding:7px 4px; border-radius:10px;';
+    'border:none; cursor:pointer; background:rgba(14,165,233,0.14); color:#0c4a6e; font-size:10.5px; font-weight:800; padding:6px 4px; border-radius:9px;';
   routeBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     handlers.onShowRoute(store);
@@ -215,14 +215,14 @@ function buildPopupElement(
   googleLink.rel = 'noopener noreferrer';
   googleLink.textContent = '🗺 Google';
   googleLink.style.cssText =
-    'display:flex; align-items:center; justify-content:center; background:#f8fafc; color:#1e293b; border:1px solid #e2e8f0; text-decoration:none; font-size:11px; font-weight:800; padding:7px 4px; border-radius:10px;';
+    'display:flex; align-items:center; justify-content:center; background:#f8fafc; color:#1e293b; border:1px solid #e2e8f0; text-decoration:none; font-size:10.5px; font-weight:800; padding:6px 4px; border-radius:9px;';
   subRow.appendChild(googleLink);
 
   const detailBtn = document.createElement('button');
   detailBtn.type = 'button';
   detailBtn.textContent = '📋 詳細';
   detailBtn.style.cssText =
-    'cursor:pointer; background:#f8fafc; color:#1e293b; border:1px solid #e2e8f0; font-size:11px; font-weight:800; padding:7px 4px; border-radius:10px;';
+    'cursor:pointer; background:#f8fafc; color:#1e293b; border:1px solid #e2e8f0; font-size:10.5px; font-weight:800; padding:6px 4px; border-radius:9px;';
   detailBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     handlers.onOpenDetail(store);
@@ -329,6 +329,31 @@ export function PspoMap({
       onSelectStoreRef.current(null);
     });
 
+    map.on('popupopen', (e: L.PopupEvent) => {
+      window.requestAnimationFrame(() => {
+        const popupEl = e.popup.getElement();
+        const wrapper =
+          (popupEl?.querySelector('.leaflet-popup-content-wrapper') as HTMLElement | null) ||
+          popupEl;
+        if (!wrapper) return;
+        const mapRect = map.getContainer().getBoundingClientRect();
+        const popRect = wrapper.getBoundingClientRect();
+        if (popRect.width <= 0 || popRect.height <= 0) return;
+
+        const popCenterX = popRect.left + popRect.width / 2;
+        const popCenterY = popRect.top + popRect.height / 2;
+        const targetCenterX = mapRect.left + mapRect.width / 2;
+        const targetCenterY = mapRect.top + mapRect.height / 2;
+
+        const dx = popCenterX - targetCenterX;
+        const dy = popCenterY - targetCenterY;
+
+        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+          map.panBy([dx, dy], { animate: true });
+        }
+      });
+    });
+
     mapRef.current = map;
     osmLayerRef.current = osmJp;
     gsiLayerRef.current = gsiPale;
@@ -403,11 +428,9 @@ export function PspoMap({
 
       marker.bindPopup(popupEl, {
         className: 'pspo-leaflet-popup',
-        maxWidth: 270,
-        minWidth: 235,
-        autoPan: true,
-        autoPanPaddingTopLeft: L.point(16, 16),
-        autoPanPaddingBottomRight: L.point(16, 16),
+        maxWidth: 260,
+        minWidth: 230,
+        autoPan: false,
       });
 
       marker.on('click', (e) => {
@@ -569,7 +592,7 @@ export function PspoMap({
 
   return (
     <div className="relative isolate z-0 overflow-hidden rounded-3xl border border-white/85 bg-white/70 shadow-[0_12px_36px_-8px_rgba(15,23,42,0.12)]">
-      <div ref={containerRef} className="h-[260px] w-full sm:h-[360px]" />
+      <div ref={containerRef} className="h-[310px] w-full sm:h-[380px]" />
 
       {/* 右上フローティングコントロール（レイヤー切替＆現在地） */}
       <div className="pointer-events-none absolute right-3 top-3 z-[450] flex flex-col items-end gap-2">
