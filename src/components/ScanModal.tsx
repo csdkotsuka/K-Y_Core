@@ -40,6 +40,7 @@ export function ScanModal({ open, onClose, settings, onSave }: ScanModalProps) {
   );
   const [owner, setOwner] = useState<OwnerType>('shared');
   const [paymentSource, setPaymentSource] = useState<PaymentSource>('shared_pool');
+  const [memo, setMemo] = useState('');
   const [aiConfidence, setAiConfidence] = useState<number | undefined>(undefined);
 
   useEffect(() => {
@@ -56,6 +57,7 @@ export function ScanModal({ open, onClose, settings, onSave }: ScanModalProps) {
     setCategoryId(settings.categories.find((c) => c.type === 'expense')?.id ?? '');
     setOwner('shared');
     setPaymentSource('shared_pool');
+    setMemo('');
     setAiConfidence(undefined);
   }, [open, settings]);
 
@@ -83,6 +85,7 @@ export function ScanModal({ open, onClose, settings, onSave }: ScanModalProps) {
       setIsQualifiedInvoice(Boolean(result.isQualifiedInvoice));
       if (result.categoryId) setCategoryId(result.categoryId);
       if (result.ownerSuggestion) setOwner(result.ownerSuggestion);
+      if (result.memo) setMemo(result.memo);
       setAiConfidence(result.confidence);
     } catch (err) {
       setErrorMsg(
@@ -117,6 +120,7 @@ export function ScanModal({ open, onClose, settings, onSave }: ScanModalProps) {
         categoryId,
         owner,
         paymentSource,
+        ...(memo.trim() ? { memo: memo.trim() } : {}),
         status: aiConfidence !== undefined ? 'pending' : 'confirmed',
         ...(aiConfidence !== undefined ? { aiConfidence } : {}),
         createdBy: owner === 'yu' ? 'yu' : 'kazuhiro',
@@ -331,6 +335,18 @@ export function ScanModal({ open, onClose, settings, onSave }: ScanModalProps) {
             className="h-6 w-6 accent-slate-900"
           />
         </label>
+
+        {/* 備考欄 */}
+        <div>
+          <label className="mb-1.5 block text-sm font-bold text-slate-600">備考（任意）</label>
+          <textarea
+            rows={2}
+            placeholder="例: 打ち合わせ費用 / 参加者名など"
+            value={memo}
+            onChange={(e) => setMemo(e.target.value)}
+            className="w-full rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+          />
+        </div>
 
         {errorMsg && (
           <div className="rounded-2xl bg-rose-500/10 p-3.5 text-sm font-bold text-rose-700">

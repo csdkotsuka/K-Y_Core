@@ -195,6 +195,15 @@ export function TransactionsView({
               </div>
             </div>
 
+            {selected.memo && (
+              <div className="rounded-2xl bg-slate-900/5 p-4 text-sm font-bold">
+                <div className="text-xs text-slate-500">備考</div>
+                <div className="mt-1 whitespace-pre-wrap text-slate-900">
+                  {selected.memo}
+                </div>
+              </div>
+            )}
+
             {selected.receiptUrl && (
               <img
                 src={selected.receiptUrl}
