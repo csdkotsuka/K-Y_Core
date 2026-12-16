@@ -4,6 +4,8 @@ import {
   Building2,
   Check,
   Download,
+  ExternalLink,
+  History,
   Loader2,
   Pencil,
   Plus,
@@ -16,16 +18,19 @@ import type {
   InvoiceItemPreset,
   InvoiceLineItem,
   InvoiceParty,
+  InvoicePdfRecord,
 } from '../types/invoice';
 
 interface InvoiceViewProps {
   tab: InvoiceTab;
   parties: InvoiceParty[];
   itemPresets: InvoiceItemPreset[];
+  historyItems: InvoicePdfRecord[];
   onSaveParty: (party: InvoiceParty) => Promise<void>;
   onDeleteParty: (id: string) => Promise<void>;
   onSaveItemPreset: (preset: InvoiceItemPreset) => Promise<void>;
   onDeleteItemPreset: (id: string) => Promise<void>;
+  onDeleteHistoryItem: (record: InvoicePdfRecord) => Promise<void>;
   onPrintPdf: () => void;
   exportingPdf?: boolean;
   pdfStatusMessage?: string | null;
@@ -69,10 +74,12 @@ export function InvoiceView({
   tab,
   parties,
   itemPresets,
+  historyItems,
   onSaveParty,
   onDeleteParty,
   onSaveItemPreset,
   onDeleteItemPreset,
+  onDeleteHistoryItem,
   onPrintPdf,
   exportingPdf = false,
   pdfStatusMessage = null,
@@ -85,6 +92,9 @@ export function InvoiceView({
   const [remarks, setRemarks] = useState('');
 
   const [savedLineIds, setSavedLineIds] = useState<Record<string, boolean>>({});
+  const [deleteTargetHistory, setDeleteTargetHistory] =
+    useState<InvoicePdfRecord | null>(null);
+  const [deletingHistory, setDeletingHistory] = useState(false);
 
   // 宛先・請求元（振込先含む）登録・編集モーダル
   const [partyModalOpen, setPartyModalOpen] = useState(false);
@@ -616,6 +626,11 @@ export function InvoiceView({
             </div>
             <div
               id="invoice-print-sheet"
+              data-issue-date={issueDate}
+              data-subject={subject.trim()}
+              data-recipient-name={recipient?.name || ''}
+              data-sender-name={sender?.name || ''}
+              data-total={String(total)}
               className="rounded-2xl border border-slate-300 bg-white p-5 text-slate-900 shadow-sm sm:p-10 print:rounded-none print:border-0 print:p-0 print:shadow-none"
             >
               <div className="text-right text-xs font-medium text-slate-900">
@@ -743,6 +758,110 @@ export function InvoiceView({
             </div>
           </section>
         </>
+      ) : tab === 'history' ? (
+        /* 出力履歴タブ：過去に作成したPDFの確認・ダウンロード・削除 */
+        <div className="space-y-4">
+          <section className="liquid-glass rounded-3xl p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <History className="h-4 w-4 text-slate-700" />
+                <h2 className="text-base font-extrabold text-slate-900">
+                  出力したPDF履歴（{historyItems.length}）
+                </h2>
+              </div>
+              <span className="rounded-full bg-slate-900/5 px-2.5 py-1 text-[11px] font-bold text-slate-500">
+                自動保存
+              </span>
+            </div>
+
+            {historyItems.length === 0 ? (
+              <div className="py-8 text-center">
+                <p className="text-sm font-bold text-slate-500">
+                  まだ保存されたPDFはありません
+                </p>
+                <p className="mt-1 text-xs font-semibold text-slate-400">
+                  「作成」タブで「PDFダウンロード」を押すと、ここに自動で格納されます。
+                </p>
+              </div>
+            ) : (
+              <ul className="space-y-2.5">
+                {historyItems.map((item) => {
+                  const created = new Date(item.createdAt);
+                  const createdLabel = `${created.getFullYear()}/${String(
+                    created.getMonth() + 1
+                  ).padStart(2, '0')}/${String(created.getDate()).padStart(
+                    2,
+                    '0'
+                  )} ${String(created.getHours()).padStart(2, '0')}:${String(
+                    created.getMinutes()
+                  ).padStart(2, '0')}`;
+
+                  return (
+                    <li
+                      key={item.id}
+                      className="rounded-2xl bg-white/85 p-3.5 shadow-xs space-y-2.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-extrabold text-sky-900">
+                              {formatJapaneseDate(item.issueDate)}
+                            </span>
+                            <span className="text-[11px] font-bold text-slate-400">
+                              {createdLabel}
+                            </span>
+                          </div>
+                          <div className="mt-1 truncate text-sm font-black text-slate-900">
+                            {item.recipientName || '（宛名未指定）'}
+                          </div>
+                          <div className="truncate text-xs font-semibold text-slate-600">
+                            {item.subject || '請求書'}
+                            {item.senderName ? ` ／ ${item.senderName}` : ''}
+                          </div>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <div className="text-base font-black tabular-nums text-slate-900">
+                            {formatYen(item.total)}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-1.5">
+                        <a
+                          href={item.pdfUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center justify-center gap-1 rounded-xl bg-slate-900 px-2 py-2 text-xs font-extrabold text-white transition active:scale-95"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          <span>見る</span>
+                        </a>
+                        <a
+                          href={item.pdfUrl}
+                          download={item.filename}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center justify-center gap-1 rounded-xl bg-sky-500/15 px-2 py-2 text-xs font-extrabold text-sky-900 transition active:scale-95"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          <span>保存</span>
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTargetHistory(item)}
+                          className="flex items-center justify-center gap-1 rounded-xl bg-rose-500/10 px-2 py-2 text-xs font-extrabold text-rose-700 transition active:scale-95"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>削除</span>
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        </div>
       ) : (
         /* 登録リストタブ：宛先・請求元・振込先 と 明細プリセットの管理 */
         <div className="space-y-4">
@@ -1064,6 +1183,57 @@ export function InvoiceView({
             {savingPreset ? '保存中...' : '保存する'}
           </button>
         </form>
+      </FloatingModal>
+
+      {/* PDF履歴削除確認モーダル */}
+      <FloatingModal
+        open={Boolean(deleteTargetHistory)}
+        onClose={() => {
+          if (!deletingHistory) setDeleteTargetHistory(null);
+        }}
+        title="PDF履歴を削除"
+        variant="center"
+      >
+        {deleteTargetHistory && (
+          <div className="space-y-4">
+            <p className="text-sm font-bold leading-relaxed text-slate-700">
+              この保存済みPDFを削除しますか？削除すると元に戻せません。
+            </p>
+            <div className="rounded-2xl bg-slate-900/5 px-3.5 py-2.5 text-xs font-semibold text-slate-600">
+              <div className="font-extrabold text-slate-900">
+                {deleteTargetHistory.recipientName || '（宛名未指定）'}
+              </div>
+              <div className="mt-0.5">
+                {formatJapaneseDate(deleteTargetHistory.issueDate)} ／{' '}
+                {formatYen(deleteTargetHistory.total)}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={deletingHistory}
+                onClick={() => setDeleteTargetHistory(null)}
+                className="rounded-2xl bg-slate-900/10 px-4 py-3 text-sm font-extrabold text-slate-800 transition active:scale-[0.98] disabled:opacity-50"
+              >
+                キャンセル
+              </button>
+              <button
+                type="button"
+                disabled={deletingHistory}
+                onClick={() => {
+                  const target = deleteTargetHistory;
+                  setDeletingHistory(true);
+                  void onDeleteHistoryItem(target)
+                    .then(() => setDeleteTargetHistory(null))
+                    .finally(() => setDeletingHistory(false));
+                }}
+                className="rounded-2xl bg-rose-600 px-4 py-3 text-sm font-extrabold text-white shadow-sm transition active:scale-[0.98] disabled:opacity-50"
+              >
+                {deletingHistory ? '削除中...' : '削除する'}
+              </button>
+            </div>
+          </div>
+        )}
       </FloatingModal>
     </div>
   );

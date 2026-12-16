@@ -3,13 +3,11 @@ import { jsPDF } from 'jspdf';
 
 /**
  * 請求書シート要素をオフスクリーンの A4 幅コンテナへ複製し、
- * 1ページの PDF ファイルとして直接ダウンロードする。
+ * 1ページの PDF Blob を生成して返す。
  */
-export async function downloadInvoicePdf(
-  sourceElement: HTMLElement,
-  filename: string
-): Promise<void> {
-  // レイアウト確定とフォント読み込みを待機
+export async function generateInvoicePdfBlob(
+  sourceElement: HTMLElement
+): Promise<Blob> {
   if (document.fonts?.ready) {
     await document.fonts.ready;
   }
@@ -29,7 +27,6 @@ export async function downloadInvoicePdf(
   document.body.appendChild(host);
 
   try {
-    // 2フレーム待ってクローンDOMのレイアウトを確定させる
     await new Promise<void>((resolve) =>
       requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
     );
@@ -66,7 +63,6 @@ export async function downloadInvoicePdf(
     let renderW = maxW;
     let renderH = renderW / aspect;
 
-    // 縦がA4の1ページに収まらない場合は自動縮小して必ず1ページに収める
     if (renderH > maxH) {
       renderH = maxH;
       renderW = renderH * aspect;
@@ -76,17 +72,32 @@ export async function downloadInvoicePdf(
     const offsetY = margin;
 
     pdf.addImage(dataUrl, 'PNG', offsetX, offsetY, renderW, renderH, undefined, 'FAST');
-
-    const blob = pdf.output('blob');
-    const blobUrl = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = blobUrl;
-    link.download = filename.endsWith('.pdf') ? filename : `${filename}.pdf`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000);
+    return pdf.output('blob');
   } finally {
     host.remove();
   }
+}
+
+export function triggerBlobDownload(blob: Blob, filename: string): void {
+  const blobUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = blobUrl;
+  link.download = filename.endsWith('.pdf') ? filename : `${filename}.pdf`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000);
+}
+
+/**
+ * 請求書シートから 1ページの PDF Blob を生成し、直接ダウンロードする。
+ * 保存用に生成した Blob も返却する。
+ */
+export async function downloadInvoicePdf(
+  sourceElement: HTMLElement,
+  filename: string
+): Promise<Blob> {
+  const blob = await generateInvoicePdfBlob(sourceElement);
+  triggerBlobDownload(blob, filename);
+  return blob;
 }

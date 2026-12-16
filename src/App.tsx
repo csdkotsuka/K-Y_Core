@@ -143,16 +143,23 @@ import { saveConsultingState, subscribeConsultingState } from './lib/consultingS
 import {
   deleteInvoiceItemPreset,
   deleteInvoiceParty,
+  deleteInvoicePdfRecord,
   saveInvoiceItemPreset,
   saveInvoiceParty,
+  saveInvoicePdfRecord,
   seedInvoicePartiesIfNeeded,
+  subscribeInvoiceHistory,
   subscribeInvoiceItemPresets,
   subscribeInvoiceParties,
 } from './lib/invoiceService';
 import { downloadInvoicePdf } from './lib/invoicePdf';
 import { savePspoFavorites, subscribePspoFavorites } from './lib/pspoService';
 import type { ConsultingStudioState, ConsultingTab } from './types/consulting';
-import type { InvoiceItemPreset, InvoiceParty } from './types/invoice';
+import type {
+  InvoiceItemPreset,
+  InvoiceParty,
+  InvoicePdfRecord,
+} from './types/invoice';
 import type { PspoTab } from './types/pspo';
 import type { TodoFilterStatus, TodoItem } from './types/todo';
 import type { WishlistFilterStatus, WishlistItem } from './types/wishlist';
@@ -347,6 +354,7 @@ export function App() {
   const [invoiceTab, setInvoiceTab] = useState<InvoiceTab>('editor');
   const [invoiceParties, setInvoiceParties] = useState<InvoiceParty[]>([]);
   const [invoiceItemPresets, setInvoiceItemPresets] = useState<InvoiceItemPreset[]>([]);
+  const [invoiceHistory, setInvoiceHistory] = useState<InvoicePdfRecord[]>([]);
   const [exportingInvoicePdf, setExportingInvoicePdf] = useState(false);
   const [invoicePdfStatus, setInvoicePdfStatus] = useState<string | null>(null);
 
@@ -403,6 +411,7 @@ export function App() {
       setPhotos([]);
       setMessages([]);
       setPspoFavorites([]);
+      setInvoiceHistory([]);
       setCompanionEnabled(true);
       setLastSeenModules({});
       setLastSeenReady(false);
@@ -500,6 +509,9 @@ export function App() {
     const unsubscribeInvoicePresets = subscribeInvoiceItemPresets((items) => {
       setInvoiceItemPresets(items);
     });
+    const unsubscribeInvoiceHistory = subscribeInvoiceHistory((items) => {
+      setInvoiceHistory(items);
+    });
     const unsubscribePspoFavorites = subscribePspoFavorites(authUser.uid, (favs) => {
       setPspoFavorites(favs);
     });
@@ -549,6 +561,7 @@ export function App() {
       if (unsubscribeConsulting) unsubscribeConsulting();
       if (unsubscribeInvoiceParties) unsubscribeInvoiceParties();
       if (unsubscribeInvoicePresets) unsubscribeInvoicePresets();
+      if (unsubscribeInvoiceHistory) unsubscribeInvoiceHistory();
       if (unsubscribePspoFavorites) unsubscribePspoFavorites();
       if (unsubscribeMessages) unsubscribeMessages();
     };
@@ -1347,13 +1360,39 @@ export function App() {
         2,
         '0'
       )}-${String(today.getDate()).padStart(2, '0')}`;
-      await downloadInvoicePdf(sheetEl, `請求書_${ymd}.pdf`);
-      setInvoicePdfStatus('PDFをダウンロードしました');
+      const issueDate = sheetEl.dataset.issueDate || ymd;
+      const subject = sheetEl.dataset.subject || '請求書';
+      const recipientName = sheetEl.dataset.recipientName || '';
+      const senderName = sheetEl.dataset.senderName || '';
+      const total = Number(sheetEl.dataset.total || '0') || 0;
+      const filename = `請求書_${issueDate}${recipientName ? `_${recipientName}` : ''}.pdf`;
+
+      const blob = await downloadInvoicePdf(sheetEl, filename);
+
+      setInvoicePdfStatus('履歴に保存しています...');
+      const recordId = `inv_pdf_${Date.now()}_${crypto.randomUUID().slice(0, 6)}`;
+      const saved = await saveInvoicePdfRecord({
+        id: recordId,
+        issueDate,
+        subject,
+        recipientName,
+        senderName,
+        total,
+        filename,
+        blob,
+        createdBy: avatarRole,
+      });
+
+      if (!isFirebaseConfigured || !authUser) {
+        setInvoiceHistory((prev) => [saved, ...prev]);
+      }
+
+      setInvoicePdfStatus('PDFをダウンロード＆履歴に保存しました');
       window.setTimeout(() => {
         setInvoicePdfStatus((prev) =>
-          prev === 'PDFをダウンロードしました' ? null : prev
+          prev === 'PDFをダウンロード＆履歴に保存しました' ? null : prev
         );
-      }, 2600);
+      }, 2800);
     } catch (err) {
       setInvoicePdfStatus(
         err instanceof Error ? err.message : 'PDFの作成に失敗しました。'
@@ -1364,6 +1403,14 @@ export function App() {
     } finally {
       setExportingInvoicePdf(false);
     }
+  };
+
+  const handleDeleteInvoiceHistory = async (record: InvoicePdfRecord) => {
+    if (isFirebaseConfigured && authUser) {
+      await deleteInvoicePdfRecord(record);
+      return;
+    }
+    setInvoiceHistory((prev) => prev.filter((item) => item.id !== record.id));
   };
 
   const currentModuleMeta = APP_MODULES.find((m) => m.id === activeModule);
@@ -1639,10 +1686,12 @@ export function App() {
             tab={invoiceTab}
             parties={invoiceParties}
             itemPresets={invoiceItemPresets}
+            historyItems={invoiceHistory}
             onSaveParty={saveInvoiceParty}
             onDeleteParty={deleteInvoiceParty}
             onSaveItemPreset={saveInvoiceItemPreset}
             onDeleteItemPreset={deleteInvoiceItemPreset}
+            onDeleteHistoryItem={handleDeleteInvoiceHistory}
             onPrintPdf={() => void handleDownloadInvoicePdf()}
             exportingPdf={exportingInvoicePdf}
             pdfStatusMessage={invoicePdfStatus}
@@ -1697,6 +1746,7 @@ export function App() {
           onChangeTab={setInvoiceTab}
           onPrintPdf={() => void handleDownloadInvoicePdf()}
           exportingPdf={exportingInvoicePdf}
+          historyCount={invoiceHistory.length}
         />
       )}
 

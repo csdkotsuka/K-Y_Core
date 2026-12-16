@@ -35,3 +35,17 @@ export interface InvoiceLineItem {
   unitPrice: number;
   amount: number;
 }
+
+export interface InvoicePdfRecord {
+  id: string;
+  issueDate: string;
+  subject: string;
+  recipientName: string;
+  senderName: string;
+  total: number;
+  filename: string;
+  pdfUrl: string;
+  storagePath: string;
+  createdAt: number;
+  createdBy: string;
+}
