@@ -1,18 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { Car, Layers, Loader2, LocateFixed, Navigation, X } from 'lucide-react';
 import {
-  Car,
-  Info,
-  Layers,
-  Loader2,
-  LocateFixed,
-  MapPin,
-  Navigation,
-  Star,
-  X,
-} from 'lucide-react';
-import {
+  formatHoursLines,
   formatRouteDistance,
   formatRouteDuration,
   getAppleMapsNavUrl,
@@ -87,13 +78,15 @@ function getPinStyle(store: PspoStore): { pinClass: string; symbol: string } {
   return { pinClass: 'pin-default', symbol: '🏢' };
 }
 
-function createMarkerIcon(store: PspoStore, isFav: boolean, isSelected: boolean): L.DivIcon {
+function createMarkerIcon(
+  store: PspoStore,
+  isFav: boolean,
+  isSelected: boolean
+): L.DivIcon {
   const { pinClass, symbol } = getPinStyle(store);
   const favClass = isFav ? 'is-fav-pin' : '';
   const selectedClass = isSelected ? 'is-selected-pin' : '';
-  const favBadge = isFav
-    ? '<span class="pspo-pin-fav-badge">⭐</span>'
-    : '';
+  const favBadge = isFav ? '<span class="pspo-pin-fav-badge">⭐</span>' : '';
 
   return L.divIcon({
     className: 'pspo-pin-wrapper',
@@ -104,8 +97,146 @@ function createMarkerIcon(store: PspoStore, isFav: boolean, isSelected: boolean)
   });
 }
 
+function buildPopupElement(
+  store: PspoStore,
+  isFav: boolean,
+  handlers: {
+    onToggleFavorite: (storeId: string) => void;
+    onShowRoute: (store: PspoStore) => void;
+    onOpenDetail: (store: PspoStore) => void;
+  }
+): HTMLElement {
+  const root = document.createElement('div');
+  root.style.cssText = 'width:248px; padding:12px; color:#0f172a;';
+
+  // Header row (thumbnail + title/area + fav button)
+  const header = document.createElement('div');
+  header.style.cssText = 'display:flex; gap:10px; align-items:flex-start; padding-right:20px;';
+
+  const img = document.createElement('img');
+  img.src = store.image || PSPO_LOGO_IMAGE;
+  img.alt = store.title;
+  img.style.cssText =
+    'width:48px; height:48px; border-radius:12px; object-fit:cover; background:#f1f5f9; flex-shrink:0;';
+  img.onerror = () => {
+    img.src = PSPO_LOGO_IMAGE;
+    img.style.objectFit = 'contain';
+    img.style.background = '#0f172a';
+    img.style.padding = '6px';
+  };
+  header.appendChild(img);
+
+  const info = document.createElement('div');
+  info.style.cssText = 'min-width:0; flex:1;';
+
+  const topMeta = document.createElement('div');
+  topMeta.style.cssText = 'display:flex; align-items:center; gap:4px; flex-wrap:wrap;';
+
+  const areaSpan = document.createElement('span');
+  areaSpan.textContent = store.area_name;
+  areaSpan.style.cssText =
+    'background:rgba(14,165,233,0.14); color:#0c4a6e; font-size:10px; font-weight:800; padding:2px 7px; border-radius:9999px;';
+  topMeta.appendChild(areaSpan);
+
+  const favBtn = document.createElement('button');
+  favBtn.type = 'button';
+  favBtn.textContent = isFav ? '⭐' : '☆';
+  favBtn.title = isFav ? 'お気に入り解除' : 'お気に入り登録';
+  favBtn.style.cssText = `border:none; cursor:pointer; font-size:12px; line-height:1; padding:2px 6px; border-radius:9999px; font-weight:800; ${
+    isFav
+      ? 'background:rgba(250,204,21,0.28); color:#b45309;'
+      : 'background:rgba(15,23,42,0.06); color:#64748b;'
+  }`;
+  favBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    handlers.onToggleFavorite(store.id);
+  });
+  topMeta.appendChild(favBtn);
+
+  info.appendChild(topMeta);
+
+  const titleEl = document.createElement('div');
+  titleEl.textContent = store.title;
+  titleEl.style.cssText =
+    'margin-top:4px; font-size:13px; font-weight:900; line-height:1.3; color:#0f172a;';
+  info.appendChild(titleEl);
+
+  header.appendChild(info);
+  root.appendChild(header);
+
+  // Address + hours summary
+  const summary = document.createElement('div');
+  summary.style.cssText =
+    'margin-top:8px; font-size:11px; font-weight:600; line-height:1.45; color:#475569;';
+  const addrLine = document.createElement('div');
+  addrLine.textContent = `📍 ${store.address}`;
+  summary.appendChild(addrLine);
+
+  const firstHours = formatHoursLines(store.hours)[0];
+  if (firstHours) {
+    const hoursLine = document.createElement('div');
+    hoursLine.textContent = `🕒 ${firstHours}`;
+    hoursLine.style.marginTop = '2px';
+    summary.appendChild(hoursLine);
+  }
+  root.appendChild(summary);
+
+  // Primary navigation button (Apple Maps / CarPlay)
+  const actions = document.createElement('div');
+  actions.style.cssText = 'margin-top:10px; display:flex; flex-direction:column; gap:6px;';
+
+  const appleLink = document.createElement('a');
+  appleLink.href = getAppleMapsNavUrl(store);
+  appleLink.target = '_blank';
+  appleLink.rel = 'noopener noreferrer';
+  appleLink.style.cssText =
+    'display:flex; align-items:center; justify-content:center; gap:5px; background:#0f172a; color:#ffffff; text-decoration:none; font-size:11px; font-weight:800; padding:8px 10px; border-radius:12px;';
+  appleLink.textContent = '🧭 Appleマップでナビ（CarPlay）';
+  actions.appendChild(appleLink);
+
+  // Secondary buttons (Route / Google / Detail)
+  const subRow = document.createElement('div');
+  subRow.style.cssText = 'display:grid; grid-template-columns:1fr 1fr 1fr; gap:5px;';
+
+  const routeBtn = document.createElement('button');
+  routeBtn.type = 'button';
+  routeBtn.textContent = '🚗 ルート';
+  routeBtn.style.cssText =
+    'border:none; cursor:pointer; background:rgba(14,165,233,0.14); color:#0c4a6e; font-size:11px; font-weight:800; padding:7px 4px; border-radius:10px;';
+  routeBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    handlers.onShowRoute(store);
+  });
+  subRow.appendChild(routeBtn);
+
+  const googleLink = document.createElement('a');
+  googleLink.href = getGoogleMapsNavUrl(store);
+  googleLink.target = '_blank';
+  googleLink.rel = 'noopener noreferrer';
+  googleLink.textContent = '🗺 Google';
+  googleLink.style.cssText =
+    'display:flex; align-items:center; justify-content:center; background:#f8fafc; color:#1e293b; border:1px solid #e2e8f0; text-decoration:none; font-size:11px; font-weight:800; padding:7px 4px; border-radius:10px;';
+  subRow.appendChild(googleLink);
+
+  const detailBtn = document.createElement('button');
+  detailBtn.type = 'button';
+  detailBtn.textContent = '📋 詳細';
+  detailBtn.style.cssText =
+    'cursor:pointer; background:#f8fafc; color:#1e293b; border:1px solid #e2e8f0; font-size:11px; font-weight:800; padding:7px 4px; border-radius:10px;';
+  detailBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    handlers.onOpenDetail(store);
+  });
+  subRow.appendChild(detailBtn);
+
+  actions.appendChild(subRow);
+  root.appendChild(actions);
+
+  return root;
+}
+
 /**
- * P・SPO 店舗マップ（Leaflet + OSM Japan / 国土地理院淡色地図 + OSRMルート描画）
+ * P・SPO 店舗マップ（Leaflet + OSM Japan / 国土地理院淡色地図 + ポップアップ概要＆ルート案内）
  */
 export function PspoMap({
   stores,
@@ -129,16 +260,33 @@ export function PspoMap({
   const osmLayerRef = useRef<L.TileLayer | null>(null);
   const gsiLayerRef = useRef<L.TileLayer | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
+  const markersMapRef = useRef<Map<string, L.Marker>>(new Map());
   const userMarkerRef = useRef<L.Marker | null>(null);
   const userCircleRef = useRef<L.Circle | null>(null);
   const routeLayerRef = useRef<L.GeoJSON | null>(null);
+
   const onSelectStoreRef = useRef(onSelectStore);
+  const onToggleFavoriteRef = useRef(onToggleFavorite);
+  const onOpenDetailRef = useRef(onOpenDetail);
+  const onShowRouteRef = useRef(onShowRoute);
 
   const [baseLayer, setBaseLayer] = useState<BaseLayerKind>('osm');
 
   useEffect(() => {
     onSelectStoreRef.current = onSelectStore;
   }, [onSelectStore]);
+
+  useEffect(() => {
+    onToggleFavoriteRef.current = onToggleFavorite;
+  }, [onToggleFavorite]);
+
+  useEffect(() => {
+    onOpenDetailRef.current = onOpenDetail;
+  }, [onOpenDetail]);
+
+  useEffect(() => {
+    onShowRouteRef.current = onShowRoute;
+  }, [onShowRoute]);
 
   // マップ初期化
   useEffect(() => {
@@ -203,6 +351,7 @@ export function PspoMap({
       osmLayerRef.current = null;
       gsiLayerRef.current = null;
       markersLayerRef.current = null;
+      markersMapRef.current.clear();
       userMarkerRef.current = null;
       userCircleRef.current = null;
       routeLayerRef.current = null;
@@ -225,11 +374,12 @@ export function PspoMap({
     }
   }, [baseLayer]);
 
-  // 店舗マーカー更新
+  // 店舗マーカー更新（各ピンに概要＆経路案内ポップアップをバインド）
   useEffect(() => {
     const group = markersLayerRef.current;
     if (!group) return;
     group.clearLayers();
+    markersMapRef.current.clear();
 
     for (const store of stores) {
       const isFav = favoriteIds.has(store.id);
@@ -245,12 +395,32 @@ export function PspoMap({
         opacity: 0.95,
       });
 
+      const popupEl = buildPopupElement(store, isFav, {
+        onToggleFavorite: (id) => onToggleFavoriteRef.current(id),
+        onShowRoute: (s) => onShowRouteRef.current(s),
+        onOpenDetail: (s) => onOpenDetailRef.current(s),
+      });
+
+      marker.bindPopup(popupEl, {
+        className: 'pspo-leaflet-popup',
+        maxWidth: 270,
+        minWidth: 235,
+        autoPan: true,
+        autoPanPaddingTopLeft: L.point(16, 16),
+        autoPanPaddingBottomRight: L.point(16, 16),
+      });
+
       marker.on('click', (e) => {
         L.DomEvent.stopPropagation(e);
         onSelectStoreRef.current(store);
       });
 
       marker.addTo(group);
+      markersMapRef.current.set(store.id, marker);
+
+      if (isSelected) {
+        marker.openPopup();
+      }
     }
   }, [stores, favoriteIds, selectedStore]);
 
@@ -288,7 +458,7 @@ export function PspoMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoFitSignal]);
 
-  // 選択店舗へフォーカス移動
+  // 選択店舗へフォーカス移動＆ポップアップ表示
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !selectedStore || focusStoreSignal === 0) return;
@@ -296,6 +466,10 @@ export function PspoMap({
     map.setView([selectedStore.lat, selectedStore.lng], targetZoom, {
       animate: true,
     });
+    const marker = markersMapRef.current.get(selectedStore.id);
+    if (marker) {
+      marker.openPopup();
+    }
   }, [selectedStore, focusStoreSignal]);
 
   // 現在地ピン＆精度円
@@ -393,204 +567,100 @@ export function PspoMap({
     onLocateUser();
   };
 
-  const selectedIsFav = selectedStore ? favoriteIds.has(selectedStore.id) : false;
-
   return (
-    <div className="space-y-3">
-      {/* マップ本体（isolate + z-0 でLeafletの内部z-indexがヘッダーやドロワーを上回らないように閉じ込める） */}
-      <div className="relative isolate z-0 overflow-hidden rounded-3xl border border-white/85 bg-white/70 shadow-[0_12px_36px_-8px_rgba(15,23,42,0.12)]">
-        <div ref={containerRef} className="h-[340px] w-full sm:h-[400px]" />
+    <div className="relative isolate z-0 overflow-hidden rounded-3xl border border-white/85 bg-white/70 shadow-[0_12px_36px_-8px_rgba(15,23,42,0.12)]">
+      <div ref={containerRef} className="h-[360px] w-full sm:h-[420px]" />
 
-        {/* 右上フローティングコントロール（レイヤー切替＆現在地） */}
-        <div className="pointer-events-none absolute right-3 top-3 z-[450] flex flex-col items-end gap-2">
-          <button
-            type="button"
-            onClick={handleRecenterUser}
-            disabled={locating}
-            className="liquid-glass-bar pointer-events-auto flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-extrabold text-slate-900 transition active:scale-95 disabled:opacity-70"
-          >
-            {locating ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-600" />
-            ) : (
-              <LocateFixed className="h-3.5 w-3.5 text-sky-600" />
-            )}
-            <span>{locating ? '取得中' : '現在地'}</span>
-          </button>
+      {/* 右上フローティングコントロール（レイヤー切替＆現在地） */}
+      <div className="pointer-events-none absolute right-3 top-3 z-[450] flex flex-col items-end gap-2">
+        <button
+          type="button"
+          onClick={handleRecenterUser}
+          disabled={locating}
+          className="liquid-glass-bar pointer-events-auto flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-extrabold text-slate-900 transition active:scale-95 disabled:opacity-70"
+        >
+          {locating ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-600" />
+          ) : (
+            <LocateFixed className="h-3.5 w-3.5 text-sky-600" />
+          )}
+          <span>{locating ? '取得中' : '現在地'}</span>
+        </button>
 
-          <button
-            type="button"
-            onClick={() => setBaseLayer((prev) => (prev === 'osm' ? 'gsi' : 'osm'))}
-            className="liquid-glass-bar pointer-events-auto flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-extrabold text-slate-700 transition active:scale-95"
-            title="地図デザインを切替"
-          >
-            <Layers className="h-3.5 w-3.5 text-slate-600" />
-            <span>{baseLayer === 'osm' ? '標準マップ' : '淡色地図'}</span>
-          </button>
-        </div>
-
-        {/* 車ルートサマリーバナー */}
-        {routeInfo && (
-          <div className="liquid-glass-bar absolute inset-x-3 bottom-3 z-[460] flex items-start justify-between gap-2.5 rounded-2xl p-3">
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 text-xs font-black text-slate-900">
-                <Car className="h-3.5 w-3.5 shrink-0 text-sky-600" />
-                <span className="truncate">{routeInfo.storeTitle}</span>
-              </div>
-
-              {routeInfo.loading ? (
-                <div className="mt-1 flex items-center gap-1.5 text-xs font-bold text-slate-500">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>現在地と車ルートを取得中...</span>
-                </div>
-              ) : routeInfo.error ? (
-                <div className="mt-1 text-xs font-bold text-rose-600">
-                  {routeInfo.error}
-                </div>
-              ) : (
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-extrabold text-sky-900">
-                  {routeInfo.distanceMeters !== undefined &&
-                  routeInfo.durationSeconds !== undefined ? (
-                    <>
-                      <span className="rounded-full bg-sky-500/15 px-2.5 py-0.5">
-                        📏 {formatRouteDistance(routeInfo.distanceMeters)}
-                      </span>
-                      <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-emerald-900">
-                        ⏱ 車で {formatRouteDuration(routeInfo.durationSeconds)}
-                      </span>
-                    </>
-                  ) : routeInfo.fallbackStraightKm !== undefined ? (
-                    <span className="text-amber-800">
-                      直線距離: 約 {routeInfo.fallbackStraightKm.toFixed(1)} km
-                    </span>
-                  ) : null}
-
-                  {(() => {
-                    const targetStore = stores.find((s) => s.id === routeInfo.storeId);
-                    if (!targetStore) return null;
-                    return (
-                      <a
-                        href={getAppleMapsNavUrl(targetStore)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-2.5 py-0.5 text-[11px] font-extrabold text-white"
-                      >
-                        <Navigation className="h-3 w-3" />
-                        <span>Appleマップ起動</span>
-                      </a>
-                    );
-                  })()}
-                </div>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={onClearRoute}
-              aria-label="ルートを閉じる"
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-900/10 text-slate-600 active:scale-95"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        )}
+        <button
+          type="button"
+          onClick={() => setBaseLayer((prev) => (prev === 'osm' ? 'gsi' : 'osm'))}
+          className="liquid-glass-bar pointer-events-auto flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-extrabold text-slate-700 transition active:scale-95"
+          title="地図デザインを切替"
+        >
+          <Layers className="h-3.5 w-3.5 text-slate-600" />
+          <span>{baseLayer === 'osm' ? '標準マップ' : '淡色地図'}</span>
+        </button>
       </div>
 
-      {/* ピン選択時の Liquid Glass プレビューカード */}
-      {selectedStore && (
-        <div className="liquid-glass rounded-3xl p-4">
-          <div className="flex items-start gap-3">
-            <img
-              src={selectedStore.image}
-              alt={selectedStore.title}
-              className="h-16 w-16 shrink-0 rounded-2xl bg-white object-cover shadow-xs"
-              onError={(e) => {
-                e.currentTarget.src = PSPO_LOGO_IMAGE;
-                e.currentTarget.className =
-                  'h-16 w-16 shrink-0 rounded-2xl bg-slate-900 object-contain p-2 shadow-xs';
-              }}
-            />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="rounded-full bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-extrabold text-sky-900">
-                  {selectedStore.area_name}
-                </span>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => onToggleFavorite(selectedStore.id)}
-                    aria-label={selectedIsFav ? 'お気に入り解除' : 'お気に入り登録'}
-                    className={`flex h-8 w-8 items-center justify-center rounded-full transition active:scale-90 ${
-                      selectedIsFav
-                        ? 'bg-amber-400/25 text-amber-600'
-                        : 'bg-slate-900/5 text-slate-400'
-                    }`}
-                  >
-                    <Star
-                      className={`h-4 w-4 ${selectedIsFav ? 'fill-amber-500 text-amber-500' : ''}`}
-                    />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onSelectStore(null)}
-                    aria-label="プレビューを閉じる"
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-900/5 text-slate-500 active:scale-90"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
+      {/* 車ルートサマリーバナー */}
+      {routeInfo && (
+        <div className="liquid-glass-bar absolute inset-x-3 bottom-3 z-[460] flex items-start justify-between gap-2.5 rounded-2xl p-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 text-xs font-black text-slate-900">
+              <Car className="h-3.5 w-3.5 shrink-0 text-sky-600" />
+              <span className="truncate">{routeInfo.storeTitle}</span>
+            </div>
+
+            {routeInfo.loading ? (
+              <div className="mt-1 flex items-center gap-1.5 text-xs font-bold text-slate-500">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>現在地と車ルートを取得中...</span>
               </div>
-              <h3 className="mt-1 text-base font-black leading-snug text-slate-900">
-                {selectedStore.title}
-              </h3>
-              <p className="mt-0.5 flex items-center gap-1 text-xs font-bold text-slate-500">
-                <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                <span className="truncate">{selectedStore.address}</span>
-              </p>
-            </div>
+            ) : routeInfo.error ? (
+              <div className="mt-1 text-xs font-bold text-rose-600">
+                {routeInfo.error}
+              </div>
+            ) : (
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-extrabold text-sky-900">
+                {routeInfo.distanceMeters !== undefined &&
+                routeInfo.durationSeconds !== undefined ? (
+                  <>
+                    <span className="rounded-full bg-sky-500/15 px-2.5 py-0.5">
+                      📏 {formatRouteDistance(routeInfo.distanceMeters)}
+                    </span>
+                    <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-emerald-900">
+                      ⏱ 車で {formatRouteDuration(routeInfo.durationSeconds)}
+                    </span>
+                  </>
+                ) : routeInfo.fallbackStraightKm !== undefined ? (
+                  <span className="text-amber-800">
+                    直線距離: 約 {routeInfo.fallbackStraightKm.toFixed(1)} km
+                  </span>
+                ) : null}
+
+                {(() => {
+                  const targetStore = stores.find((s) => s.id === routeInfo.storeId);
+                  if (!targetStore) return null;
+                  return (
+                    <a
+                      href={getAppleMapsNavUrl(targetStore)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-2.5 py-0.5 text-[11px] font-extrabold text-white"
+                    >
+                      <Navigation className="h-3 w-3" />
+                      <span>Appleマップ起動</span>
+                    </a>
+                  );
+                })()}
+              </div>
+            )}
           </div>
 
-          <div className="mt-3 grid grid-cols-1 gap-2">
-            <a
-              href={getAppleMapsNavUrl(selectedStore)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition active:scale-[0.99]"
-            >
-              <Navigation className="h-3.5 w-3.5" />
-              <span>Appleマップでナビ</span>
-              <span className="rounded-full bg-white/20 px-2 py-0.5 text-[10px]">
-                CarPlay対応
-              </span>
-            </a>
-
-            <div className="grid grid-cols-3 gap-1.5">
-              <button
-                type="button"
-                onClick={() => onShowRoute(selectedStore)}
-                className="flex items-center justify-center gap-1 rounded-xl bg-sky-500/15 px-2 py-2 text-xs font-extrabold text-sky-900 transition active:scale-95"
-              >
-                <Car className="h-3.5 w-3.5" />
-                <span>車ルート</span>
-              </button>
-              <a
-                href={getGoogleMapsNavUrl(selectedStore)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-center gap-1 rounded-xl bg-white/85 px-2 py-2 text-xs font-extrabold text-slate-800 ring-1 ring-slate-200/80 transition active:scale-95"
-              >
-                <MapPin className="h-3.5 w-3.5 text-emerald-600" />
-                <span>Google</span>
-              </a>
-              <button
-                type="button"
-                onClick={() => onOpenDetail(selectedStore)}
-                className="flex items-center justify-center gap-1 rounded-xl bg-white/85 px-2 py-2 text-xs font-extrabold text-slate-800 ring-1 ring-slate-200/80 transition active:scale-95"
-              >
-                <Info className="h-3.5 w-3.5 text-slate-600" />
-                <span>詳細</span>
-              </button>
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={onClearRoute}
+            aria-label="ルートを閉じる"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-900/10 text-slate-600 active:scale-95"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
       )}
     </div>

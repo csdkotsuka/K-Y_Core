@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   Car,
   Cloud,
@@ -133,6 +133,12 @@ export function PspoView({
   const [autoFitSignal, setAutoFitSignal] = useState(0);
   const [focusStoreSignal, setFocusStoreSignal] = useState(0);
   const mapTopRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleSearchSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    searchInputRef.current?.blur();
+  };
 
   const favSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
 
@@ -512,15 +518,21 @@ export function PspoView({
         </div>
 
         {/* キーワード検索 */}
-        <div className="relative mt-3">
+        <form onSubmit={handleSearchSubmit} className="relative mt-3">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
-            type="text"
+            ref={searchInputRef}
+            type="search"
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                e.currentTarget.blur();
+              }
+            }}
             placeholder="店舗名、地域、設備で検索..."
             enterKeyHint="search"
-            className="w-full rounded-2xl bg-white/85 py-2.5 pl-10 pr-10 text-sm font-bold text-slate-900 ring-1 ring-slate-200/80 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900"
+            className="w-full rounded-2xl bg-white/85 py-2.5 pl-10 pr-10 text-sm font-bold text-slate-900 ring-1 ring-slate-200/80 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 [&::-webkit-search-cancel-button]:hidden"
           />
           {keyword && (
             <button
@@ -532,7 +544,7 @@ export function PspoView({
               <X className="h-3.5 w-3.5" />
             </button>
           )}
-        </div>
+        </form>
 
         {/* クイックカテゴリフィルタ（横スクロール） */}
         {activeTab !== 'fav' && (

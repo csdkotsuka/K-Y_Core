@@ -427,14 +427,27 @@ export function PspoQuizView() {
       {mode === 'archive' && (
         <section className="space-y-3">
           <div className="liquid-glass rounded-3xl p-4">
-            <div className="relative">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const input = e.currentTarget.querySelector('input');
+                input?.blur();
+              }}
+              className="relative"
+            >
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
-                type="text"
+                type="search"
                 value={archiveQuery}
                 onChange={(e) => setArchiveQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                    e.currentTarget.blur();
+                  }
+                }}
+                enterKeyHint="search"
                 placeholder="キーワード検索（例: サウナ、登記、ブタ）"
-                className="w-full rounded-2xl bg-white/85 py-3 pl-10 pr-10 text-sm font-bold text-slate-900 ring-1 ring-slate-200/80 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900"
+                className="w-full rounded-2xl bg-white/85 py-3 pl-10 pr-10 text-sm font-bold text-slate-900 ring-1 ring-slate-200/80 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 [&::-webkit-search-cancel-button]:hidden"
               />
               {archiveQuery && (
                 <button
@@ -446,7 +459,7 @@ export function PspoQuizView() {
                   <X className="h-3.5 w-3.5" />
                 </button>
               )}
-            </div>
+            </form>
             <div className="mt-2.5 text-xs font-extrabold text-slate-500">
               全 {filteredArchive.length} 問 表示中
             </div>

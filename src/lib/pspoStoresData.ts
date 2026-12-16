@@ -2847,41 +2847,6 @@ export const PSPO_STORES: PspoStore[] = [
     "has_lower_back_bench": false
   },
   {
-    "id": "naturalbeauty_tohon",
-    "title": "NATURAL BEAUTY東温店",
-    "name": "NATURAL BEAUTY東温店2F",
-    "area": "tohon",
-    "area_name": "愛媛県内エリア",
-    "category": "beauty",
-    "address": "愛媛県東温市志津川124 2F",
-    "lat": 33.7995,
-    "lng": 132.8755,
-    "hours": "24時間／年中無休",
-    "staff_hours": null,
-    "parking": "13台 無料",
-    "tel": "0120-337-217",
-    "image": "https://pspo.jp/wp2022/wp-content/themes/pspo24/img/logo.png",
-    "detail_url": "https://beauty.pspo.jp/tohon.html",
-    "tags": [
-      "セルフエステ",
-      "ジム"
-    ],
-    "has_crunch_bench": false,
-    "has_study_room": false,
-    "features": {
-      "gym": true,
-      "esthe": true,
-      "sauna": false,
-      "golf": false,
-      "cafe": false,
-      "staffed": null,
-      "office": false,
-      "karaoke": false
-    },
-    "has_office_reg": false,
-    "has_lower_back_bench": false
-  },
-  {
     "id": "store_79",
     "title": "BEAUTY鷹子店",
     "name": "BEAUTY鷹子店",
