@@ -138,6 +138,7 @@ import {
   deleteInvoiceParty,
   saveInvoiceItemPreset,
   saveInvoiceParty,
+  seedInvoicePartiesIfNeeded,
   subscribeInvoiceItemPresets,
   subscribeInvoiceParties,
 } from './lib/invoiceService';
@@ -467,6 +468,7 @@ export function App() {
       setConsultingState(next);
       setConsultingSavingState('saved');
     });
+    void seedInvoicePartiesIfNeeded();
     const unsubscribeInvoiceParties = subscribeInvoiceParties((items) => {
       setInvoiceParties(items);
     });

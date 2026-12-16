@@ -471,7 +471,7 @@ export function InvoiceView({
                     <div className="grid grid-cols-3 gap-2">
                       <div>
                         <label className="mb-0.5 block text-[11px] font-bold text-slate-500">
-                          単位
+                          数量
                         </label>
                         <input
                           type="number"
@@ -616,112 +616,130 @@ export function InvoiceView({
             </div>
             <div
               id="invoice-print-sheet"
-              className="rounded-2xl border border-slate-300 bg-white p-5 text-slate-900 shadow-sm sm:p-8 print:rounded-none print:border-0 print:p-0 print:shadow-none"
+              className="rounded-2xl border border-slate-300 bg-white p-5 text-slate-900 shadow-sm sm:p-10 print:rounded-none print:border-0 print:p-0 print:shadow-none"
             >
-              <h2 className="border-b-2 border-slate-900 pb-2 text-center text-2xl font-black tracking-[0.5em]">
+              <div className="text-right text-xs font-medium text-slate-900">
+                {formatJapaneseDate(issueDate)}
+              </div>
+
+              <h2 className="mt-4 text-center text-xl font-black tracking-[0.15em] text-slate-900">
                 請求書
               </h2>
 
-              <div className="mt-3 text-right text-xs font-bold text-slate-700">
-                発行日：{formatJapaneseDate(issueDate)}
-              </div>
-
-              <div className="mt-4 flex flex-col justify-between gap-4 sm:flex-row print:flex-row">
-                <div className="flex-1 space-y-2">
-                  <div className="border-b border-slate-800 pb-1 text-base font-extrabold">
+              <div className="mt-6 flex flex-col justify-between gap-6 sm:flex-row print:flex-row">
+                <div className="flex-1">
+                  <div className="inline-block min-w-[210px] border-b border-slate-900 pb-1 text-base font-medium">
                     {recipient ? formatRecipientLine(recipient) : '（宛名未選択）'}
                   </div>
-                  {subject.trim() && (
-                    <div className="text-xs font-bold text-slate-800">
-                      件名：{subject.trim()}
-                    </div>
-                  )}
-                  <div className="pt-1 text-xs text-slate-700">
-                    下記のとおりご請求申しあげます。
+                  <div className="mt-4 space-y-2 text-xs text-slate-900">
+                    {subject.trim() && <div>件名：{subject.trim()}</div>}
+                    <div>下記のとおりご請求申しあげます。</div>
                   </div>
-                  <div className="mt-2 inline-flex items-baseline gap-4 border-b-2 border-slate-900 px-2 py-1">
-                    <span className="text-xs font-extrabold">ご請求金額</span>
-                    <span className="text-xl font-black">{formatYen(total)}</span>
+                  <div className="mt-5 flex max-w-[260px] items-baseline justify-between border-b border-slate-900 pb-1">
+                    <span className="text-sm font-medium">ご請求金額</span>
+                    <span className="text-base font-medium tabular-nums">
+                      {formatYen(total)}
+                    </span>
                   </div>
                 </div>
 
-                <div className="w-full text-xs leading-relaxed text-slate-800 sm:w-56 print:w-56">
-                  <div className="text-sm font-extrabold">
+                <div className="w-full pt-4 text-xs leading-relaxed text-slate-900 sm:w-56 sm:pt-8 print:w-56 print:pt-8">
+                  <div className="text-sm font-medium">
                     {sender?.name || '（請求元未選択）'}
                   </div>
                   {sender?.postalCode && <div>〒{sender.postalCode}</div>}
-                  {sender?.address && <div>{sender.address}</div>}
-                  {sender?.tel && <div>TEL: {sender.tel}</div>}
-                  {sender?.email && <div>mail: {sender.email}</div>}
+                  {sender?.address && (
+                    <div className="whitespace-pre-line">{sender.address}</div>
+                  )}
+                  {sender?.tel && <div className="mt-1">TEL: {sender.tel}</div>}
+                  {sender?.email && <div>mail:{sender.email}</div>}
                 </div>
               </div>
 
-              <table className="mt-6 w-full border-collapse text-xs">
+              <table className="mt-4 w-full border-collapse text-xs text-slate-900">
                 <thead>
-                  <tr className="border-y border-slate-800 bg-slate-100">
-                    <th className="px-2 py-2 text-left font-extrabold">内容・品名</th>
-                    <th className="w-14 px-2 py-2 text-right font-extrabold">単位</th>
-                    <th className="w-20 px-2 py-2 text-right font-extrabold">単価</th>
-                    <th className="w-24 px-2 py-2 text-right font-extrabold">金額</th>
+                  <tr>
+                    <th className="border border-slate-900 px-2 py-1.5 text-center font-medium">
+                      品名
+                    </th>
+                    <th className="w-14 border border-slate-900 px-2 py-1.5 text-center font-medium">
+                      数量
+                    </th>
+                    <th className="w-24 border border-slate-900 px-2 py-1.5 text-center font-medium">
+                      単価
+                    </th>
+                    <th className="w-24 border border-slate-900 px-2 py-1.5 text-center font-medium">
+                      金額
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
-                  {lines.map((line) => (
-                    <tr key={line.id} className="border-b border-slate-200">
-                      <td className="px-2 py-2 font-semibold">
-                        {line.name || ' '}
-                      </td>
-                      <td className="px-2 py-2 text-right tabular-nums">
-                        {line.unit}
-                      </td>
-                      <td className="px-2 py-2 text-right tabular-nums">
-                        {formatYen(line.unitPrice)}
-                      </td>
-                      <td className="px-2 py-2 text-right font-bold tabular-nums">
-                        {formatYen(line.amount)}
-                      </td>
-                    </tr>
-                  ))}
+                  {Array.from({ length: Math.max(9, lines.length) }).map((_, idx) => {
+                    const line = lines[idx];
+                    const hasContent = Boolean(
+                      line && (line.name.trim() || line.amount > 0 || line.unitPrice > 0)
+                    );
+                    return (
+                      <tr key={line?.id || `empty-${idx}`} className="h-7">
+                        <td className="border border-slate-900 px-2 py-1">
+                          {hasContent ? line.name : ''}
+                        </td>
+                        <td className="border border-slate-900 px-2 py-1 text-right tabular-nums">
+                          {hasContent ? line.unit : ''}
+                        </td>
+                        <td className="border border-slate-900 px-2 py-1 text-right tabular-nums">
+                          {hasContent
+                            ? Math.round(line.unitPrice).toLocaleString('ja-JP')
+                            : ''}
+                        </td>
+                        <td className="border border-slate-900 px-2 py-1 text-right tabular-nums">
+                          {hasContent
+                            ? Math.round(line.amount).toLocaleString('ja-JP')
+                            : ''}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  <tr className="h-7">
+                    <td colSpan={2} className="border-0" />
+                    <td className="border border-slate-900 px-2 py-1 text-left">
+                      小計
+                    </td>
+                    <td className="border border-slate-900 px-2 py-1 text-right tabular-nums">
+                      {Math.round(subtotal).toLocaleString('ja-JP')}
+                    </td>
+                  </tr>
+                  <tr className="h-7">
+                    <td colSpan={2} className="border-0" />
+                    <td className="border border-slate-900 px-2 py-1 text-left">
+                      合計
+                    </td>
+                    <td className="border border-slate-900 px-2 py-1 text-right tabular-nums">
+                      {Math.round(total).toLocaleString('ja-JP')}
+                    </td>
+                  </tr>
                 </tbody>
               </table>
 
-              <div className="mt-2 flex justify-end">
-                <div className="w-48 space-y-1 text-xs">
-                  <div className="flex justify-between border-b border-slate-200 px-2 py-1">
-                    <span className="font-bold text-slate-600">小計</span>
-                    <span className="font-bold tabular-nums">{formatYen(subtotal)}</span>
+              <div className="mt-4 space-y-2 text-xs leading-relaxed text-slate-900">
+                <div>【お振込先】</div>
+                <div>
+                  <div>
+                    {[bankName, branchName].filter(Boolean).join('　') || '-'}
                   </div>
-                  <div className="flex justify-between border-b-2 border-slate-900 bg-slate-100 px-2 py-1.5 text-sm font-black">
-                    <span>合計</span>
-                    <span className="tabular-nums">{formatYen(total)}</span>
+                  <div>
+                    {[accountType, accountNumber].filter(Boolean).join('　') || '-'}
                   </div>
+                  {accountHolder && <div>{accountHolder}</div>}
                 </div>
               </div>
 
-              <div className="mt-6 rounded-lg border border-slate-300 p-3 text-xs">
-                <div className="font-extrabold">【振込先】</div>
-                <div className="mt-1.5 grid grid-cols-[5.5rem_1fr] gap-y-1">
-                  <span className="text-slate-600">金融機関：</span>
-                  <span className="font-semibold">{bankName || '-'}</span>
-                  <span className="text-slate-600">支店名：</span>
-                  <span className="font-semibold">{branchName || '-'}</span>
-                  <span className="text-slate-600">口座種類：</span>
-                  <span className="font-semibold">{accountType}</span>
-                  <span className="text-slate-600">口座番号：</span>
-                  <span className="font-semibold tabular-nums">
-                    {accountNumber || '-'}
-                  </span>
-                  <span className="text-slate-600">口座名義：</span>
-                  <span className="font-semibold">{accountHolder || '-'}</span>
+              {remarks.trim() && (
+                <div className="mt-4 space-y-1 text-xs leading-relaxed text-slate-900">
+                  <div>【備考】</div>
+                  <div className="whitespace-pre-wrap">{remarks.trim()}</div>
                 </div>
-              </div>
-
-              <div className="mt-4 rounded-lg border border-slate-300 p-3 text-xs">
-                <div className="font-extrabold">【備考】</div>
-                <div className="mt-1 min-h-[2.5rem] whitespace-pre-wrap text-slate-700">
-                  {remarks.trim() || ' '}
-                </div>
-              </div>
+              )}
             </div>
           </section>
         </>

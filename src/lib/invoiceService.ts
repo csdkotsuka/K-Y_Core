@@ -2,6 +2,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   onSnapshot,
   orderBy,
   query,
@@ -9,10 +10,12 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from './firebase';
+import { SEED_INVOICE_PARTIES } from './invoiceSeedData';
 import type { InvoiceItemPreset, InvoiceParty } from '../types/invoice';
 
 const PARTIES_COLLECTION = 'invoiceParties';
 const ITEM_PRESETS_COLLECTION = 'invoiceItemPresets';
+const SEED_MARKER_DOC = 'invoiceSeed_v1';
 
 function stripUndefined(obj: object): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -92,4 +95,25 @@ export async function saveInvoiceItemPreset(
 export async function deleteInvoiceItemPreset(id: string): Promise<void> {
   if (!isFirebaseConfigured || !db) return;
   await deleteDoc(doc(db, ITEM_PRESETS_COLLECTION, id));
+}
+
+export async function seedInvoicePartiesIfNeeded(): Promise<void> {
+  if (!isFirebaseConfigured || !db) return;
+  const firestore = db;
+  try {
+    const markerRef = doc(firestore, 'settings', SEED_MARKER_DOC);
+    const markerSnap = await getDoc(markerRef);
+    if (markerSnap.exists()) return;
+
+    await Promise.all(
+      SEED_INVOICE_PARTIES.map((party) =>
+        setDoc(doc(firestore, PARTIES_COLLECTION, party.id), stripUndefined(party), {
+          merge: true,
+        })
+      )
+    );
+    await setDoc(markerRef, { seededAt: Date.now() });
+  } catch {
+    // 権限不足等の場合は次回再試行できるよう無視
+  }
 }
