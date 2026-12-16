@@ -1415,7 +1415,7 @@ export function App() {
 
   if (isFirebaseConfigured && !authReady) {
     return (
-      <div className="mx-auto flex min-h-dvh max-w-md items-center justify-center px-4">
+      <div className="mx-auto flex min-h-dvh max-w-sm items-center justify-center px-4">
         <div className="liquid-glass rounded-3xl px-6 py-5 text-base font-bold text-slate-700">
           認証状態を確認中...
         </div>
@@ -1428,7 +1428,7 @@ export function App() {
   }
 
   return (
-    <div className="mx-auto min-h-dvh max-w-md px-4 pb-[calc(9.5rem+env(safe-area-inset-bottom))] print:min-h-0 print:max-w-none print:p-0">
+    <div className="mx-auto min-h-dvh max-w-sm px-4 pb-[calc(9.5rem+env(safe-area-inset-bottom))] print:min-h-0 print:max-w-none print:p-0">
       {/* ヘッダー（ハンバーガーメニュー・固定ヘッダー） */}
       <header
         className={`sticky top-0 z-30 -mx-4 mb-4 flex items-center justify-between px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] transition-all duration-200 print:hidden ${
