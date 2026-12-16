@@ -71,6 +71,7 @@ export interface ReceiptScanResult {
 
 export type AppModuleId =
   | 'accounting'
+  | 'invoice'
   | 'todo'
   | 'wishlist'
   | 'shared_space'

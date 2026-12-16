@@ -8,6 +8,7 @@ import {
   CheckSquare,
   Compass,
   Copy,
+  FileText,
   FolderOpen,
   Heart,
   Images,
@@ -31,6 +32,8 @@ import { FloatingModal } from './components/FloatingModal';
 import { GuideBottomNav } from './components/GuideBottomNav';
 import { GuideView } from './components/GuideView';
 import { HomeView } from './components/HomeView';
+import { InvoiceBottomNav, type InvoiceTab } from './components/InvoiceBottomNav';
+import { InvoiceView } from './components/InvoiceView';
 import { LoginView } from './components/LoginView';
 import { MessagesBottomNav, type MessagesTab } from './components/MessagesBottomNav';
 import { MessagesView } from './components/MessagesView';
@@ -130,12 +133,22 @@ import type {
 } from './types/sharedSpace';
 import { createEmptyConsultingState } from './lib/consultingData';
 import { saveConsultingState, subscribeConsultingState } from './lib/consultingService';
+import {
+  deleteInvoiceItemPreset,
+  deleteInvoiceParty,
+  saveInvoiceItemPreset,
+  saveInvoiceParty,
+  subscribeInvoiceItemPresets,
+  subscribeInvoiceParties,
+} from './lib/invoiceService';
 import type { ConsultingStudioState, ConsultingTab } from './types/consulting';
+import type { InvoiceItemPreset, InvoiceParty } from './types/invoice';
 import type { TodoFilterStatus, TodoItem } from './types/todo';
 import type { WishlistFilterStatus, WishlistItem } from './types/wishlist';
 
 const MODULE_PATHS: Record<AppModuleId, string> = {
   accounting: '/',
+  invoice: '/invoice',
   todo: '/todo',
   wishlist: '/wishlist',
   shared_space: '/shared',
@@ -149,6 +162,7 @@ const MODULE_PATHS: Record<AppModuleId, string> = {
 
 function getModuleFromPathname(pathname: string): AppModuleId {
   const clean = pathname.replace(/\/+$/, '') || '/';
+  if (clean === '/invoice') return 'invoice';
   if (clean === '/todo') return 'todo';
   if (clean === '/wishlist') return 'wishlist';
   if (clean === '/shared') return 'shared_space';
@@ -313,6 +327,10 @@ export function App() {
   const [albumUploadOpen, setAlbumUploadOpen] = useState(false);
   const [albumTargetEvent, setAlbumTargetEvent] = useState<CalendarEvent | null>(null);
 
+  const [invoiceTab, setInvoiceTab] = useState<InvoiceTab>('editor');
+  const [invoiceParties, setInvoiceParties] = useState<InvoiceParty[]>([]);
+  const [invoiceItemPresets, setInvoiceItemPresets] = useState<InvoiceItemPreset[]>([]);
+
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [messagesTab, setMessagesTab] = useState<MessagesTab>('chat');
   const [consultingState, setConsultingState] = useState<ConsultingStudioState>(() =>
@@ -449,6 +467,12 @@ export function App() {
       setConsultingState(next);
       setConsultingSavingState('saved');
     });
+    const unsubscribeInvoiceParties = subscribeInvoiceParties((items) => {
+      setInvoiceParties(items);
+    });
+    const unsubscribeInvoicePresets = subscribeInvoiceItemPresets((items) => {
+      setInvoiceItemPresets(items);
+    });
     const unsubscribeMessages = subscribeMessages((items) => {
       const now = Date.now();
       const active: ChatMessage[] = [];
@@ -493,6 +517,8 @@ export function App() {
       if (unsubscribePhotos) unsubscribePhotos();
       if (unsubscribeActivity) unsubscribeActivity();
       if (unsubscribeConsulting) unsubscribeConsulting();
+      if (unsubscribeInvoiceParties) unsubscribeInvoiceParties();
+      if (unsubscribeInvoicePresets) unsubscribeInvoicePresets();
       if (unsubscribeMessages) unsubscribeMessages();
     };
   }, [authUser]);
@@ -1243,10 +1269,10 @@ export function App() {
   }
 
   return (
-    <div className="mx-auto min-h-dvh max-w-md px-4 pb-[calc(8rem+env(safe-area-inset-bottom))]">
+    <div className="mx-auto min-h-dvh max-w-md px-4 pb-[calc(8rem+env(safe-area-inset-bottom))] print:max-w-none print:p-0">
       {/* ヘッダー（ハンバーガーメニュー・固定ヘッダー） */}
       <header
-        className={`sticky top-0 z-30 -mx-4 mb-4 flex items-center justify-between px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] transition-all duration-200 ${
+        className={`sticky top-0 z-30 -mx-4 mb-4 flex items-center justify-between px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] transition-all duration-200 print:hidden ${
           isScrolled
             ? 'border-b border-white/75 bg-white/75 shadow-[0_8px_24px_-8px_rgba(15,23,42,0.16)] backdrop-blur-xl'
             : 'bg-transparent'
@@ -1487,6 +1513,17 @@ export function App() {
             savingState={consultingSavingState}
             onChangeState={handleChangeConsultingState}
           />
+        ) : activeModule === 'invoice' ? (
+          <InvoiceView
+            tab={invoiceTab}
+            parties={invoiceParties}
+            itemPresets={invoiceItemPresets}
+            onSaveParty={saveInvoiceParty}
+            onDeleteParty={deleteInvoiceParty}
+            onSaveItemPreset={saveInvoiceItemPreset}
+            onDeleteItemPreset={deleteInvoiceItemPreset}
+            onPrintPdf={() => window.print()}
+          />
         ) : activeModule === 'guide' ? (
           <GuideView
             activeCategory={guideCategory}
@@ -1503,6 +1540,14 @@ export function App() {
           activeTab={activeTab}
           onSelectTab={handleSelectTab}
           pendingCount={pendingCount}
+        />
+      )}
+
+      {activeModule === 'invoice' && (
+        <InvoiceBottomNav
+          tab={invoiceTab}
+          onChangeTab={setInvoiceTab}
+          onPrintPdf={() => window.print()}
         />
       )}
 
@@ -1824,8 +1869,10 @@ export function App() {
             const Icon =
               mod.id === 'accounting'
                 ? Calculator
-                : mod.id === 'todo'
-                  ? CheckSquare
+                : mod.id === 'invoice'
+                  ? FileText
+                  : mod.id === 'todo'
+                    ? CheckSquare
                   : mod.id === 'wishlist'
                     ? Heart
                     : mod.id === 'shared_space'

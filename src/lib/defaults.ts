@@ -8,6 +8,11 @@ export const APP_MODULES: AppModuleMeta[] = [
     subtitle: 'プール管理・確定申告・法人対応',
   },
   {
+    id: 'invoice',
+    name: '請求書',
+    subtitle: '宛先・明細管理・PDF出力',
+  },
+  {
     id: 'todo',
     name: 'ふたりToDo',
     subtitle: '共有タスク・買い物・やること',

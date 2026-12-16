@@ -1,0 +1,1052 @@
+import { useMemo, useState, type FormEvent } from 'react';
+import {
+  BookmarkPlus,
+  Building2,
+  Check,
+  Pencil,
+  Plus,
+  Printer,
+  Trash2,
+} from 'lucide-react';
+import { FloatingModal } from './FloatingModal';
+import type { InvoiceTab } from './InvoiceBottomNav';
+import type {
+  InvoiceHonorific,
+  InvoiceItemPreset,
+  InvoiceLineItem,
+  InvoiceParty,
+} from '../types/invoice';
+
+interface InvoiceViewProps {
+  tab: InvoiceTab;
+  parties: InvoiceParty[];
+  itemPresets: InvoiceItemPreset[];
+  onSaveParty: (party: InvoiceParty) => Promise<void>;
+  onDeleteParty: (id: string) => Promise<void>;
+  onSaveItemPreset: (preset: InvoiceItemPreset) => Promise<void>;
+  onDeleteItemPreset: (id: string) => Promise<void>;
+  onPrintPdf: () => void;
+}
+
+function getTodayYmd(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+    d.getDate()
+  ).padStart(2, '0')}`;
+}
+
+function formatJapaneseDate(ymd: string): string {
+  const m = ymd.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return ymd;
+  return `${Number(m[1])}年${Number(m[2])}月${Number(m[3])}日`;
+}
+
+function formatYen(amount: number): string {
+  return `¥${Math.round(amount).toLocaleString('ja-JP')}`;
+}
+
+function formatRecipientLine(party?: InvoiceParty | null): string {
+  if (!party) return '';
+  if (party.honorific === 'なし') return party.name;
+  const honorific = party.honorific || '様';
+  return `${party.name}　${honorific}`;
+}
+
+function createEmptyLine(): InvoiceLineItem {
+  return {
+    id: `line_${Date.now()}_${crypto.randomUUID().slice(0, 6)}`,
+    name: '',
+    unit: 1,
+    unitPrice: 0,
+    amount: 0,
+  };
+}
+
+export function InvoiceView({
+  tab,
+  parties,
+  itemPresets,
+  onSaveParty,
+  onDeleteParty,
+  onSaveItemPreset,
+  onDeleteItemPreset,
+  onPrintPdf,
+}: InvoiceViewProps) {
+  const [issueDate, setIssueDate] = useState(getTodayYmd);
+  const [subject, setSubject] = useState('活動行動費');
+  const [recipientId, setRecipientId] = useState('');
+  const [senderId, setSenderId] = useState('');
+  const [lines, setLines] = useState<InvoiceLineItem[]>(() => [createEmptyLine()]);
+  const [remarks, setRemarks] = useState('');
+
+  // 振込先（請求元選択時に自動反映・個別編集も可能）
+  const [bankName, setBankName] = useState('');
+  const [branchName, setBranchName] = useState('');
+  const [accountType, setAccountType] = useState<'普通' | '当座'>('普通');
+  const [accountNumber, setAccountNumber] = useState('');
+  const [accountHolder, setAccountHolder] = useState('');
+
+  const [savedLineIds, setSavedLineIds] = useState<Record<string, boolean>>({});
+
+  // 宛先・請求元（振込先含む）登録・編集モーダル
+  const [partyModalOpen, setPartyModalOpen] = useState(false);
+  const [editingParty, setEditingParty] = useState<InvoiceParty | null>(null);
+  const [partyAssignTarget, setPartyAssignTarget] = useState<
+    'recipient' | 'sender' | null
+  >(null);
+  const [pName, setPName] = useState('');
+  const [pHonorific, setPHonorific] = useState<InvoiceHonorific>('様');
+  const [pPostal, setPPostal] = useState('');
+  const [pAddress, setPAddress] = useState('');
+  const [pTel, setPTel] = useState('');
+  const [pEmail, setPEmail] = useState('');
+  const [pBankName, setPBankName] = useState('');
+  const [pBranchName, setPBranchName] = useState('');
+  const [pAccountType, setPAccountType] = useState<'普通' | '当座'>('普通');
+  const [pAccountNumber, setPAccountNumber] = useState('');
+  const [pAccountHolder, setPAccountHolder] = useState('');
+  const [savingParty, setSavingParty] = useState(false);
+
+  // 明細プリセット編集モーダル（登録リストタブ用）
+  const [presetModalOpen, setPresetModalOpen] = useState(false);
+  const [editingPreset, setEditingPreset] = useState<InvoiceItemPreset | null>(null);
+  const [prName, setPrName] = useState('');
+  const [prUnit, setPrUnit] = useState('1');
+  const [prUnitPrice, setPrUnitPrice] = useState('0');
+  const [savingPreset, setSavingPreset] = useState(false);
+
+  const recipient = useMemo(
+    () => parties.find((p) => p.id === recipientId) || null,
+    [parties, recipientId]
+  );
+
+  const sender = useMemo(
+    () => parties.find((p) => p.id === senderId) || null,
+    [parties, senderId]
+  );
+
+  const applySenderBankInfo = (party?: InvoiceParty | null) => {
+    if (!party) return;
+    setBankName(party.bankName || '');
+    setBranchName(party.branchName || '');
+    setAccountType(party.accountType || '普通');
+    setAccountNumber(party.accountNumber || '');
+    setAccountHolder(party.accountHolder || '');
+  };
+
+  const handleSelectSender = (id: string) => {
+    setSenderId(id);
+    const found = parties.find((p) => p.id === id);
+    if (found) {
+      applySenderBankInfo(found);
+    }
+  };
+
+  const subtotal = useMemo(
+    () => lines.reduce((sum, item) => sum + (Number(item.amount) || 0), 0),
+    [lines]
+  );
+  const total = subtotal;
+
+  const updateLine = (id: string, patch: Partial<InvoiceLineItem>) => {
+    setLines((prev) =>
+      prev.map((line) => {
+        if (line.id !== id) return line;
+        const next = { ...line, ...patch };
+        if ('unit' in patch || 'unitPrice' in patch) {
+          if (!('amount' in patch)) {
+            next.amount = Math.round((next.unit || 0) * (next.unitPrice || 0));
+          }
+        }
+        return next;
+      })
+    );
+  };
+
+  const handleSelectPresetForLine = (lineId: string, presetId: string) => {
+    if (!presetId) {
+      updateLine(lineId, { presetId: undefined });
+      return;
+    }
+    const preset = itemPresets.find((p) => p.id === presetId);
+    if (!preset) return;
+    updateLine(lineId, {
+      presetId: preset.id,
+      name: preset.name,
+      unit: preset.unit,
+      unitPrice: preset.unitPrice,
+      amount: Math.round(preset.unit * preset.unitPrice),
+    });
+  };
+
+  const handleSaveLineAsPreset = async (line: InvoiceLineItem) => {
+    if (!line.name.trim()) return;
+    const now = Date.now();
+    const existing = line.presetId
+      ? itemPresets.find((p) => p.id === line.presetId)
+      : undefined;
+    const preset: InvoiceItemPreset = {
+      id: existing?.id || `inv_item_${now}_${crypto.randomUUID().slice(0, 6)}`,
+      name: line.name.trim(),
+      unit: Number(line.unit) || 1,
+      unitPrice: Number(line.unitPrice) || Number(line.amount) || 0,
+      createdAt: existing?.createdAt || now,
+      updatedAt: now,
+    };
+    await onSaveItemPreset(preset);
+    updateLine(line.id, { presetId: preset.id });
+    setSavedLineIds((prev) => ({ ...prev, [line.id]: true }));
+    setTimeout(() => {
+      setSavedLineIds((prev) => ({ ...prev, [line.id]: false }));
+    }, 1800);
+  };
+
+  const openPartyModal = (
+    party: InvoiceParty | null,
+    assignTarget: 'recipient' | 'sender' | null = null
+  ) => {
+    setEditingParty(party);
+    setPartyAssignTarget(assignTarget);
+    setPName(party?.name || '');
+    setPHonorific(party?.honorific || '様');
+    setPPostal(party?.postalCode || '');
+    setPAddress(party?.address || '');
+    setPTel(party?.tel || '');
+    setPEmail(party?.email || '');
+    setPBankName(party?.bankName || '');
+    setPBranchName(party?.branchName || '');
+    setPAccountType(party?.accountType || '普通');
+    setPAccountNumber(party?.accountNumber || '');
+    setPAccountHolder(party?.accountHolder || '');
+    setPartyModalOpen(true);
+  };
+
+  const handleSubmitParty = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!pName.trim() || savingParty) return;
+    setSavingParty(true);
+    try {
+      const now = Date.now();
+      const party: InvoiceParty = {
+        id: editingParty?.id || `inv_party_${now}_${crypto.randomUUID().slice(0, 6)}`,
+        name: pName.trim(),
+        honorific: pHonorific,
+        postalCode: pPostal.trim() || undefined,
+        address: pAddress.trim() || undefined,
+        tel: pTel.trim() || undefined,
+        email: pEmail.trim() || undefined,
+        bankName: pBankName.trim() || undefined,
+        branchName: pBranchName.trim() || undefined,
+        accountType: pBankName.trim() ? pAccountType : undefined,
+        accountNumber: pAccountNumber.trim() || undefined,
+        accountHolder: pAccountHolder.trim() || undefined,
+        createdAt: editingParty?.createdAt || now,
+        updatedAt: now,
+      };
+      await onSaveParty(party);
+      if (partyAssignTarget === 'recipient') {
+        setRecipientId(party.id);
+      } else if (partyAssignTarget === 'sender') {
+        setSenderId(party.id);
+        applySenderBankInfo(party);
+      } else if (party.id === senderId) {
+        applySenderBankInfo(party);
+      }
+      setPartyModalOpen(false);
+    } finally {
+      setSavingParty(false);
+    }
+  };
+
+  const openPresetModal = (preset: InvoiceItemPreset | null) => {
+    setEditingPreset(preset);
+    setPrName(preset?.name || '');
+    setPrUnit(String(preset?.unit ?? 1));
+    setPrUnitPrice(String(preset?.unitPrice ?? 0));
+    setPresetModalOpen(true);
+  };
+
+  const handleSubmitPreset = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!prName.trim() || savingPreset) return;
+    setSavingPreset(true);
+    try {
+      const now = Date.now();
+      const preset: InvoiceItemPreset = {
+        id:
+          editingPreset?.id ||
+          `inv_item_${now}_${crypto.randomUUID().slice(0, 6)}`,
+        name: prName.trim(),
+        unit: Number(prUnit) || 1,
+        unitPrice: Number(prUnitPrice) || 0,
+        createdAt: editingPreset?.createdAt || now,
+        updatedAt: now,
+      };
+      await onSaveItemPreset(preset);
+      setPresetModalOpen(false);
+    } finally {
+      setSavingPreset(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      {tab === 'editor' ? (
+        <>
+          {/* 入力フォーム（印刷時は非表示） */}
+          <div className="space-y-4 print:hidden">
+            {/* 基本情報：日付・件名 */}
+            <section className="liquid-glass rounded-3xl p-4 space-y-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-extrabold text-slate-600">
+                    日付（自動入力）
+                  </label>
+                  <input
+                    type="date"
+                    value={issueDate}
+                    onChange={(e) => setIssueDate(e.target.value)}
+                    className="w-full min-w-0 max-w-full appearance-none rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-base font-bold text-slate-900 outline-none focus:border-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-extrabold text-slate-600">
+                    件名
+                  </label>
+                  <input
+                    type="text"
+                    value={subject}
+                    onChange={(e) => setSubject(e.target.value)}
+                    placeholder="例：活動行動費"
+                    className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-base font-bold text-slate-900 outline-none focus:border-slate-900"
+                  />
+                </div>
+              </div>
+            </section>
+
+            {/* 宛名・請求元（同じコレクションから選択） */}
+            <section className="liquid-glass rounded-3xl p-4 space-y-3">
+              <div>
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="text-xs font-extrabold text-slate-600">
+                    宛名（請求先）
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => openPartyModal(null, 'recipient')}
+                    className="inline-flex items-center gap-1 rounded-full bg-slate-900/10 px-2.5 py-1 text-xs font-extrabold text-slate-800"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    新規登録
+                  </button>
+                </div>
+                <select
+                  value={recipientId}
+                  onChange={(e) => setRecipientId(e.target.value)}
+                  className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-base font-bold text-slate-900 outline-none focus:border-slate-900"
+                >
+                  <option value="">選択してください...</option>
+                  {parties.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                      {p.honorific && p.honorific !== 'なし' ? `（${p.honorific}）` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="text-xs font-extrabold text-slate-600">
+                    請求元（振込先も連動）
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => openPartyModal(null, 'sender')}
+                    className="inline-flex items-center gap-1 rounded-full bg-slate-900/10 px-2.5 py-1 text-xs font-extrabold text-slate-800"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    新規登録
+                  </button>
+                </div>
+                <select
+                  value={senderId}
+                  onChange={(e) => handleSelectSender(e.target.value)}
+                  className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-base font-bold text-slate-900 outline-none focus:border-slate-900"
+                >
+                  <option value="">選択してください...</option>
+                  {parties.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                      {p.bankName ? `（${p.bankName}）` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </section>
+
+            {/* 明細 */}
+            <section className="liquid-glass rounded-3xl p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-extrabold text-slate-800">明細</h2>
+                <button
+                  type="button"
+                  onClick={() => setLines((prev) => [...prev, createEmptyLine()])}
+                  className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-3 py-1.5 text-xs font-extrabold text-white transition active:scale-95"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  明細を追加
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                {lines.map((line, idx) => (
+                  <div
+                    key={line.id}
+                    className="rounded-2xl border border-slate-200/80 bg-white/80 p-3 space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold text-slate-500">
+                        明細 #{idx + 1}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={!line.name.trim()}
+                          onClick={() => void handleSaveLineAsPreset(line)}
+                          className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2.5 py-1 text-[11px] font-extrabold text-sky-900 disabled:opacity-40"
+                        >
+                          {savedLineIds[line.id] ? (
+                            <>
+                              <Check className="h-3 w-3" />
+                              保存済み
+                            </>
+                          ) : (
+                            <>
+                              <BookmarkPlus className="h-3 w-3" />
+                              次回用に保存
+                            </>
+                          )}
+                        </button>
+                        {lines.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setLines((prev) => prev.filter((l) => l.id !== line.id))
+                            }
+                            aria-label="明細を削除"
+                            className="rounded-full p-1 text-rose-600 hover:bg-rose-50"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {itemPresets.length > 0 && (
+                      <select
+                        value={line.presetId || ''}
+                        onChange={(e) =>
+                          handleSelectPresetForLine(line.id, e.target.value)
+                        }
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-800 outline-none focus:border-slate-900"
+                      >
+                        <option value="">登録済み明細から選ぶ（任意）</option>
+                        {itemPresets.map((pr) => (
+                          <option key={pr.id} value={pr.id}>
+                            {pr.name}（{formatYen(pr.unit * pr.unitPrice)}）
+                          </option>
+                        ))}
+                      </select>
+                    )}
+
+                    <input
+                      type="text"
+                      value={line.name}
+                      onChange={(e) => updateLine(line.id, { name: e.target.value })}
+                      placeholder="内容・品名（例：活動行動費（大留奈津子））"
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
+                    />
+
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <label className="mb-0.5 block text-[11px] font-bold text-slate-500">
+                          単位
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          value={line.unit}
+                          onChange={(e) =>
+                            updateLine(line.id, { unit: Number(e.target.value) || 0 })
+                          }
+                          className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-right text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-0.5 block text-[11px] font-bold text-slate-500">
+                          単価
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={line.unitPrice}
+                          onChange={(e) =>
+                            updateLine(line.id, {
+                              unitPrice: Number(e.target.value) || 0,
+                            })
+                          }
+                          className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-right text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-0.5 block text-[11px] font-bold text-slate-500">
+                          金額（変更可）
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={line.amount}
+                          onChange={(e) =>
+                            updateLine(line.id, {
+                              amount: Number(e.target.value) || 0,
+                            })
+                          }
+                          className="w-full rounded-xl border border-slate-200 bg-sky-50/70 px-2.5 py-2 text-right text-sm font-extrabold text-slate-900 outline-none focus:border-slate-900"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="rounded-2xl bg-slate-900/5 px-4 py-3 space-y-1">
+                <div className="flex items-center justify-between text-sm font-bold text-slate-600">
+                  <span>小計</span>
+                  <span>{formatYen(subtotal)}</span>
+                </div>
+                <div className="flex items-center justify-between text-lg font-black text-slate-900">
+                  <span>合計</span>
+                  <span>{formatYen(total)}</span>
+                </div>
+              </div>
+            </section>
+
+            {/* 振込先 */}
+            <section className="liquid-glass rounded-3xl p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-extrabold text-slate-800">振込先</h2>
+                <span className="text-[11px] font-bold text-slate-500">
+                  請求元と連動（編集可）
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={bankName}
+                  onChange={(e) => setBankName(e.target.value)}
+                  placeholder="金融機関（例：楽天銀行）"
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
+                />
+                <input
+                  type="text"
+                  value={branchName}
+                  onChange={(e) => setBranchName(e.target.value)}
+                  placeholder="支店名（例：アリア支店）"
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
+                />
+                <select
+                  value={accountType}
+                  onChange={(e) =>
+                    setAccountType(e.target.value as '普通' | '当座')
+                  }
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
+                >
+                  <option value="普通">普通</option>
+                  <option value="当座">当座</option>
+                </select>
+                <input
+                  type="text"
+                  value={accountNumber}
+                  onChange={(e) => setAccountNumber(e.target.value)}
+                  placeholder="口座番号"
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
+                />
+              </div>
+              <input
+                type="text"
+                value={accountHolder}
+                onChange={(e) => setAccountHolder(e.target.value)}
+                placeholder="口座名義（例：モチヅキマミ）"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
+              />
+            </section>
+
+            {/* 備考 */}
+            <section className="liquid-glass rounded-3xl p-4 space-y-2">
+              <label className="block text-sm font-extrabold text-slate-800">
+                備考
+              </label>
+              <textarea
+                rows={3}
+                value={remarks}
+                onChange={(e) => setRemarks(e.target.value)}
+                placeholder="お振込期日や補足事項など..."
+                className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+              />
+            </section>
+
+            <button
+              type="button"
+              onClick={onPrintPdf}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 px-5 py-4 text-base font-extrabold text-white shadow-lg transition active:scale-[0.99]"
+            >
+              <Printer className="h-5 w-5" />
+              PDF出力（印刷 / 保存）
+            </button>
+          </div>
+
+          {/* 請求書プレビュー兼PDF印刷シート */}
+          <section className="space-y-2">
+            <div className="text-xs font-extrabold text-slate-500 print:hidden">
+              PDFプレビュー
+            </div>
+            <div
+              id="invoice-print-sheet"
+              className="rounded-2xl border border-slate-300 bg-white p-5 text-slate-900 shadow-sm sm:p-8 print:rounded-none print:border-0 print:p-0 print:shadow-none"
+            >
+              <h2 className="border-b-2 border-slate-900 pb-2 text-center text-2xl font-black tracking-[0.5em]">
+                請求書
+              </h2>
+
+              <div className="mt-3 text-right text-xs font-bold text-slate-700">
+                発行日：{formatJapaneseDate(issueDate)}
+              </div>
+
+              <div className="mt-4 flex flex-col justify-between gap-4 sm:flex-row print:flex-row">
+                <div className="flex-1 space-y-2">
+                  <div className="border-b border-slate-800 pb-1 text-base font-extrabold">
+                    {recipient ? formatRecipientLine(recipient) : '（宛名未選択）'}
+                  </div>
+                  {subject.trim() && (
+                    <div className="text-xs font-bold text-slate-800">
+                      件名：{subject.trim()}
+                    </div>
+                  )}
+                  <div className="pt-1 text-xs text-slate-700">
+                    下記のとおりご請求申しあげます。
+                  </div>
+                  <div className="mt-2 inline-flex items-baseline gap-4 border-b-2 border-slate-900 px-2 py-1">
+                    <span className="text-xs font-extrabold">ご請求金額</span>
+                    <span className="text-xl font-black">{formatYen(total)}</span>
+                  </div>
+                </div>
+
+                <div className="w-full text-xs leading-relaxed text-slate-800 sm:w-56 print:w-56">
+                  <div className="text-sm font-extrabold">
+                    {sender?.name || '（請求元未選択）'}
+                  </div>
+                  {sender?.postalCode && <div>〒{sender.postalCode}</div>}
+                  {sender?.address && <div>{sender.address}</div>}
+                  {sender?.tel && <div>TEL: {sender.tel}</div>}
+                  {sender?.email && <div>mail: {sender.email}</div>}
+                </div>
+              </div>
+
+              <table className="mt-6 w-full border-collapse text-xs">
+                <thead>
+                  <tr className="border-y border-slate-800 bg-slate-100">
+                    <th className="px-2 py-2 text-left font-extrabold">内容・品名</th>
+                    <th className="w-14 px-2 py-2 text-right font-extrabold">単位</th>
+                    <th className="w-20 px-2 py-2 text-right font-extrabold">単価</th>
+                    <th className="w-24 px-2 py-2 text-right font-extrabold">金額</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {lines.map((line) => (
+                    <tr key={line.id} className="border-b border-slate-200">
+                      <td className="px-2 py-2 font-semibold">
+                        {line.name || ' '}
+                      </td>
+                      <td className="px-2 py-2 text-right tabular-nums">
+                        {line.unit}
+                      </td>
+                      <td className="px-2 py-2 text-right tabular-nums">
+                        {formatYen(line.unitPrice)}
+                      </td>
+                      <td className="px-2 py-2 text-right font-bold tabular-nums">
+                        {formatYen(line.amount)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              <div className="mt-2 flex justify-end">
+                <div className="w-48 space-y-1 text-xs">
+                  <div className="flex justify-between border-b border-slate-200 px-2 py-1">
+                    <span className="font-bold text-slate-600">小計</span>
+                    <span className="font-bold tabular-nums">{formatYen(subtotal)}</span>
+                  </div>
+                  <div className="flex justify-between border-b-2 border-slate-900 bg-slate-100 px-2 py-1.5 text-sm font-black">
+                    <span>合計</span>
+                    <span className="tabular-nums">{formatYen(total)}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-6 rounded-lg border border-slate-300 p-3 text-xs">
+                <div className="font-extrabold">【振込先】</div>
+                <div className="mt-1.5 grid grid-cols-[5.5rem_1fr] gap-y-1">
+                  <span className="text-slate-600">金融機関：</span>
+                  <span className="font-semibold">{bankName || '-'}</span>
+                  <span className="text-slate-600">支店名：</span>
+                  <span className="font-semibold">{branchName || '-'}</span>
+                  <span className="text-slate-600">口座種類：</span>
+                  <span className="font-semibold">{accountType}</span>
+                  <span className="text-slate-600">口座番号：</span>
+                  <span className="font-semibold tabular-nums">
+                    {accountNumber || '-'}
+                  </span>
+                  <span className="text-slate-600">口座名義：</span>
+                  <span className="font-semibold">{accountHolder || '-'}</span>
+                </div>
+              </div>
+
+              <div className="mt-4 rounded-lg border border-slate-300 p-3 text-xs">
+                <div className="font-extrabold">【備考】</div>
+                <div className="mt-1 min-h-[2.5rem] whitespace-pre-wrap text-slate-700">
+                  {remarks.trim() || ' '}
+                </div>
+              </div>
+            </div>
+          </section>
+        </>
+      ) : (
+        /* 登録リストタブ：宛先・請求元・振込先 と 明細プリセットの管理 */
+        <div className="space-y-4">
+          <section className="liquid-glass rounded-3xl p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Building2 className="h-4 w-4 text-slate-700" />
+                <h2 className="text-base font-extrabold text-slate-900">
+                  宛名・請求元・振込先（{parties.length}）
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => openPartyModal(null, null)}
+                className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-3 py-1.5 text-xs font-extrabold text-white"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                追加
+              </button>
+            </div>
+
+            {parties.length === 0 ? (
+              <p className="py-4 text-center text-sm font-semibold text-slate-500">
+                まだ登録がありません
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {parties.map((p) => (
+                  <li
+                    key={p.id}
+                    className="flex items-start justify-between gap-2 rounded-2xl bg-white/80 p-3"
+                  >
+                    <div className="min-w-0 text-xs">
+                      <div className="text-sm font-extrabold text-slate-900">
+                        {p.name}
+                        {p.honorific && p.honorific !== 'なし'
+                          ? `（${p.honorific}）`
+                          : ''}
+                      </div>
+                      {p.address && (
+                        <div className="text-slate-600">
+                          {p.postalCode ? `〒${p.postalCode} ` : ''}
+                          {p.address}
+                        </div>
+                      )}
+                      {p.bankName && (
+                        <div className="mt-0.5 font-semibold text-sky-800">
+                          振込先: {p.bankName} {p.branchName} {p.accountType}{' '}
+                          {p.accountNumber} {p.accountHolder}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openPartyModal(p, null)}
+                        aria-label="編集"
+                        className="rounded-xl p-2 text-slate-600 hover:bg-slate-100"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void onDeleteParty(p.id)}
+                        aria-label="削除"
+                        className="rounded-xl p-2 text-rose-600 hover:bg-rose-50"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="liquid-glass rounded-3xl p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-extrabold text-slate-900">
+                明細プリセット（{itemPresets.length}）
+              </h2>
+              <button
+                type="button"
+                onClick={() => openPresetModal(null)}
+                className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-3 py-1.5 text-xs font-extrabold text-white"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                追加
+              </button>
+            </div>
+
+            {itemPresets.length === 0 ? (
+              <p className="py-4 text-center text-sm font-semibold text-slate-500">
+                まだ登録がありません
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {itemPresets.map((pr) => (
+                  <li
+                    key={pr.id}
+                    className="flex items-center justify-between gap-2 rounded-2xl bg-white/80 p-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-extrabold text-slate-900">
+                        {pr.name}
+                      </div>
+                      <div className="text-xs font-semibold text-slate-500">
+                        単位 {pr.unit} × {formatYen(pr.unitPrice)} ＝{' '}
+                        <span className="font-extrabold text-slate-800">
+                          {formatYen(pr.unit * pr.unitPrice)}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openPresetModal(pr)}
+                        aria-label="編集"
+                        className="rounded-xl p-2 text-slate-600 hover:bg-slate-100"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void onDeleteItemPreset(pr.id)}
+                        aria-label="削除"
+                        className="rounded-xl p-2 text-rose-600 hover:bg-rose-50"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* 宛名・請求元・振込先 登録・編集モーダル */}
+      <FloatingModal
+        open={partyModalOpen}
+        onClose={() => setPartyModalOpen(false)}
+        title={editingParty ? '宛先・請求元を編集' : '宛先・請求元を登録'}
+      >
+        <form onSubmit={handleSubmitParty} className="space-y-3">
+          <div className="grid grid-cols-[1fr_5.5rem] gap-2">
+            <div>
+              <label className="mb-1 block text-xs font-extrabold text-slate-600">
+                名称・氏名
+              </label>
+              <input
+                type="text"
+                required
+                value={pName}
+                onChange={(e) => setPName(e.target.value)}
+                placeholder="例：望月真美 / 株式会社〇〇"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-extrabold text-slate-600">
+                敬称
+              </label>
+              <select
+                value={pHonorific}
+                onChange={(e) =>
+                  setPHonorific(e.target.value as InvoiceHonorific)
+                }
+                className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
+              >
+                <option value="様">様</option>
+                <option value="御中">御中</option>
+                <option value="なし">なし</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="text"
+              value={pPostal}
+              onChange={(e) => setPPostal(e.target.value)}
+              placeholder="郵便番号（例：794-0823）"
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+            />
+            <input
+              type="text"
+              value={pTel}
+              onChange={(e) => setPTel(e.target.value)}
+              placeholder="TEL"
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+            />
+          </div>
+          <input
+            type="text"
+            value={pAddress}
+            onChange={(e) => setPAddress(e.target.value)}
+            placeholder="住所"
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+          />
+          <input
+            type="email"
+            value={pEmail}
+            onChange={(e) => setPEmail(e.target.value)}
+            placeholder="メールアドレス（任意）"
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+          />
+
+          <div className="border-t border-slate-200 pt-2">
+            <div className="mb-1.5 text-xs font-extrabold text-slate-600">
+              紐づく振込先（請求元として使う場合）
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={pBankName}
+                onChange={(e) => setPBankName(e.target.value)}
+                placeholder="金融機関"
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+              />
+              <input
+                type="text"
+                value={pBranchName}
+                onChange={(e) => setPBranchName(e.target.value)}
+                placeholder="支店名"
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+              />
+              <select
+                value={pAccountType}
+                onChange={(e) =>
+                  setPAccountType(e.target.value as '普通' | '当座')
+                }
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+              >
+                <option value="普通">普通</option>
+                <option value="当座">当座</option>
+              </select>
+              <input
+                type="text"
+                value={pAccountNumber}
+                onChange={(e) => setPAccountNumber(e.target.value)}
+                placeholder="口座番号"
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+              />
+            </div>
+            <input
+              type="text"
+              value={pAccountHolder}
+              onChange={(e) => setPAccountHolder(e.target.value)}
+              placeholder="口座名義（カナ）"
+              className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={savingParty}
+            className="w-full rounded-2xl bg-slate-900 px-4 py-3.5 text-base font-extrabold text-white disabled:opacity-50"
+          >
+            {savingParty ? '保存中...' : '保存する'}
+          </button>
+        </form>
+      </FloatingModal>
+
+      {/* 明細プリセット編集モーダル */}
+      <FloatingModal
+        open={presetModalOpen}
+        onClose={() => setPresetModalOpen(false)}
+        title={editingPreset ? '明細プリセットを編集' : '明細プリセットを追加'}
+      >
+        <form onSubmit={handleSubmitPreset} className="space-y-3">
+          <div>
+            <label className="mb-1 block text-xs font-extrabold text-slate-600">
+              内容・品名
+            </label>
+            <input
+              type="text"
+              required
+              value={prName}
+              onChange={(e) => setPrName(e.target.value)}
+              placeholder="例：活動行動費（大留奈津子）"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="mb-1 block text-xs font-extrabold text-slate-600">
+                単位
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                value={prUnit}
+                onChange={(e) => setPrUnit(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-right text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-extrabold text-slate-600">
+                単価
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={prUnitPrice}
+                onChange={(e) => setPrUnitPrice(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-right text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
+              />
+            </div>
+          </div>
+          <button
+            type="submit"
+            disabled={savingPreset}
+            className="w-full rounded-2xl bg-slate-900 px-4 py-3.5 text-base font-extrabold text-white disabled:opacity-50"
+          >
+            {savingPreset ? '保存中...' : '保存する'}
+          </button>
+        </form>
+      </FloatingModal>
+    </div>
+  );
+}

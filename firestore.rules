@@ -52,6 +52,14 @@ service cloud.firestore {
       allow read, write: if isAllowedUser();
     }
 
+    match /invoiceParties/{docId} {
+      allow read, write: if isAllowedUser();
+    }
+
+    match /invoiceItemPresets/{docId} {
+      allow read, write: if isAllowedUser();
+    }
+
     // その他すべてのコレクションはデフォルト拒否
     match /{document=**} {
       allow read, write: if false;
