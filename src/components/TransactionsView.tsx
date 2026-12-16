@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle2, ChevronLeft, ChevronRight, Receipt, Trash2 } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, ChevronRight, Pencil, Receipt, Trash2 } from 'lucide-react';
 import { FloatingModal } from './FloatingModal';
 import { OWNER_LABELS, SOURCE_LABELS } from '../lib/defaults';
 import type { AccountingSettings, OwnerType, TransactionRecord } from '../types/accounting';
@@ -14,6 +14,7 @@ interface TransactionsViewProps {
   settings: AccountingSettings;
   filter: TransactionFilter;
   onChangeFilter: (f: TransactionFilter) => void;
+  onEditRecord: (record: TransactionRecord) => void;
   onConfirmRecord: (id: string) => Promise<void>;
   onVoidRecord: (id: string) => Promise<void>;
 }
@@ -28,6 +29,7 @@ export function TransactionsView({
   settings,
   filter,
   onChangeFilter,
+  onEditRecord,
   onConfirmRecord,
   onVoidRecord,
 }: TransactionsViewProps) {
@@ -213,6 +215,19 @@ export function TransactionsView({
             )}
 
             <div className="flex flex-col gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const target = selected;
+                  setSelected(null);
+                  onEditRecord(target);
+                }}
+                className="flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 text-base font-extrabold text-white active:scale-[0.98]"
+              >
+                <Pencil className="h-5 w-5" />
+                この明細を編集する
+              </button>
+
               {selected.status === 'pending' && (
                 <button
                   type="button"
@@ -220,7 +235,7 @@ export function TransactionsView({
                     await onConfirmRecord(selected.id);
                     setSelected(null);
                   }}
-                  className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 text-lg font-extrabold text-white active:scale-[0.98]"
+                  className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 text-lg font-extrabold text-white active:scale-[0.98]"
                 >
                   <CheckCircle2 className="h-6 w-6" />
                   この仕訳を確定する

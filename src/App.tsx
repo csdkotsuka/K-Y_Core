@@ -271,6 +271,7 @@ export function App() {
 
   const [activeTab, setActiveTab] = useState<AccountingTab>('home');
   const [scanOpen, setScanOpen] = useState(false);
+  const [editingRecord, setEditingRecord] = useState<TransactionRecord | null>(null);
   const [listFilter, setListFilter] = useState<TransactionFilter>('all');
 
   const now = new Date();
@@ -705,6 +706,27 @@ export function App() {
     }
   };
 
+  const handleUpdateRecord = async (record: TransactionRecord, receiptFile?: File) => {
+    let finalRecord = record;
+    if (receiptFile && isFirebaseConfigured) {
+      const uploaded = await uploadReceiptImage(receiptFile, record.id);
+      if (uploaded) {
+        finalRecord = {
+          ...record,
+          receiptUrl: uploaded.url,
+          receiptPath: uploaded.path,
+        };
+      }
+    }
+    await saveTransaction(finalRecord);
+    if (authUser) {
+      void recordModuleActivity('accounting', authUser.uid);
+    }
+    setRecords((prev) =>
+      prev.map((r) => (r.id === finalRecord.id ? finalRecord : r))
+    );
+  };
+
   const handleConfirmRecord = async (id: string) => {
     await updateTransaction(id, { status: 'confirmed' });
     setRecords((prev) =>
@@ -726,6 +748,7 @@ export function App() {
 
   const handleSelectTab = (tab: AccountingTab) => {
     if (tab === 'scan') {
+      setEditingRecord(null);
       setScanOpen(true);
       return;
     }
@@ -1375,7 +1398,10 @@ export function App() {
                 onNextMonth={handleNextMonth}
                 records={monthRecords}
                 mode={settings.mode}
-                onOpenScan={() => setScanOpen(true)}
+                onOpenScan={() => {
+                  setEditingRecord(null);
+                  setScanOpen(true);
+                }}
                 onOpenPendingList={() => {
                   setListFilter('pending');
                   setActiveTab('list');
@@ -1392,6 +1418,10 @@ export function App() {
                 settings={settings}
                 filter={listFilter}
                 onChangeFilter={setListFilter}
+                onEditRecord={(rec) => {
+                  setEditingRecord(rec);
+                  setScanOpen(true);
+                }}
                 onConfirmRecord={handleConfirmRecord}
                 onVoidRecord={handleVoidRecord}
               />
@@ -1853,9 +1883,14 @@ export function App() {
       {/* レシートスキャンモーダル */}
       <ScanModal
         open={scanOpen}
-        onClose={() => setScanOpen(false)}
+        initialRecord={editingRecord}
+        onClose={() => {
+          setScanOpen(false);
+          setEditingRecord(null);
+        }}
         settings={settings}
         onSave={handleSaveRecord}
+        onUpdate={handleUpdateRecord}
       />
 
       {/* ハンバーガーメニュー（機能切替ドロワー：ESC・背景クリックで閉じる） */}

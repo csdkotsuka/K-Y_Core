@@ -13,12 +13,21 @@ import type {
 
 interface ScanModalProps {
   open: boolean;
+  initialRecord?: TransactionRecord | null;
   onClose: () => void;
   settings: AccountingSettings;
   onSave: (record: TransactionRecord, receiptFile?: File) => Promise<void>;
+  onUpdate?: (record: TransactionRecord, receiptFile?: File) => Promise<void>;
 }
 
-export function ScanModal({ open, onClose, settings, onSave }: ScanModalProps) {
+export function ScanModal({
+  open,
+  initialRecord,
+  onClose,
+  settings,
+  onSave,
+  onUpdate,
+}: ScanModalProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [scanning, setScanning] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -28,7 +37,7 @@ export function ScanModal({ open, onClose, settings, onSave }: ScanModalProps) {
 
   const today = new Date().toISOString().slice(0, 10);
   const [date, setDate] = useState(today);
-  const [type, setType] = useState<TransactionType>('expense');
+  const [type, setType] = useState<TransactionType>('income');
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
   const [taxRate, setTaxRate] = useState<number>(
@@ -36,7 +45,7 @@ export function ScanModal({ open, onClose, settings, onSave }: ScanModalProps) {
   );
   const [isQualifiedInvoice, setIsQualifiedInvoice] = useState(true);
   const [categoryId, setCategoryId] = useState(
-    settings.categories.find((c) => c.type === 'expense')?.id ?? ''
+    settings.categories.find((c) => c.type === 'income')?.id ?? ''
   );
   const [owner, setOwner] = useState<OwnerType>('shared');
   const [paymentSource, setPaymentSource] = useState<PaymentSource>('shared_pool');
@@ -46,20 +55,35 @@ export function ScanModal({ open, onClose, settings, onSave }: ScanModalProps) {
   useEffect(() => {
     if (!open) return;
     setErrorMsg(null);
-    setPreviewUrl(null);
     setReceiptFile(undefined);
-    setDate(new Date().toISOString().slice(0, 10));
-    setType('expense');
-    setTitle('');
-    setAmount('');
-    setTaxRate(settings.taxRates.find((t) => t.isDefault)?.rate ?? 10);
-    setIsQualifiedInvoice(true);
-    setCategoryId(settings.categories.find((c) => c.type === 'expense')?.id ?? '');
-    setOwner('shared');
-    setPaymentSource('shared_pool');
-    setMemo('');
-    setAiConfidence(undefined);
-  }, [open, settings]);
+    if (initialRecord) {
+      setPreviewUrl(initialRecord.receiptUrl || null);
+      setDate(initialRecord.date);
+      setType(initialRecord.type);
+      setTitle(initialRecord.title);
+      setAmount(String(initialRecord.amount));
+      setTaxRate(initialRecord.taxRate);
+      setIsQualifiedInvoice(initialRecord.isQualifiedInvoice);
+      setCategoryId(initialRecord.categoryId);
+      setOwner(initialRecord.owner);
+      setPaymentSource(initialRecord.paymentSource);
+      setMemo(initialRecord.memo || '');
+      setAiConfidence(initialRecord.aiConfidence);
+    } else {
+      setPreviewUrl(null);
+      setDate(new Date().toISOString().slice(0, 10));
+      setType('income');
+      setTitle('');
+      setAmount('');
+      setTaxRate(settings.taxRates.find((t) => t.isDefault)?.rate ?? 10);
+      setIsQualifiedInvoice(true);
+      setCategoryId(settings.categories.find((c) => c.type === 'income')?.id ?? '');
+      setOwner('shared');
+      setPaymentSource('shared_pool');
+      setMemo('');
+      setAiConfidence(undefined);
+    }
+  }, [open, initialRecord, settings]);
 
   const handleFileChange = async (file: File | undefined) => {
     if (!file) return;
@@ -78,7 +102,7 @@ export function ScanModal({ open, onClose, settings, onSave }: ScanModalProps) {
       });
 
       setDate(result.date || today);
-      setType(result.type || 'expense');
+      setType(result.type || 'income');
       setTitle(result.title || '');
       setAmount(result.amount ? String(result.amount) : '');
       setTaxRate(typeof result.taxRate === 'number' ? result.taxRate : 10);
@@ -109,25 +133,43 @@ export function ScanModal({ open, onClose, settings, onSave }: ScanModalProps) {
     setErrorMsg(null);
     try {
       const now = Date.now();
-      const record: TransactionRecord = {
-        id: `tx_${now}_${Math.random().toString(36).slice(2, 7)}`,
-        date,
-        type,
-        title: title.trim(),
-        amount: Math.round(numericAmount),
-        taxRate,
-        isQualifiedInvoice,
-        categoryId,
-        owner,
-        paymentSource,
-        ...(memo.trim() ? { memo: memo.trim() } : {}),
-        status: aiConfidence !== undefined ? 'pending' : 'confirmed',
-        ...(aiConfidence !== undefined ? { aiConfidence } : {}),
-        createdBy: owner === 'yu' ? 'yu' : 'kazuhiro',
-        createdAt: now,
-        updatedAt: now,
-      };
-      await onSave(record, receiptFile);
+      if (initialRecord && onUpdate) {
+        const updatedRecord: TransactionRecord = {
+          ...initialRecord,
+          date,
+          type,
+          title: title.trim(),
+          amount: Math.round(numericAmount),
+          taxRate,
+          isQualifiedInvoice,
+          categoryId,
+          owner,
+          paymentSource,
+          memo: memo.trim() || undefined,
+          updatedAt: now,
+        };
+        await onUpdate(updatedRecord, receiptFile);
+      } else {
+        const record: TransactionRecord = {
+          id: `tx_${now}_${Math.random().toString(36).slice(2, 7)}`,
+          date,
+          type,
+          title: title.trim(),
+          amount: Math.round(numericAmount),
+          taxRate,
+          isQualifiedInvoice,
+          categoryId,
+          owner,
+          paymentSource,
+          ...(memo.trim() ? { memo: memo.trim() } : {}),
+          status: aiConfidence !== undefined ? 'pending' : 'confirmed',
+          ...(aiConfidence !== undefined ? { aiConfidence } : {}),
+          createdBy: owner === 'yu' ? 'yu' : 'kazuhiro',
+          createdAt: now,
+          updatedAt: now,
+        };
+        await onSave(record, receiptFile);
+      }
       onClose();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : '保存に失敗しました');
@@ -139,7 +181,12 @@ export function ScanModal({ open, onClose, settings, onSave }: ScanModalProps) {
   const filteredCategories = settings.categories.filter((c) => c.type === type);
 
   return (
-    <FloatingModal open={open} onClose={onClose} title="レシート登録" variant="sheet">
+    <FloatingModal
+      open={open}
+      onClose={onClose}
+      title={initialRecord ? '明細を編集' : 'レシート登録'}
+      variant="sheet"
+    >
       <div className="space-y-5">
         {/* カメラ / ファイル選択 */}
         <input
@@ -207,7 +254,7 @@ export function ScanModal({ open, onClose, settings, onSave }: ScanModalProps) {
 
         {/* 収入 / 支出 トグル */}
         <div className="grid grid-cols-2 gap-2 rounded-2xl bg-slate-900/5 p-1.5">
-          {(['expense', 'income'] as const).map((t) => (
+          {(['income', 'expense'] as const).map((t) => (
             <button
               key={t}
               type="button"
@@ -362,7 +409,7 @@ export function ScanModal({ open, onClose, settings, onSave }: ScanModalProps) {
           className="flex min-h-[60px] w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 text-lg font-extrabold text-white shadow-lg active:scale-[0.98] disabled:opacity-60"
         >
           {saving ? <Loader2 className="h-6 w-6 animate-spin" /> : <Check className="h-6 w-6" />}
-          {saving ? '保存中...' : '保存する'}
+          {saving ? '保存中...' : initialRecord ? '変更を保存する' : '保存する'}
         </button>
       </div>
     </FloatingModal>
