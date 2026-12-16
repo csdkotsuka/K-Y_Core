@@ -592,7 +592,7 @@ export function PspoMap({
 
   return (
     <div className="relative isolate z-0 overflow-hidden rounded-3xl border border-white/85 bg-white/70 shadow-[0_12px_36px_-8px_rgba(15,23,42,0.12)]">
-      <div ref={containerRef} className="h-[310px] w-full sm:h-[380px]" />
+      <div ref={containerRef} className="h-[310px] w-full sm:h-[380px] md:h-[440px]" />
 
       {/* 右上フローティングコントロール（レイヤー切替＆現在地） */}
       <div className="pointer-events-none absolute right-3 top-3 z-[450] flex flex-col items-end gap-2">

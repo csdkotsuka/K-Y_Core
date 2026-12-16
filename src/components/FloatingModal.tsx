@@ -79,7 +79,7 @@ export function FloatingModal({
       aria-modal="true"
     >
       <div
-        className={`liquid-glass w-full max-w-lg overflow-hidden shadow-2xl ${
+        className={`liquid-glass w-full max-w-2xl overflow-hidden shadow-2xl ${
           variant === 'sheet'
             ? 'max-h-[90dvh] rounded-t-3xl sm:rounded-3xl'
             : 'max-h-[88dvh] rounded-3xl'

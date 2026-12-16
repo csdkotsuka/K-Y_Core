@@ -712,7 +712,7 @@ export function PspoView({
           )}
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {filteredStores.map((store) => {
             const isFav = favSet.has(store.id);
             const distKm = distanceMap.get(store.id);

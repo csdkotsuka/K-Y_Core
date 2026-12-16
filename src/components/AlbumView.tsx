@@ -119,7 +119,7 @@ export function AlbumView({
         </section>
       ) : (
         <section className="liquid-glass rounded-3xl p-3 sm:p-4">
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
             {filteredPhotos.map((item) => (
               <button
                 key={item.id}
