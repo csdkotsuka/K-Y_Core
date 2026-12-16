@@ -3,9 +3,10 @@ import {
   BookmarkPlus,
   Building2,
   Check,
+  Download,
+  Loader2,
   Pencil,
   Plus,
-  Printer,
   Trash2,
 } from 'lucide-react';
 import { FloatingModal } from './FloatingModal';
@@ -26,6 +27,8 @@ interface InvoiceViewProps {
   onSaveItemPreset: (preset: InvoiceItemPreset) => Promise<void>;
   onDeleteItemPreset: (id: string) => Promise<void>;
   onPrintPdf: () => void;
+  exportingPdf?: boolean;
+  pdfStatusMessage?: string | null;
 }
 
 function getTodayYmd(): string {
@@ -71,6 +74,8 @@ export function InvoiceView({
   onSaveItemPreset,
   onDeleteItemPreset,
   onPrintPdf,
+  exportingPdf = false,
+  pdfStatusMessage = null,
 }: InvoiceViewProps) {
   const [issueDate, setIssueDate] = useState(getTodayYmd);
   const [subject, setSubject] = useState('活動行動費');
@@ -577,11 +582,31 @@ export function InvoiceView({
             <button
               type="button"
               onClick={onPrintPdf}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 px-5 py-4 text-base font-extrabold text-white shadow-lg transition active:scale-[0.99]"
+              disabled={exportingPdf}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 px-5 py-4 text-base font-extrabold text-white shadow-lg transition active:scale-[0.99] disabled:opacity-70"
             >
-              <Printer className="h-5 w-5" />
-              PDF出力（印刷 / 保存）
+              {exportingPdf ? (
+                <>
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                  <span>PDFを作成中...</span>
+                </>
+              ) : (
+                <>
+                  <Download className="h-5 w-5" />
+                  <span>PDFダウンロード</span>
+                </>
+              )}
             </button>
+
+            {pdfStatusMessage && (
+              <div
+                role="status"
+                className="flex items-center justify-center gap-2 rounded-2xl bg-sky-500/15 px-4 py-2.5 text-xs font-extrabold text-sky-900"
+              >
+                {exportingPdf && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>{pdfStatusMessage}</span>
+              </div>
+            )}
           </div>
 
           {/* 請求書プレビュー兼PDF印刷シート */}
@@ -601,7 +626,7 @@ export function InvoiceView({
                 請求書
               </h2>
 
-              <div className="mt-6 flex flex-col justify-between gap-6 sm:flex-row print:flex-row">
+              <div className="invoice-pdf-header-row mt-6 flex flex-col justify-between gap-6 sm:flex-row print:flex-row">
                 <div className="flex-1">
                   <div className="inline-block min-w-[210px] border-b border-slate-900 pb-1 text-base font-medium">
                     {recipient ? formatRecipientLine(recipient) : '（宛名未選択）'}
@@ -618,7 +643,7 @@ export function InvoiceView({
                   </div>
                 </div>
 
-                <div className="w-full pt-4 text-xs leading-relaxed text-slate-900 sm:w-56 sm:pt-8 print:w-56 print:pt-8">
+                <div className="invoice-pdf-sender w-full pt-4 text-xs leading-relaxed text-slate-900 sm:w-56 sm:pt-8 print:w-56 print:pt-8">
                   <div className="text-sm font-medium">
                     {sender?.name || '（請求元未選択）'}
                   </div>

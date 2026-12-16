@@ -149,6 +149,7 @@ import {
   subscribeInvoiceItemPresets,
   subscribeInvoiceParties,
 } from './lib/invoiceService';
+import { downloadInvoicePdf } from './lib/invoicePdf';
 import { savePspoFavorites, subscribePspoFavorites } from './lib/pspoService';
 import type { ConsultingStudioState, ConsultingTab } from './types/consulting';
 import type { InvoiceItemPreset, InvoiceParty } from './types/invoice';
@@ -346,6 +347,8 @@ export function App() {
   const [invoiceTab, setInvoiceTab] = useState<InvoiceTab>('editor');
   const [invoiceParties, setInvoiceParties] = useState<InvoiceParty[]>([]);
   const [invoiceItemPresets, setInvoiceItemPresets] = useState<InvoiceItemPreset[]>([]);
+  const [exportingInvoicePdf, setExportingInvoicePdf] = useState(false);
+  const [invoicePdfStatus, setInvoicePdfStatus] = useState<string | null>(null);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [messagesTab, setMessagesTab] = useState<MessagesTab>('chat');
@@ -1321,6 +1324,48 @@ export function App() {
     });
   };
 
+  const handleDownloadInvoicePdf = async () => {
+    if (exportingInvoicePdf) return;
+    setExportingInvoicePdf(true);
+    setInvoicePdfStatus('PDFを作成しています...');
+
+    try {
+      if (invoiceTab !== 'editor') {
+        setInvoiceTab('editor');
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+        );
+      }
+
+      const sheetEl = document.getElementById('invoice-print-sheet');
+      if (!sheetEl) {
+        throw new Error('請求書シートが見つかりませんでした。');
+      }
+
+      const today = new Date();
+      const ymd = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(
+        2,
+        '0'
+      )}-${String(today.getDate()).padStart(2, '0')}`;
+      await downloadInvoicePdf(sheetEl, `請求書_${ymd}.pdf`);
+      setInvoicePdfStatus('PDFをダウンロードしました');
+      window.setTimeout(() => {
+        setInvoicePdfStatus((prev) =>
+          prev === 'PDFをダウンロードしました' ? null : prev
+        );
+      }, 2600);
+    } catch (err) {
+      setInvoicePdfStatus(
+        err instanceof Error ? err.message : 'PDFの作成に失敗しました。'
+      );
+      window.setTimeout(() => {
+        setInvoicePdfStatus(null);
+      }, 3500);
+    } finally {
+      setExportingInvoicePdf(false);
+    }
+  };
+
   const currentModuleMeta = APP_MODULES.find((m) => m.id === activeModule);
 
   if (isFirebaseConfigured && !authReady) {
@@ -1338,7 +1383,7 @@ export function App() {
   }
 
   return (
-    <div className="mx-auto min-h-dvh max-w-md px-4 pb-[calc(9.5rem+env(safe-area-inset-bottom))] print:max-w-none print:p-0">
+    <div className="mx-auto min-h-dvh max-w-md px-4 pb-[calc(9.5rem+env(safe-area-inset-bottom))] print:min-h-0 print:max-w-none print:p-0">
       {/* ヘッダー（ハンバーガーメニュー・固定ヘッダー） */}
       <header
         className={`sticky top-0 z-30 -mx-4 mb-4 flex items-center justify-between px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] transition-all duration-200 print:hidden ${
@@ -1598,7 +1643,9 @@ export function App() {
             onDeleteParty={deleteInvoiceParty}
             onSaveItemPreset={saveInvoiceItemPreset}
             onDeleteItemPreset={deleteInvoiceItemPreset}
-            onPrintPdf={() => window.print()}
+            onPrintPdf={() => void handleDownloadInvoicePdf()}
+            exportingPdf={exportingInvoicePdf}
+            pdfStatusMessage={invoicePdfStatus}
           />
         ) : activeModule === 'guide' ? (
           <GuideView
@@ -1623,6 +1670,18 @@ export function App() {
         )}
       </main>
 
+      {/* PDF作成中のフローティング進捗バナー */}
+      {activeModule === 'invoice' && invoicePdfStatus && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-24 z-40 flex justify-center px-4 print:hidden">
+          <div className="liquid-glass-bar flex items-center gap-2 rounded-full px-4 py-2 text-xs font-extrabold text-slate-900 shadow-lg">
+            {exportingInvoicePdf && (
+              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-300 border-t-slate-900" />
+            )}
+            <span>{invoicePdfStatus}</span>
+          </div>
+        </div>
+      )}
+
       {/* 下部 Liquid Glass 透過ナビゲーション */}
       {activeModule === 'accounting' && (
         <BottomGlassNav
@@ -1636,7 +1695,8 @@ export function App() {
         <InvoiceBottomNav
           tab={invoiceTab}
           onChangeTab={setInvoiceTab}
-          onPrintPdf={() => window.print()}
+          onPrintPdf={() => void handleDownloadInvoicePdf()}
+          exportingPdf={exportingInvoicePdf}
         />
       )}
 

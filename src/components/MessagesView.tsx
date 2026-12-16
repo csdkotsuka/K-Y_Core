@@ -75,6 +75,8 @@ export function MessagesView({
   const [copiedLocId, setCopiedLocId] = useState<string | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
+  const [deleteTargetMsg, setDeleteTargetMsg] = useState<ChatMessage | null>(null);
+  const [deletingMsg, setDeletingMsg] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerTab, setPickerTab] = useState<'emoji' | 'gif'>('emoji');
   const [emojiCategory, setEmojiCategory] = useState<string>('popular');
@@ -82,7 +84,7 @@ export function MessagesView({
   const [gifQuery, setGifQuery] = useState('');
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const textInputRef = useRef<HTMLInputElement | null>(null);
+  const textInputRef = useRef<HTMLTextAreaElement | null>(null);
   const composerRef = useRef<HTMLFormElement | null>(null);
 
   const [enabled, setEnabled] = useState(notificationSettings.enabled);
@@ -281,6 +283,26 @@ export function MessagesView({
       setSendError(err instanceof Error ? err.message : '送信に失敗しました。');
     } finally {
       setSending(false);
+    }
+  };
+
+  useEffect(() => {
+    const el = textInputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 112)}px`;
+  }, [text]);
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTargetMsg || deletingMsg) return;
+    setDeletingMsg(true);
+    try {
+      await onDeleteMessage(deleteTargetMsg);
+      setDeleteTargetMsg(null);
+    } catch (err) {
+      setSendError(err instanceof Error ? err.message : '削除に失敗しました。');
+    } finally {
+      setDeletingMsg(false);
     }
   };
 
@@ -619,7 +641,7 @@ export function MessagesView({
                       {isMine && (
                         <button
                           type="button"
-                          onClick={() => onDeleteMessage(msg)}
+                          onClick={() => setDeleteTargetMsg(msg)}
                           aria-label="メッセージを削除"
                           className="text-slate-400 hover:text-rose-500"
                         >
@@ -863,7 +885,7 @@ export function MessagesView({
             </div>
           )}
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-end gap-1.5">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
@@ -908,13 +930,19 @@ export function MessagesView({
               <Smile className="h-5 w-5" />
             </button>
 
-            <input
+            <textarea
               ref={textInputRef}
-              type="text"
+              rows={1}
               value={text}
               onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  composerRef.current?.requestSubmit();
+                }
+              }}
               placeholder="メッセージを入力..."
-              className="min-w-0 flex-1 bg-transparent px-2 py-2 text-base font-semibold text-slate-900 outline-none placeholder:text-slate-400"
+              className="max-h-28 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-2 py-2 text-base font-semibold leading-snug text-slate-900 outline-none placeholder:text-slate-400"
             />
 
             <button
@@ -941,6 +969,59 @@ export function MessagesView({
             alt="添付画像"
             className="max-h-[65dvh] w-full rounded-2xl bg-slate-100 object-contain"
           />
+        )}
+      </FloatingModal>
+
+      {/* メッセージ削除確認モーダル */}
+      <FloatingModal
+        open={Boolean(deleteTargetMsg)}
+        onClose={() => {
+          if (!deletingMsg) setDeleteTargetMsg(null);
+        }}
+        title="メッセージを削除"
+        variant="center"
+      >
+        {deleteTargetMsg && (
+          <div className="space-y-4">
+            <p className="text-sm font-bold leading-relaxed text-slate-700">
+              このメッセージを削除しますか？削除すると元に戻せません。
+            </p>
+
+            <div className="rounded-2xl bg-slate-900/5 px-3.5 py-2.5 text-xs font-semibold text-slate-600">
+              {deleteTargetMsg.text ? (
+                <div className="line-clamp-3 whitespace-pre-wrap break-words">
+                  {deleteTargetMsg.text}
+                </div>
+              ) : deleteTargetMsg.gifUrl ? (
+                <div>GIFスタンプ</div>
+              ) : deleteTargetMsg.attachment ? (
+                <div className="truncate">添付: {deleteTargetMsg.attachment.name}</div>
+              ) : deleteTargetMsg.location ? (
+                <div>📍 いまここ！（現在地）</div>
+              ) : (
+                <div>メッセージ</div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={deletingMsg}
+                onClick={() => setDeleteTargetMsg(null)}
+                className="rounded-2xl bg-slate-900/10 px-4 py-3 text-sm font-extrabold text-slate-800 transition active:scale-[0.98] disabled:opacity-50"
+              >
+                キャンセル
+              </button>
+              <button
+                type="button"
+                disabled={deletingMsg}
+                onClick={() => void handleConfirmDelete()}
+                className="rounded-2xl bg-rose-600 px-4 py-3 text-sm font-extrabold text-white shadow-sm transition active:scale-[0.98] disabled:opacity-50"
+              >
+                {deletingMsg ? '削除中...' : '削除する'}
+              </button>
+            </div>
+          </div>
         )}
       </FloatingModal>
     </div>

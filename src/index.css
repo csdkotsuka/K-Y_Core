@@ -314,3 +314,16 @@
   font-weight: 700;
 }
 
+/* 請求書直接PDF生成用レイアウト（スマホ幅でもA4横並びを維持） */
+.invoice-pdf-capture .invoice-pdf-header-row {
+  display: flex !important;
+  flex-direction: row !important;
+  justify-content: space-between !important;
+  gap: 1.5rem !important;
+}
+
+.invoice-pdf-capture .invoice-pdf-sender {
+  width: 14rem !important;
+  padding-top: 2rem !important;
+}
+
