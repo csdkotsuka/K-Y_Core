@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 interface FloatingModalProps {
@@ -38,8 +39,8 @@ export function FloatingModal({
 
   if (!open) return null;
 
-  if (variant === 'drawer') {
-    return (
+  const modal =
+    variant === 'drawer' ? (
       <div
         className="fixed inset-0 z-50 flex bg-slate-900/25 backdrop-blur-sm transition-opacity"
         onClick={onClose}
@@ -66,41 +67,42 @@ export function FloatingModal({
           <div className="no-scrollbar flex-1 overflow-y-auto">{children}</div>
         </div>
       </div>
-    );
-  }
-
-  return (
-    <div
-      className={`fixed inset-0 z-50 flex justify-center bg-slate-900/25 backdrop-blur-sm ${
-        variant === 'sheet' ? 'items-end sm:items-center sm:p-4' : 'items-center p-4'
-      }`}
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-    >
+    ) : (
       <div
-        className={`liquid-glass w-full max-w-2xl overflow-hidden shadow-2xl ${
-          variant === 'sheet'
-            ? 'max-h-[90dvh] rounded-t-3xl sm:rounded-3xl'
-            : 'max-h-[88dvh] rounded-3xl'
+        className={`fixed inset-0 z-50 flex justify-center bg-slate-900/25 backdrop-blur-sm ${
+          variant === 'sheet' ? 'items-end sm:items-center sm:p-4' : 'items-center p-4'
         }`}
-        onClick={(e) => e.stopPropagation()}
+        onClick={onClose}
+        role="dialog"
+        aria-modal="true"
       >
-        {title && (
-          <div className="flex items-center justify-between border-b border-slate-200/70 px-6 py-4">
-            <h2 className="text-xl font-bold text-slate-900">{title}</h2>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="閉じる"
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-900/5 text-slate-700 active:scale-95"
-            >
-              <X className="h-6 w-6" />
-            </button>
+        <div
+          className={`liquid-glass flex w-full max-w-2xl flex-col overflow-hidden shadow-2xl ${
+            variant === 'sheet'
+              ? 'max-h-[90dvh] rounded-t-3xl sm:rounded-3xl'
+              : 'max-h-[88dvh] rounded-3xl'
+          }`}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {title && (
+            <div className="flex shrink-0 items-center justify-between border-b border-slate-200/70 px-6 py-4">
+              <h2 className="text-xl font-bold text-slate-900">{title}</h2>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="閉じる"
+                className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-900/5 text-slate-700 active:scale-95"
+              >
+                <X className="h-6 w-6" />
+              </button>
+            </div>
+          )}
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+            {children}
           </div>
-        )}
-        <div className="max-h-[calc(90dvh-76px)] overflow-y-auto p-6">{children}</div>
+        </div>
       </div>
-    </div>
-  );
+    );
+
+  return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
 }
