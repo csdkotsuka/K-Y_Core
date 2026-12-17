@@ -208,10 +208,83 @@ ${categoryList}
   }
 }
 
+const GITHUB_COMMITS_URL =
+  'https://api.github.com/repos/csdkotsuka/K-Y_Core/commits?per_page=30&sha=main';
+
+function formatJstDate(isoDate?: string): string {
+  if (!isoDate) return '';
+  const d = new Date(isoDate);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Tokyo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(d);
+}
+
+async function handleChangelog(env: Env, url: URL): Promise<Response> {
+  try {
+    const ghRes = await fetch(GITHUB_COMMITS_URL, {
+      headers: {
+        'User-Agent': 'ky-core-app',
+        Accept: 'application/vnd.github+json',
+      },
+    });
+    if (ghRes.ok) {
+      const commits = (await ghRes.json()) as Array<{
+        sha?: string;
+        commit?: {
+          message?: string;
+          author?: { date?: string };
+          committer?: { date?: string };
+        };
+      }>;
+      const items = commits
+        .map((c) => {
+          const rawMsg = c.commit?.message || '';
+          const summary = rawMsg.split('\n')[0]?.trim() || '';
+          const date = formatJstDate(
+            c.commit?.author?.date || c.commit?.committer?.date
+          );
+          return {
+            sha: (c.sha || '').slice(0, 7),
+            date,
+            summary,
+          };
+        })
+        .filter((item) => item.date && item.summary);
+      if (items.length > 0) {
+        return jsonResponse({ source: 'github', items });
+      }
+    }
+  } catch {
+    // GitHub API が利用できない場合はビルド時生成の changelog.json にフォールバック
+  }
+
+  try {
+    const assetRes = await env.ASSETS.fetch(
+      new Request(new URL('/changelog.json', url.origin))
+    );
+    if (assetRes.ok) {
+      const data = await assetRes.json();
+      return jsonResponse(data);
+    }
+  } catch {
+    // ignore
+  }
+
+  return jsonResponse({ source: 'none', items: [] });
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const isApi = url.pathname.startsWith('/api/');
+
+    if (url.pathname === '/api/changelog' && request.method === 'GET') {
+      return withSecurityHeaders(await handleChangelog(env, url), true);
+    }
 
     if (url.pathname === '/api/scan-receipt' && request.method === 'POST') {
       return withSecurityHeaders(await handleScanReceipt(request, env), true);
