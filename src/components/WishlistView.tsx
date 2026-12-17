@@ -72,18 +72,23 @@ export function WishlistView({
   const achievedCount = items.filter((i) => i.achieved).length;
   const ticketCount = items.filter((i) => Boolean(i.ticketType) && !i.achieved).length;
 
-  const filteredItems = items
+  const wantItems = items
     .filter((item) => {
-      if (statusFilter === 'want' && item.achieved) return false;
-      if (statusFilter === 'achieved' && !item.achieved) return false;
+      if (item.achieved) return false;
       if (authorFilter !== 'all' && item.addedBy !== authorFilter) return false;
       if (ticketsOnly && !item.ticketType) return false;
       return true;
     })
-    .sort((a, b) => {
-      if (a.achieved !== b.achieved) return a.achieved ? 1 : -1;
-      return b.createdAt - a.createdAt;
-    });
+    .sort((a, b) => b.createdAt - a.createdAt);
+
+  const achievedItems = items
+    .filter((item) => {
+      if (!item.achieved) return false;
+      if (authorFilter !== 'all' && item.addedBy !== authorFilter) return false;
+      if (ticketsOnly && !item.ticketType) return false;
+      return true;
+    })
+    .sort((a, b) => b.createdAt - a.createdAt);
 
   return (
     <div className="space-y-4">
@@ -192,184 +197,218 @@ export function WishlistView({
       </section>
 
       {/* ウィッシュリスト一覧 */}
-      {filteredItems.length === 0 ? (
-        <div className="liquid-glass rounded-3xl p-8 text-center">
-          <div className="text-lg font-extrabold text-slate-700">
-            {ticketsOnly
-              ? '該当するチケットはありません'
-              : statusFilter === 'achieved'
-                ? '叶ったリストはまだありません'
-                : 'ウィッシュリストはまだありません'}
-          </div>
-          <p className="mt-1.5 text-sm font-bold text-slate-500">
-            「追加」ボタンから欲しいものやチケットを登録できます
-          </p>
-        </div>
-      ) : (
-        <ul className="space-y-3">
-          {filteredItems.map((item) => {
-            const authorMeta =
-              WISHLIST_AUTHOR_META[item.addedBy] || WISHLIST_AUTHOR_META.shared;
-            const isReward = item.ticketType === 'reward';
-            const isRequest = item.ticketType === 'request';
-            const isTicket = isReward || isRequest;
+      {(() => {
+        const renderWishlistItem = (item: WishlistItem) => {
+          const authorMeta =
+            WISHLIST_AUTHOR_META[item.addedBy] || WISHLIST_AUTHOR_META.shared;
+          const isReward = item.ticketType === 'reward';
+          const isRequest = item.ticketType === 'request';
+          const isTicket = isReward || isRequest;
 
-            const cardClass = isReward
-              ? 'border-2 border-dashed border-amber-400/70 bg-gradient-to-r from-amber-50/90 via-white/85 to-white/80 shadow-xs'
-              : isRequest
-                ? 'border-2 border-dashed border-rose-400/70 bg-gradient-to-r from-rose-50/90 via-white/85 to-white/80 shadow-xs'
-                : 'liquid-glass';
+          const cardClass = isReward
+            ? 'border-2 border-dashed border-amber-400/70 bg-gradient-to-r from-amber-50/90 via-white/85 to-white/80 shadow-xs'
+            : isRequest
+              ? 'border-2 border-dashed border-rose-400/70 bg-gradient-to-r from-rose-50/90 via-white/85 to-white/80 shadow-xs'
+              : 'liquid-glass';
 
-            return (
-              <li
-                key={item.id}
-                className={`${cardClass} flex items-start gap-3.5 rounded-3xl p-4 transition ${
-                  item.achieved ? 'opacity-65' : ''
+          return (
+            <li
+              key={item.id}
+              className={`${cardClass} flex items-start gap-3.5 rounded-3xl p-4 transition ${
+                item.achieved ? 'opacity-65' : ''
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => void onToggleAchieved(item)}
+                aria-label={
+                  isTicket
+                    ? item.achieved
+                      ? '未使用に戻す'
+                      : 'チケットを使う'
+                    : item.achieved
+                      ? 'ほしいに戻す'
+                      : '叶ったにする'
+                }
+                className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 transition active:scale-90 ${
+                  item.achieved
+                    ? 'border-emerald-500 bg-emerald-500 text-white'
+                    : isReward
+                      ? 'border-amber-400 bg-amber-50 text-amber-500 hover:bg-amber-100'
+                      : isRequest
+                        ? 'border-rose-400 bg-rose-50 text-rose-500 hover:bg-rose-100'
+                        : 'border-slate-300 bg-white/80 text-transparent hover:border-slate-500'
                 }`}
               >
-                <button
-                  type="button"
-                  onClick={() => void onToggleAchieved(item)}
-                  aria-label={
-                    isTicket
-                      ? item.achieved
-                        ? '未使用に戻す'
-                        : 'チケットを使う'
-                      : item.achieved
-                        ? 'ほしいに戻す'
-                        : '叶ったにする'
-                  }
-                  className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 transition active:scale-90 ${
+                {item.achieved ? (
+                  <Check className="h-5 w-5" strokeWidth={3} />
+                ) : isReward ? (
+                  <Gift className="h-4 w-4" />
+                ) : isRequest ? (
+                  <Ticket className="h-4 w-4" />
+                ) : (
+                  <Check className="h-5 w-5" strokeWidth={3} />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onOpenEdit(item)}
+                className="min-w-0 flex-1 text-left"
+              >
+                {isTicket && (
+                  <div className="mb-1 flex flex-wrap items-center gap-1.5">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
+                        isReward
+                          ? 'bg-amber-500/20 text-amber-900'
+                          : 'bg-rose-500/20 text-rose-900'
+                      }`}
+                    >
+                      {isReward ? (
+                        <>
+                          <Gift className="h-3 w-3" />
+                          <span>ご褒美チケット</span>
+                        </>
+                      ) : (
+                        <>
+                          <Ticket className="h-3 w-3" />
+                          <span>おねだりチケット</span>
+                        </>
+                      )}
+                    </span>
+                    {item.achieved && (
+                      <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800">
+                        使用済み
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                <div
+                  className={`text-lg font-extrabold leading-snug ${
                     item.achieved
-                      ? 'border-emerald-500 bg-emerald-500 text-white'
-                      : isReward
-                        ? 'border-amber-400 bg-amber-50 text-amber-500 hover:bg-amber-100'
-                        : isRequest
-                          ? 'border-rose-400 bg-rose-50 text-rose-500 hover:bg-rose-100'
-                          : 'border-slate-300 bg-white/80 text-transparent hover:border-slate-500'
+                      ? 'text-slate-500 line-through'
+                      : 'text-slate-900'
                   }`}
                 >
-                  {item.achieved ? (
-                    <Check className="h-5 w-5" strokeWidth={3} />
-                  ) : isReward ? (
-                    <Gift className="h-4 w-4" />
-                  ) : isRequest ? (
-                    <Ticket className="h-4 w-4" />
-                  ) : (
-                    <Check className="h-5 w-5" strokeWidth={3} />
-                  )}
-                </button>
+                  {item.title}
+                </div>
 
-                <button
-                  type="button"
-                  onClick={() => onOpenEdit(item)}
-                  className="min-w-0 flex-1 text-left"
-                >
-                  {isTicket && (
-                    <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
-                          isReward
-                            ? 'bg-amber-500/20 text-amber-900'
-                            : 'bg-rose-500/20 text-rose-900'
-                        }`}
-                      >
-                        {isReward ? (
-                          <>
-                            <Gift className="h-3 w-3" />
-                            <span>ご褒美チケット</span>
-                          </>
-                        ) : (
-                          <>
-                            <Ticket className="h-3 w-3" />
-                            <span>おねだりチケット</span>
-                          </>
-                        )}
-                      </span>
-                      {item.achieved && (
-                        <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800">
-                          使用済み
-                        </span>
-                      )}
-                    </div>
-                  )}
+                {item.memo && (
+                  <p className="mt-1 line-clamp-2 text-sm font-medium text-slate-600">
+                    {item.memo}
+                  </p>
+                )}
 
-                  <div
-                    className={`text-lg font-extrabold leading-snug ${
-                      item.achieved
-                        ? 'text-slate-500 line-through'
-                        : 'text-slate-900'
-                    }`}
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-extrabold ${authorMeta.badgeClass}`}
                   >
-                    {item.title}
-                  </div>
+                    <span className={`h-2 w-2 rounded-full ${authorMeta.dotClass}`} />
+                    {authorMeta.label}が追加
+                  </span>
 
-                  {item.memo && (
-                    <p className="mt-1 line-clamp-2 text-sm font-medium text-slate-600">
-                      {item.memo}
-                    </p>
+                  <span className="rounded-full bg-slate-900/8 px-2.5 py-1 text-xs font-extrabold text-slate-700">
+                    {WISHLIST_CATEGORY_LABELS[item.category]}
+                  </span>
+
+                  {typeof item.priceEstimate === 'number' && item.priceEstimate > 0 && (
+                    <span className="rounded-full bg-amber-500/15 px-2.5 py-1 text-xs font-extrabold text-amber-800">
+                      約 ¥{item.priceEstimate.toLocaleString('ja-JP')}
+                    </span>
                   )}
 
-                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-extrabold ${authorMeta.badgeClass}`}
+                  {item.url && (
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex items-center gap-1 rounded-full bg-slate-900/10 px-2.5 py-1 text-xs font-extrabold text-slate-800 hover:bg-slate-900/15"
                     >
-                      <span className={`h-2 w-2 rounded-full ${authorMeta.dotClass}`} />
-                      {authorMeta.label}が追加
-                    </span>
+                      <ExternalLink className="h-3 w-3" />
+                      リンク
+                    </a>
+                  )}
 
-                    <span className="rounded-full bg-slate-900/8 px-2.5 py-1 text-xs font-extrabold text-slate-700">
-                      {WISHLIST_CATEGORY_LABELS[item.category]}
-                    </span>
-
-                    {typeof item.priceEstimate === 'number' && item.priceEstimate > 0 && (
-                      <span className="rounded-full bg-amber-500/15 px-2.5 py-1 text-xs font-extrabold text-amber-800">
-                        約 ¥{item.priceEstimate.toLocaleString('ja-JP')}
-                      </span>
-                    )}
-
-                    {item.url && (
-                      <a
-                        href={item.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1 rounded-full bg-slate-900/10 px-2.5 py-1 text-xs font-extrabold text-slate-800 hover:bg-slate-900/15"
-                      >
-                        <ExternalLink className="h-3 w-3" />
-                        リンク
-                      </a>
-                    )}
-
-                    {isTicket && !item.achieved && (
-                      <span
-                        role="button"
-                        tabIndex={0}
-                        onClick={(e) => {
+                  {isTicket && !item.achieved && (
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void onToggleAchieved(item);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
                           e.stopPropagation();
                           void onToggleAchieved(item);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            void onToggleAchieved(item);
-                          }
-                        }}
-                        className={`ml-auto inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold text-white shadow-xs transition active:scale-95 ${
-                          isReward ? 'bg-amber-500' : 'bg-rose-500'
-                        }`}
-                      >
-                        チケットを使う
-                      </span>
-                    )}
+                        }
+                      }}
+                      className={`ml-auto inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold text-white shadow-xs transition active:scale-95 ${
+                        isReward ? 'bg-amber-500' : 'bg-rose-500'
+                      }`}
+                    >
+                      チケットを使う
+                    </span>
+                  )}
+                </div>
+              </button>
+            </li>
+          );
+        };
+
+        return (
+          <>
+            {statusFilter !== 'achieved' && (
+              wantItems.length === 0 ? (
+                <div className="liquid-glass rounded-3xl p-8 text-center">
+                  <div className="text-lg font-extrabold text-slate-700">
+                    {ticketsOnly
+                      ? '該当するチケットはありません'
+                      : 'ほしいリストはまだありません'}
                   </div>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                  <p className="mt-1.5 text-sm font-bold text-slate-500">
+                    「追加」ボタンから欲しいものやチケットを登録できます
+                  </p>
+                </div>
+              ) : (
+                <ul className="space-y-3">{wantItems.map(renderWishlistItem)}</ul>
+              )
+            )}
+
+            {statusFilter === 'achieved' ? (
+              achievedItems.length === 0 ? (
+                <div className="liquid-glass rounded-3xl p-8 text-center">
+                  <div className="text-lg font-extrabold text-slate-700">
+                    {ticketsOnly
+                      ? '使用済みのチケットはありません'
+                      : '叶ったリストはまだありません'}
+                  </div>
+                  <p className="mt-1.5 text-sm font-bold text-slate-500">
+                    叶った項目がここに表示されます
+                  </p>
+                </div>
+              ) : (
+                <ul className="space-y-3">{achievedItems.map(renderWishlistItem)}</ul>
+              )
+            ) : (
+              achievedItems.length > 0 && (
+                <section className="space-y-2.5 pt-2">
+                  <div className="flex items-center justify-between px-1">
+                    <h3 className="text-xs font-extrabold tracking-wide text-slate-500">
+                      叶ったリスト（{achievedItems.length}件）
+                    </h3>
+                  </div>
+                  <ul className="space-y-3">{achievedItems.map(renderWishlistItem)}</ul>
+                </section>
+              )
+            )}
+          </>
+        );
+      })()}
     </div>
   );
 }
