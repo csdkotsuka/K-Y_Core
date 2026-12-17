@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
   Check,
   Cloud,
   Gem,
@@ -10,6 +11,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
+import { ConsultingGuideSection } from './ConsultingGuideSection';
 import { FloatingModal } from './FloatingModal';
 import {
   BIZ_ITEMS,
@@ -61,6 +63,16 @@ export function ConsultingView({
   const [pdPage, setPdPage] = useState(0);
   const [reelPage, setReelPage] = useState(0);
   const [reelRange, setReelRange] = useState(0);
+  const prevTabRef = useRef<ConsultingTab>('coaching');
+
+  const handleToggleGuide = () => {
+    if (tab === 'guide') {
+      onSelectTab(prevTabRef.current === 'guide' ? 'coaching' : prevTabRef.current);
+    } else {
+      prevTabRef.current = tab;
+      onSelectTab('guide');
+    }
+  };
 
   const bizThemes = useMemo(
     () => Array.from(new Set(BIZ_ITEMS.map((i) => i.theme))),
@@ -238,7 +250,20 @@ export function ConsultingView({
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={handleToggleGuide}
+              aria-pressed={tab === 'guide'}
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-extrabold transition active:scale-95 ${
+                tab === 'guide'
+                  ? 'bg-sky-600 text-white shadow-xs'
+                  : 'bg-sky-500/12 text-sky-800 hover:bg-sky-500/20'
+              }`}
+            >
+              <BookOpen className="h-3.5 w-3.5" />
+              <span>使いかた</span>
+            </button>
             <button
               type="button"
               onClick={() => setSampleModalOpen(true)}
@@ -302,6 +327,15 @@ export function ConsultingView({
           </button>
         </div>
       </section>
+
+      {/* ==================== TAB: 使いかた ==================== */}
+      {tab === 'guide' && (
+        <ConsultingGuideSection
+          onSelectTab={onSelectTab}
+          onOpenSampleModal={() => setSampleModalOpen(true)}
+          onBack={handleToggleGuide}
+        />
+      )}
 
       {/* ==================== TAB 1: 2週間コーチング ==================== */}
       {tab === 'coaching' && (

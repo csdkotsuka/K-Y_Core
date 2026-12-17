@@ -1,4 +1,4 @@
-export type ConsultingTab = 'coaching' | 'product' | 'bizcheck' | 'flowcheck' | 'reels';
+export type ConsultingTab = 'coaching' | 'product' | 'bizcheck' | 'flowcheck' | 'reels' | 'guide';
 
 export type MindsetLevel = 'C' | 'B' | 'A';
 
