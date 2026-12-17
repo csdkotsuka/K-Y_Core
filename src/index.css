@@ -6,13 +6,18 @@
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
   }
 
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
+
   body {
     background:
       radial-gradient(circle at 15% 10%, rgba(186, 230, 253, 0.55) 0%, transparent 45%),
       radial-gradient(circle at 85% 20%, rgba(221, 214, 254, 0.45) 0%, transparent 42%),
       radial-gradient(circle at 50% 90%, rgba(167, 243, 208, 0.35) 0%, transparent 50%),
       #f4f7fb;
-    min-height: 100dvh;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -68,9 +73,12 @@
     margin: 12mm;
   }
 
+  html,
   body {
     background: #ffffff !important;
+    height: auto !important;
     min-height: auto !important;
+    overflow: visible !important;
   }
 }
 

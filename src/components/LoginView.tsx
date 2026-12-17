@@ -112,7 +112,8 @@ export function LoginView() {
   };
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-8">
+    <div className="h-dvh w-full overflow-y-auto">
+      <div className="mx-auto flex min-h-full max-w-md flex-col justify-center px-4 py-8">
       <section className="liquid-glass rounded-3xl p-6 sm:p-8">
         <div className="flex items-center gap-3.5">
           <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-slate-900 text-white">
@@ -222,6 +223,7 @@ export function LoginView() {
           Google でログイン
         </button>
       </section>
+      </div>
     </div>
   );
 }

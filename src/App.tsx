@@ -243,14 +243,13 @@ export function App() {
     void copyCallNumber(PARTNER_CONTACTS[partner].rawNumber);
   };
 
+  const appScrollRef = useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 8);
-    };
-    handleScroll();
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+    const el = appScrollRef.current;
+    if (!el) return;
+    setIsScrolled(el.scrollTop > 8);
+  }, [activeModule]);
 
   const showPwaInstallPrompt = useMemo(() => {
     if (pwaBannerDismissed || typeof window === 'undefined') return false;
@@ -268,6 +267,7 @@ export function App() {
     if (window.location.pathname !== targetPath) {
       window.history.pushState({}, '', targetPath);
     }
+    appScrollRef.current?.scrollTo({ top: 0 });
     window.scrollTo({ top: 0 });
   };
 
@@ -1428,7 +1428,12 @@ export function App() {
   }
 
   return (
-    <div className="mx-auto min-h-dvh w-full max-w-7xl px-4 pb-[calc(9.5rem+env(safe-area-inset-bottom))] sm:px-6 print:min-h-0 print:max-w-none print:p-0">
+    <div
+      ref={appScrollRef}
+      onScroll={(e) => setIsScrolled(e.currentTarget.scrollTop > 8)}
+      className="h-dvh w-full overflow-y-auto overflow-x-hidden overscroll-y-contain print:h-auto print:overflow-visible"
+    >
+      <div className="mx-auto min-h-full w-full max-w-7xl px-4 pb-[calc(9.5rem+env(safe-area-inset-bottom))] sm:px-6 print:min-h-0 print:max-w-none print:p-0">
       {/* ヘッダー（ハンバーガーメニュー・固定ヘッダー） */}
       <header
         className={`sticky top-0 z-30 -mx-4 mb-4 flex items-center justify-between px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] transition-all duration-200 sm:-mx-6 sm:px-6 print:hidden ${
@@ -2180,6 +2185,7 @@ export function App() {
       {companionEnabled && avatarRole === 'kazuhiro' && (
         <KazuhiroBackgroundPhotos />
       )}
+      </div>
     </div>
   );
 }
