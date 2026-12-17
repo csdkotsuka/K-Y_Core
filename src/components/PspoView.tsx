@@ -59,10 +59,10 @@ interface FilterOption {
 const FILTER_OPTIONS: FilterOption[] = [
   { id: 'all', label: '全店舗', emoji: '🏢' },
   { id: 'fav', label: 'お気に入り', emoji: '⭐' },
+  { id: 'study', label: 'スタディROOM', emoji: '📖' },
+  { id: 'crunch', label: 'ローワーバック', emoji: '🏋️' },
   { id: 'cafe', label: 'カフェ', emoji: '☕' },
   { id: 'office', label: 'オフィス・登記', emoji: '💼' },
-  { id: 'crunch', label: 'ローワーバック', emoji: '🏋️' },
-  { id: 'study', label: 'スタディROOM', emoji: '📖' },
   { id: 'sauna', label: 'サウナ・温泉', emoji: '♨️' },
   { id: 'tennis', label: 'テニス', emoji: '🎾' },
   { id: 'boulder', label: 'ボルダリング', emoji: '🧗' },
