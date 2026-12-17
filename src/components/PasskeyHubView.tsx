@@ -19,6 +19,7 @@ import {
 } from '../lib/passkeyClient';
 import type { UserAvatarRole } from '../lib/userProfileService';
 import { forceHardReloadToLatest } from '../lib/appVersion';
+import { ChangelogSection } from './ChangelogSection';
 
 interface PasskeyHubViewProps {
   user: User | null;
@@ -280,6 +281,8 @@ export function PasskeyHubView({
           </div>
         )}
       </section>
+
+      <ChangelogSection />
     </div>
   );
 }
