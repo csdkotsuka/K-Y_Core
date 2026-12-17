@@ -118,24 +118,108 @@ export function detectFeatureTag(summary: string, sha?: string): {
   return { feature: '全体UI', displaySummary: s };
 }
 
-export async function fetchChangelog(): Promise<ChangelogResponse> {
-  const endpoints = ['/api/changelog', '/changelog.json'];
+import { BASE_CHANGELOG_ITEMS } from './changelogHistory';
 
-  for (const endpoint of endpoints) {
-    try {
-      const res = await fetch(endpoint, { cache: 'no-store' });
-      if (!res.ok) continue;
+const GITHUB_BROWSER_URL =
+  'https://api.github.com/repos/csdkotsuka/K-Y_Core/commits?per_page=100&sha=main';
+
+function formatJstDate(isoDate?: string): string {
+  if (!isoDate) return '';
+  const d = new Date(isoDate);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Tokyo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(d);
+}
+
+function mergeChangelogItems(
+  primary: ChangelogItem[],
+  fallback: ChangelogItem[]
+): ChangelogItem[] {
+  const seen = new Set<string>();
+  const merged: ChangelogItem[] = [];
+  for (const item of [...primary, ...fallback]) {
+    const key = item.sha ? item.sha.slice(0, 7) : `${item.date}:${item.summary}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push({ ...item, sha: item.sha.slice(0, 7) });
+  }
+  return merged;
+}
+
+export async function fetchChangelog(): Promise<ChangelogResponse> {
+  let fetchedItems: ChangelogItem[] = [];
+  let source: 'github' | 'build' = 'build';
+
+  try {
+    const res = await fetch('/api/changelog', { cache: 'no-store' });
+    if (res.ok) {
       const data = (await res.json()) as Partial<ChangelogResponse>;
       if (Array.isArray(data.items) && data.items.length > 0) {
-        return {
-          source: data.source === 'github' ? 'github' : 'build',
-          items: data.items,
-        };
+        fetchedItems = data.items;
+        source = data.source === 'github' ? 'github' : 'build';
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  if (source !== 'github') {
+    try {
+      const ghRes = await fetch(GITHUB_BROWSER_URL, {
+        headers: { Accept: 'application/vnd.github+json' },
+      });
+      if (ghRes.ok) {
+        const commits = (await ghRes.json()) as Array<{
+          sha?: string;
+          commit?: {
+            message?: string;
+            author?: { date?: string };
+            committer?: { date?: string };
+          };
+        }>;
+        const ghItems = commits
+          .map((c) => {
+            const summary = (c.commit?.message || '').split('\n')[0]?.trim() || '';
+            const date = formatJstDate(
+              c.commit?.author?.date || c.commit?.committer?.date
+            );
+            return {
+              sha: (c.sha || '').slice(0, 7),
+              date,
+              summary,
+            };
+          })
+          .filter((item) => item.date && item.summary);
+        if (ghItems.length > 0) {
+          fetchedItems = ghItems;
+          source = 'github';
+        }
       }
     } catch {
-      // try next fallback
+      // ignore
     }
   }
 
-  return { source: 'none', items: [] };
+  if (fetchedItems.length === 0) {
+    try {
+      const res = await fetch('/changelog.json', { cache: 'no-store' });
+      if (res.ok) {
+        const data = (await res.json()) as Partial<ChangelogResponse>;
+        if (Array.isArray(data.items) && data.items.length > 0) {
+          fetchedItems = data.items;
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  return {
+    source,
+    items: mergeChangelogItems(fetchedItems, BASE_CHANGELOG_ITEMS),
+  };
 }
