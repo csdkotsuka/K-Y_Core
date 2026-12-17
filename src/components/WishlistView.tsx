@@ -144,35 +144,8 @@ export function WishlistView({
           </button>
         </div>
 
-        {/* 状態タブ（ほしい / 叶った / すべて） */}
-        <div className="mt-4 grid grid-cols-3 gap-1.5 rounded-2xl bg-slate-900/5 p-1">
-          {(
-            [
-              { id: 'want', label: 'ほしい', count: wantCount },
-              { id: 'achieved', label: '叶った', count: achievedCount },
-              { id: 'all', label: 'すべて', count: items.length },
-            ] as const
-          ).map((tab) => {
-            const selected = statusFilter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => onChangeStatusFilter(tab.id)}
-                className={`rounded-xl py-2 text-xs font-extrabold transition active:scale-95 ${
-                  selected
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {tab.label} ({tab.count})
-              </button>
-            );
-          })}
-        </div>
-
         {/* 入れた人フィルタ + チケット絞り込み */}
-        <div className="mt-3 flex gap-2 overflow-x-auto pb-0.5">
+        <div className="mt-4 flex gap-2 overflow-x-auto pb-0.5">
           {AUTHOR_FILTERS.map((f) => {
             const selected = authorFilter === f.id;
             return (
