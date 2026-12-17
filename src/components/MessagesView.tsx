@@ -157,7 +157,7 @@ export function MessagesView({
   useEffect(() => {
     if (!pickerOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !e.isComposing && e.keyCode !== 229) {
         setPickerOpen(false);
       }
     };
