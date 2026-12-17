@@ -1,5 +1,13 @@
 import { useState } from 'react';
-import { Check, ExternalLink, Gift, Plus, Ticket } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  Gift,
+  Plus,
+  Ticket,
+} from 'lucide-react';
 import type {
   WishlistAuthor,
   WishlistCategory,
@@ -67,6 +75,7 @@ export function WishlistView({
   onOpenEdit,
 }: WishlistViewProps) {
   const [ticketsOnly, setTicketsOnly] = useState(false);
+  const [showAchievedBottom, setShowAchievedBottom] = useState(false);
 
   const wantCount = items.filter((i) => !i.achieved).length;
   const achievedCount = items.filter((i) => i.achieved).length;
@@ -396,13 +405,44 @@ export function WishlistView({
               )
             ) : (
               achievedItems.length > 0 && (
-                <section className="space-y-2.5 pt-2">
-                  <div className="flex items-center justify-between px-1">
-                    <h3 className="text-xs font-extrabold tracking-wide text-slate-500">
-                      叶ったリスト（{achievedItems.length}件）
-                    </h3>
-                  </div>
-                  <ul className="space-y-3">{achievedItems.map(renderWishlistItem)}</ul>
+                <section className="space-y-3 pt-2">
+                  {statusFilter === 'want' ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setShowAchievedBottom((prev) => !prev)}
+                        className="liquid-glass-pill flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-extrabold text-slate-700 transition active:scale-[0.99]"
+                      >
+                        {showAchievedBottom ? (
+                          <>
+                            <ChevronUp className="h-4 w-4" />
+                            <span>叶ったリストを隠す（{achievedItems.length}件）</span>
+                          </>
+                        ) : (
+                          <>
+                            <ChevronDown className="h-4 w-4" />
+                            <span>叶ったリストを表示する（{achievedItems.length}件）</span>
+                          </>
+                        )}
+                      </button>
+                      {showAchievedBottom && (
+                        <ul className="space-y-3">
+                          {achievedItems.map(renderWishlistItem)}
+                        </ul>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex items-center justify-between px-1">
+                        <h3 className="text-xs font-extrabold tracking-wide text-slate-500">
+                          叶ったリスト（{achievedItems.length}件）
+                        </h3>
+                      </div>
+                      <ul className="space-y-3">
+                        {achievedItems.map(renderWishlistItem)}
+                      </ul>
+                    </>
+                  )}
                 </section>
               )
             )}

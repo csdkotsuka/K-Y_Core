@@ -1,4 +1,5 @@
-import { Calendar, Check, Plus } from 'lucide-react';
+import { useState } from 'react';
+import { Calendar, Check, ChevronDown, ChevronUp, Plus } from 'lucide-react';
 import { TODO_ASSIGNEE_LABELS } from '../lib/defaults';
 import type { TodoAssignee, TodoFilterStatus, TodoItem } from '../types/todo';
 
@@ -35,6 +36,7 @@ export function TodoView({
   onOpenAdd,
   onOpenEdit,
 }: TodoViewProps) {
+  const [showCompletedBottom, setShowCompletedBottom] = useState(false);
   const activeCount = items.filter((i) => !i.completed).length;
   const completedCount = items.filter((i) => i.completed).length;
 
@@ -231,7 +233,7 @@ export function TodoView({
         )
       )}
 
-      {/* 完了したタスク（ページ一番下に表示） */}
+      {/* 完了したタスク（ページ一番下に表示切替ボタン） */}
       {statusFilter === 'completed' ? (
         completedItems.length === 0 ? (
           <div className="liquid-glass rounded-3xl p-8 text-center">
@@ -247,13 +249,40 @@ export function TodoView({
         )
       ) : (
         completedItems.length > 0 && (
-          <section className="space-y-2.5 pt-2">
-            <div className="flex items-center justify-between px-1">
-              <h3 className="text-xs font-extrabold tracking-wide text-slate-500">
-                完了したタスク（{completedItems.length}件）
-              </h3>
-            </div>
-            <ul className="space-y-3">{completedItems.map(renderTodoItem)}</ul>
+          <section className="space-y-3 pt-2">
+            {statusFilter === 'active' ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowCompletedBottom((prev) => !prev)}
+                  className="liquid-glass-pill flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-extrabold text-slate-700 transition active:scale-[0.99]"
+                >
+                  {showCompletedBottom ? (
+                    <>
+                      <ChevronUp className="h-4 w-4" />
+                      <span>完了したタスクを隠す（{completedItems.length}件）</span>
+                    </>
+                  ) : (
+                    <>
+                      <ChevronDown className="h-4 w-4" />
+                      <span>完了したタスクを表示する（{completedItems.length}件）</span>
+                    </>
+                  )}
+                </button>
+                {showCompletedBottom && (
+                  <ul className="space-y-3">{completedItems.map(renderTodoItem)}</ul>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="flex items-center justify-between px-1">
+                  <h3 className="text-xs font-extrabold tracking-wide text-slate-500">
+                    完了したタスク（{completedItems.length}件）
+                  </h3>
+                </div>
+                <ul className="space-y-3">{completedItems.map(renderTodoItem)}</ul>
+              </>
+            )}
           </section>
         )
       )}
