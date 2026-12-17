@@ -12,6 +12,7 @@ export type WishlistAuthorFilter = 'all' | WishlistAuthor;
 interface WishlistViewProps {
   items: WishlistItem[];
   statusFilter: WishlistFilterStatus;
+  onChangeStatusFilter: (status: WishlistFilterStatus) => void;
   authorFilter: WishlistAuthorFilter;
   onChangeAuthorFilter: (filter: WishlistAuthorFilter) => void;
   onToggleAchieved: (item: WishlistItem) => Promise<void>;
@@ -58,6 +59,7 @@ export const WISHLIST_CATEGORY_LABELS: Record<WishlistCategory, string> = {
 export function WishlistView({
   items,
   statusFilter,
+  onChangeStatusFilter,
   authorFilter,
   onChangeAuthorFilter,
   onToggleAchieved,
@@ -89,14 +91,32 @@ export function WishlistView({
       <section className="liquid-glass rounded-3xl p-5">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <div className="text-sm font-bold text-slate-500">ほしい・やりたいリスト</div>
+            <div className="text-sm font-bold text-slate-500">
+              {statusFilter === 'achieved'
+                ? '叶ったリスト'
+                : statusFilter === 'all'
+                  ? 'すべてのリスト'
+                  : 'ほしい・やりたいリスト'}
+            </div>
             <div className="mt-1 flex items-baseline gap-2">
               <span className="text-4xl font-black tracking-tight text-slate-900">
-                {wantCount}
+                {statusFilter === 'achieved'
+                  ? achievedCount
+                  : statusFilter === 'all'
+                    ? items.length
+                    : wantCount}
               </span>
-              <span className="text-base font-bold text-slate-500">
-                件（叶った {achievedCount}件）
-              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  onChangeStatusFilter(statusFilter === 'achieved' ? 'want' : 'achieved')
+                }
+                className="text-base font-bold text-slate-500 underline decoration-slate-300 underline-offset-4 transition hover:text-slate-800"
+              >
+                {statusFilter === 'achieved'
+                  ? `件（ほしい ${wantCount}件）`
+                  : `件（叶った ${achievedCount}件）`}
+              </button>
             </div>
           </div>
 
@@ -110,8 +130,35 @@ export function WishlistView({
           </button>
         </div>
 
+        {/* 状態タブ（ほしい / 叶った / すべて） */}
+        <div className="mt-4 grid grid-cols-3 gap-1.5 rounded-2xl bg-slate-900/5 p-1">
+          {(
+            [
+              { id: 'want', label: 'ほしい', count: wantCount },
+              { id: 'achieved', label: '叶った', count: achievedCount },
+              { id: 'all', label: 'すべて', count: items.length },
+            ] as const
+          ).map((tab) => {
+            const selected = statusFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => onChangeStatusFilter(tab.id)}
+                className={`rounded-xl py-2 text-xs font-extrabold transition active:scale-95 ${
+                  selected
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {tab.label} ({tab.count})
+              </button>
+            );
+          })}
+        </div>
+
         {/* 入れた人フィルタ + チケット絞り込み */}
-        <div className="mt-4 flex gap-2 overflow-x-auto pb-0.5">
+        <div className="mt-3 flex gap-2 overflow-x-auto pb-0.5">
           {AUTHOR_FILTERS.map((f) => {
             const selected = authorFilter === f.id;
             return (

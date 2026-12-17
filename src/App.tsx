@@ -1605,6 +1605,7 @@ export function App() {
           <TodoView
             items={todos}
             statusFilter={todoStatusFilter}
+            onChangeStatusFilter={setTodoStatusFilter}
             assigneeFilter={todoAssigneeFilter}
             onChangeAssigneeFilter={setTodoAssigneeFilter}
             onToggleComplete={handleToggleTodo}
@@ -1621,6 +1622,7 @@ export function App() {
           <WishlistView
             items={wishlistItems}
             statusFilter={wishlistStatusFilter}
+            onChangeStatusFilter={setWishlistStatusFilter}
             authorFilter={wishlistAuthorFilter}
             onChangeAuthorFilter={setWishlistAuthorFilter}
             onToggleAchieved={handleToggleWishlist}

@@ -7,6 +7,7 @@ export type AssigneeFilter = 'all' | TodoAssignee;
 interface TodoViewProps {
   items: TodoItem[];
   statusFilter: TodoFilterStatus;
+  onChangeStatusFilter: (status: TodoFilterStatus) => void;
   assigneeFilter: AssigneeFilter;
   onChangeAssigneeFilter: (filter: AssigneeFilter) => void;
   onToggleComplete: (item: TodoItem) => Promise<void>;
@@ -27,6 +28,7 @@ const ASSIGNEE_FILTERS: Array<{ id: AssigneeFilter; label: string }> = [
 export function TodoView({
   items,
   statusFilter,
+  onChangeStatusFilter,
   assigneeFilter,
   onChangeAssigneeFilter,
   onToggleComplete,
@@ -58,14 +60,32 @@ export function TodoView({
       <section className="liquid-glass rounded-3xl p-5">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <div className="text-sm font-bold text-slate-500">残りのタスク</div>
+            <div className="text-sm font-bold text-slate-500">
+              {statusFilter === 'completed'
+                ? '完了したタスク'
+                : statusFilter === 'all'
+                  ? 'すべてのタスク'
+                  : '残りのタスク'}
+            </div>
             <div className="mt-1 flex items-baseline gap-2">
               <span className="text-4xl font-black tracking-tight text-slate-900">
-                {activeCount}
+                {statusFilter === 'completed'
+                  ? completedCount
+                  : statusFilter === 'all'
+                    ? items.length
+                    : activeCount}
               </span>
-              <span className="text-base font-bold text-slate-500">
-                件（完了 {completedCount}件）
-              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  onChangeStatusFilter(statusFilter === 'completed' ? 'active' : 'completed')
+                }
+                className="text-base font-bold text-slate-500 underline decoration-slate-300 underline-offset-4 transition hover:text-slate-800"
+              >
+                {statusFilter === 'completed'
+                  ? `件（未完了 ${activeCount}件）`
+                  : `件（完了 ${completedCount}件）`}
+              </button>
             </div>
           </div>
 
@@ -79,8 +99,35 @@ export function TodoView({
           </button>
         </div>
 
+        {/* 状態タブ（未完了 / 完了 / すべて） */}
+        <div className="mt-4 grid grid-cols-3 gap-1.5 rounded-2xl bg-slate-900/5 p-1">
+          {(
+            [
+              { id: 'active', label: '未完了', count: activeCount },
+              { id: 'completed', label: '完了', count: completedCount },
+              { id: 'all', label: 'すべて', count: items.length },
+            ] as const
+          ).map((tab) => {
+            const selected = statusFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => onChangeStatusFilter(tab.id)}
+                className={`rounded-xl py-2 text-xs font-extrabold transition active:scale-95 ${
+                  selected
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {tab.label} ({tab.count})
+              </button>
+            );
+          })}
+        </div>
+
         {/* 担当フィルタ */}
-        <div className="mt-4 flex gap-2 overflow-x-auto pb-0.5">
+        <div className="mt-3 flex gap-2 overflow-x-auto pb-0.5">
           {ASSIGNEE_FILTERS.map((f) => {
             const selected = assigneeFilter === f.id;
             return (
