@@ -756,7 +756,7 @@ export function MessagesView({
       <form
         ref={composerRef}
         onSubmit={handleSubmit}
-        className="fixed inset-x-0 bottom-24 z-30 mx-auto w-full max-w-7xl px-4 sm:px-6"
+        className="fixed inset-x-0 bottom-24 z-30 mx-auto w-full max-w-4xl px-4 sm:px-6"
       >
         {pickerOpen && (
           <div className="liquid-glass mb-2 overflow-hidden rounded-3xl p-3 shadow-xl">

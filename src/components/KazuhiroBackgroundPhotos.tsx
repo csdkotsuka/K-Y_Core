@@ -49,7 +49,7 @@ export function KazuhiroBackgroundPhotos() {
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden print:hidden"
     >
-      <div className="relative mx-auto h-full w-full max-w-7xl">
+      <div className="relative mx-auto h-full w-full max-w-4xl">
         {playlist.map((src, i) => {
           const isCurrent = i === index;
           const isNext = i === nextIndex;

@@ -1415,7 +1415,7 @@ export function App() {
 
   if (isFirebaseConfigured && !authReady) {
     return (
-      <div className="mx-auto flex min-h-dvh w-full max-w-7xl items-center justify-center px-4 sm:px-6">
+      <div className="mx-auto flex min-h-dvh w-full max-w-4xl items-center justify-center px-4 sm:px-6">
         <div className="liquid-glass rounded-3xl px-6 py-5 text-base font-bold text-slate-700">
           認証状態を確認中...
         </div>
@@ -1433,7 +1433,7 @@ export function App() {
       onScroll={(e) => setIsScrolled(e.currentTarget.scrollTop > 8)}
       className="h-dvh w-full overflow-y-auto overflow-x-hidden overscroll-y-contain print:h-auto print:overflow-visible"
     >
-      <div className="mx-auto min-h-full w-full max-w-7xl px-4 pb-[calc(9.5rem+env(safe-area-inset-bottom))] sm:px-6 print:min-h-0 print:max-w-none print:p-0">
+      <div className="mx-auto min-h-full w-full max-w-4xl px-4 pb-[calc(9.5rem+env(safe-area-inset-bottom))] sm:px-6 print:min-h-0 print:max-w-none print:p-0">
       {/* ヘッダー（ハンバーガーメニュー・固定ヘッダー） */}
       <header
         className={`sticky top-0 z-30 -mx-4 mb-4 flex items-center justify-between px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] transition-all duration-200 sm:-mx-6 sm:px-6 print:hidden ${
