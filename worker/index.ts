@@ -209,7 +209,7 @@ ${categoryList}
 }
 
 const GITHUB_COMMITS_URL =
-  'https://api.github.com/repos/csdkotsuka/K-Y_Core/commits?per_page=30&sha=main';
+  'https://api.github.com/repos/csdkotsuka/K-Y_Core/commits?per_page=100&sha=main';
 
 function formatJstDate(isoDate?: string): string {
   if (!isoDate) return '';

@@ -7,7 +7,7 @@ const APP_BUILD_ID = new Date().toISOString()
 
 function readGitChangelog() {
   try {
-    const raw = execSync('git log -n 30 --pretty=format:"%h%x1f%cs%x1f%s"', {
+    const raw = execSync('git log -n 100 --pretty=format:"%h%x1f%cs%x1f%s"', {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
     }).trim()

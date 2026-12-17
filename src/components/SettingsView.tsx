@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Download, Plus, Trash2 } from 'lucide-react';
 import type { AccountingMode, AccountingSettings, TransactionRecord } from '../types/accounting';
 import { exportTransactionsToCsv } from '../lib/accountingService';
-import { ChangelogSection } from './ChangelogSection';
 
 interface SettingsViewProps {
   settings: AccountingSettings;
@@ -248,9 +247,6 @@ export function SettingsView({
           </button>
         </div>
       </section>
-
-      {/* 更新履歴 */}
-      <ChangelogSection compactPadding />
     </div>
   );
 }
