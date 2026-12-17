@@ -18,6 +18,7 @@ import {
   type PasskeySummary,
 } from '../lib/passkeyClient';
 import type { UserAvatarRole } from '../lib/userProfileService';
+import { forceHardReloadToLatest } from '../lib/appVersion';
 
 interface PasskeyHubViewProps {
   user: User | null;
@@ -101,19 +102,7 @@ export function PasskeyHubView({
   const handleRefreshApp = async () => {
     if (updatingApp) return;
     setUpdatingApp(true);
-    try {
-      if ('serviceWorker' in navigator) {
-        const registrations = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(registrations.map((reg) => reg.update().catch(() => undefined)));
-      }
-      if ('caches' in window) {
-        const cacheNames = await caches.keys();
-        await Promise.all(cacheNames.map((name) => caches.delete(name)));
-      }
-    } catch {
-      // キャッシュ削除に失敗してもリロードを実行する
-    }
-    window.location.reload();
+    await forceHardReloadToLatest();
   };
 
   const companionTitle =

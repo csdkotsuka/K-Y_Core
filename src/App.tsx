@@ -63,6 +63,7 @@ import {
   updateTransaction,
   uploadReceiptImage,
 } from './lib/accountingService';
+import { checkForNewAppVersion } from './lib/appVersion';
 import {
   APP_MODULES,
   DEFAULT_SETTINGS,
@@ -277,6 +278,31 @@ export function App() {
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  // PWA再起動・フォアグラウンド復帰時にサーバー上の最新ビルドを自動検知して更新する
+  useEffect(() => {
+    const runCheck = () => {
+      void checkForNewAppVersion();
+    };
+    const timer = window.setTimeout(runCheck, 1200);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        runCheck();
+      }
+    };
+    const handlePageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) {
+        runCheck();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pageshow', handlePageShow);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pageshow', handlePageShow);
+    };
   }, []);
 
   useEffect(() => {

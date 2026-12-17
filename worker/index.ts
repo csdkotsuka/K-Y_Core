@@ -56,6 +56,10 @@ function withSecurityHeaders(response: Response, isApi: boolean): Response {
   if (isApi) {
     headers.set('Cache-Control', 'no-store');
   } else {
+    const contentType = headers.get('Content-Type') || '';
+    if (contentType.includes('text/html')) {
+      headers.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+    }
     headers.set(
       'Content-Security-Policy',
       "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
