@@ -948,6 +948,7 @@ export function GeminiAssistantModal({
       onClose={onClose}
       title="Gemini アシスタント"
       variant="sheet"
+      fullScreen={activeTab === 'live' && liveCallActive}
     >
       <div className="space-y-5">
         {/* 機能切り替えタブ（アプリ操作 / ライブ解説） */}
@@ -1326,7 +1327,11 @@ export function GeminiAssistantModal({
 
             {/* 縮小時の会話テキスト表示（映像の下でスクロール可能） */}
             {!liveFullscreen && liveTurns.length > 0 && (
-              <div className="max-h-56 space-y-2 overflow-y-auto overscroll-contain rounded-2xl border border-white/80 bg-white/85 p-3.5 text-xs shadow-xs">
+              <div
+                className={`space-y-2 overflow-y-auto overscroll-contain rounded-2xl border border-white/80 bg-white/85 p-3.5 text-xs shadow-xs ${
+                  liveCallActive ? 'max-h-[42dvh]' : 'max-h-56'
+                }`}
+              >
                 {liveTurns.map((turn) =>
                   turn.imageUrl ? (
                     <div
@@ -1392,7 +1397,7 @@ export function GeminiAssistantModal({
                       type="button"
                       onClick={() => setLiveFullscreen(false)}
                       aria-label="カメラを縮小してテキストを表示"
-                      className="flex items-center gap-1.5 rounded-full bg-black/60 px-4 py-2 text-xs font-extrabold text-white backdrop-blur-md transition active:scale-95"
+                      className="mr-12 flex items-center gap-1.5 rounded-full bg-black/60 px-4 py-2 text-xs font-extrabold text-white backdrop-blur-md transition active:scale-95 sm:mr-0"
                     >
                       <Minimize2 className="h-4 w-4" />
                       <span>縮小（テキスト）</span>

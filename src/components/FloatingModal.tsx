@@ -8,6 +8,7 @@ interface FloatingModalProps {
   title?: string;
   children: ReactNode;
   variant?: 'center' | 'sheet' | 'drawer';
+  fullScreen?: boolean;
 }
 
 function isEditableElement(el: Element | null): boolean {
@@ -33,6 +34,7 @@ export function FloatingModal({
   title,
   children,
   variant = 'sheet',
+  fullScreen = false,
 }: FloatingModalProps) {
   const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
   const contentRef = useRef<HTMLDivElement | null>(null);
@@ -188,7 +190,11 @@ export function FloatingModal({
     ) : (
       <div
         className={`fixed inset-0 z-50 flex justify-center bg-slate-900/25 backdrop-blur-sm ${
-          variant === 'sheet' ? 'items-end sm:items-center sm:p-4' : 'items-center p-4'
+          fullScreen
+            ? 'items-stretch p-0 sm:items-center sm:p-4'
+            : variant === 'sheet'
+              ? 'items-end sm:items-center sm:p-4'
+              : 'items-center p-4'
         }`}
         onClick={onClose}
         role="dialog"
@@ -197,9 +203,11 @@ export function FloatingModal({
         <div
           ref={contentRef}
           className={`liquid-glass relative flex w-full max-w-2xl flex-col overflow-hidden shadow-2xl ${
-            variant === 'sheet'
-              ? 'max-h-[90dvh] rounded-t-3xl sm:rounded-3xl'
-              : 'max-h-[88dvh] rounded-3xl'
+            fullScreen
+              ? 'h-dvh max-h-dvh rounded-none sm:h-auto sm:max-h-[90dvh] sm:rounded-3xl'
+              : variant === 'sheet'
+                ? 'max-h-[90dvh] rounded-t-3xl sm:rounded-3xl'
+                : 'max-h-[88dvh] rounded-3xl'
           }`}
           onClick={(e) => e.stopPropagation()}
           onCompositionStartCapture={handleCompositionStart}
@@ -208,13 +216,21 @@ export function FloatingModal({
           onChangeCapture={handleMarkEdited}
         >
           {title && (
-            <div className="flex shrink-0 items-center justify-between border-b border-slate-200/70 px-6 py-4">
+            <div
+              className={`flex shrink-0 items-center justify-between border-b border-slate-200/70 px-6 ${
+                fullScreen
+                  ? 'pb-3.5 pt-[max(0.85rem,env(safe-area-inset-top))] sm:py-4'
+                  : 'py-4'
+              }`}
+            >
               <h2 className="text-xl font-bold text-slate-900">{title}</h2>
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="閉じる"
-                className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-900/5 text-slate-700 active:scale-95"
+                className={`flex h-11 w-11 items-center justify-center rounded-full bg-slate-900/5 text-slate-700 active:scale-95 ${
+                  fullScreen ? 'mr-12 sm:mr-0' : ''
+                }`}
               >
                 <X className="h-6 w-6" />
               </button>

@@ -242,12 +242,14 @@ export function GeminiHistoryView({ sessions, onDelete }: GeminiHistoryViewProps
                     </span>
                   </div>
                   <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${previewSnapshot.location.lat},${previewSnapshot.location.lng}`}
+                    href={`https://maps.apple.com/?ll=${previewSnapshot.location.lat},${previewSnapshot.location.lng}&q=${encodeURIComponent(
+                      previewSnapshot.location.areaLabel || '撮影地点'
+                    )}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 rounded-full bg-slate-900/8 px-3 py-1 text-xs font-extrabold text-slate-800 hover:bg-slate-900/15"
                   >
-                    <span>Googleマップで開く</span>
+                    <span>Appleマップで開く</span>
                     <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>
