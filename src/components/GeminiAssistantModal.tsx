@@ -40,6 +40,7 @@ import {
   GeminiLiveSession,
   type GeminiLiveConnectionState,
 } from '../lib/geminiLive';
+import { saveLiveSnapshotImage } from '../lib/geminiHistoryService';
 import type { AccountingSettings } from '../types/accounting';
 import type {
   GeminiLiveHistorySession,
@@ -251,6 +252,9 @@ export function GeminiAssistantModal({
   const liveCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const liveTurnsRef = useRef<GeminiLiveTurn[]>([]);
   const liveStartedAtRef = useRef<number>(0);
+  const liveSessionIdRef = useRef<string>('');
+  const liveSnapshotsRef = useRef<string[]>([]);
+  const liveLastSnapshotAtRef = useRef<number>(0);
   const [liveCameraOn, setLiveCameraOn] = useState(false);
   const [liveFullscreen, setLiveFullscreen] = useState(false);
   const [liveState, setLiveState] = useState<GeminiLiveConnectionState>('idle');
@@ -292,6 +296,7 @@ export function GeminiAssistantModal({
     if (turns.length === 0 || !onSaveLiveHistory) {
       return;
     }
+    const sessionId = liveSessionIdRef.current || crypto.randomUUID();
     const startedAt = liveStartedAtRef.current || turns[0].createdAt;
     const endedAt = Date.now();
     const firstUserText = turns.find((t) => t.role === 'user')?.text;
@@ -303,16 +308,22 @@ export function GeminiAssistantModal({
           hour: '2-digit',
           minute: '2-digit',
         }).format(startedAt)})`;
+    const snapshots =
+      liveSnapshotsRef.current.length > 0 ? [...liveSnapshotsRef.current] : undefined;
 
     liveTurnsRef.current = [];
     liveStartedAtRef.current = 0;
+    liveSessionIdRef.current = '';
+    liveSnapshotsRef.current = [];
+    liveLastSnapshotAtRef.current = 0;
 
     void onSaveLiveHistory({
-      id: crypto.randomUUID(),
+      id: sessionId,
       title,
       speakerRole: currentRole,
       speakerName: currentRole === 'yu' ? 'ゆう' : 'かずひろ',
       turns,
+      snapshots,
       startedAt,
       endedAt,
     }).catch(() => undefined);
@@ -344,11 +355,13 @@ export function GeminiAssistantModal({
 
   const speechSupported = Boolean(getSpeechRecognitionCtor());
 
-  // Live 接続中かつカメラONのとき、1秒ごとに映像フレームを送信
+  // Live 接続中かつカメラONのとき、1秒ごとに映像フレームを送信＆時々スナップショット保存
   useEffect(() => {
     if (!liveCameraOn || liveState !== 'connected') return;
     const timer = window.setInterval(() => {
-      const video = liveVideoRef.current;
+      const video = liveFullscreen
+        ? fullscreenVideoRef.current
+        : liveVideoRef.current;
       const session = liveSessionRef.current;
       if (!video || !session || video.videoWidth === 0 || video.videoHeight === 0) return;
 
@@ -371,21 +384,57 @@ export function GeminiAssistantModal({
       if (comma >= 0) {
         session.sendVideoFrame(dataUrl.slice(comma + 1));
       }
+
+      // 履歴用スナップショット（最大4枚、12秒間隔）
+      const now = Date.now();
+      if (
+        liveSnapshotsRef.current.length < 4 &&
+        now - liveLastSnapshotAtRef.current >= 12000 &&
+        liveSessionIdRef.current
+      ) {
+        liveLastSnapshotAtRef.current = now;
+        const snapIndex = liveSnapshotsRef.current.length;
+        const sid = liveSessionIdRef.current;
+        canvas.toBlob(
+          (blob) => {
+            if (!blob) return;
+            void saveLiveSnapshotImage(sid, snapIndex, blob)
+              .then((url) => {
+                if (url && liveSnapshotsRef.current.length < 4) {
+                  liveSnapshotsRef.current.push(url);
+                }
+              })
+              .catch(() => undefined);
+          },
+          'image/jpeg',
+          0.6
+        );
+      }
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [liveCameraOn, liveState]);
+  }, [liveCameraOn, liveState, liveFullscreen]);
 
-  // 全画面切り替え時に fullscreenVideoRef へストリームを紐付け
+  // iOS Safari 対策: 表示中の <video> 1つだけに MediaStream をバインドし再生を保証する
   useEffect(() => {
-    if (!liveFullscreen || !liveCameraOn) return;
-    const video = fullscreenVideoRef.current;
     const stream = liveStreamRef.current;
-    if (!video || !stream) return;
-    if (video.srcObject !== stream) {
-      video.srcObject = stream;
+    const compactVideo = liveVideoRef.current;
+    const fullVideo = fullscreenVideoRef.current;
+    if (!liveCameraOn || !stream) return;
+
+    if (liveFullscreen) {
+      if (compactVideo) compactVideo.srcObject = null;
+      if (fullVideo) {
+        if (fullVideo.srcObject !== stream) fullVideo.srcObject = stream;
+        void fullVideo.play().catch(() => undefined);
+      }
+    } else {
+      if (fullVideo) fullVideo.srcObject = null;
+      if (compactVideo) {
+        if (compactVideo.srcObject !== stream) compactVideo.srcObject = stream;
+        void compactVideo.play().catch(() => undefined);
+      }
     }
-    void video.play().catch(() => undefined);
   }, [liveFullscreen, liveCameraOn]);
 
   // 開くたびにデフォルト状態（音声タスク指示）にリセット
@@ -702,6 +751,9 @@ export function GeminiAssistantModal({
     setLiveNotice(null);
     liveTurnsRef.current = [];
     liveStartedAtRef.current = Date.now();
+    liveSessionIdRef.current = crypto.randomUUID();
+    liveSnapshotsRef.current = [];
+    liveLastSnapshotAtRef.current = 0;
     setLiveTurns([]);
 
     let audioOnlyStream: MediaStream | undefined;

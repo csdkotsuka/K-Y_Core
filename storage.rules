@@ -41,6 +41,15 @@ service firebase.storage {
       allow delete: if isAllowedUser();
     }
 
+    // Gemini Live 会話中のスナップショット画像（最大 5MB、画像のみ）
+    match /geminiLiveSnapshots/{fileName} {
+      allow read: if isAllowedUser();
+      allow write: if isAllowedUser()
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if isAllowedUser();
+    }
+
     // その他はデフォルト拒否
     match /{allPaths=**} {
       allow read, write: if false;

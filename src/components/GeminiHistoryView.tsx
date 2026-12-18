@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, Radio, Trash2 } from 'lucide-react';
+import { FloatingModal } from './FloatingModal';
 import type { GeminiLiveHistorySession } from '../types/geminiHistory';
 
 interface GeminiHistoryViewProps {
@@ -18,10 +19,10 @@ function formatSessionDate(ms: number): string {
 }
 
 export function GeminiHistoryView({ sessions, onDelete }: GeminiHistoryViewProps) {
-  const [expandedId, setExpandedId] = useState<string | null>(
-    sessions[0]?.id || null
-  );
+  // 初期状態はすべて折りたたみ（見出しと日時のみ表示し、タップで詳細を開く）
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [previewImg, setPreviewImg] = useState<string | null>(null);
 
   const handleDelete = async (id: string) => {
     if (deletingId) return;
@@ -34,7 +35,7 @@ export function GeminiHistoryView({ sessions, onDelete }: GeminiHistoryViewProps
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {sessions.length === 0 ? (
         <section className="liquid-glass rounded-3xl p-8 text-center">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/12 text-emerald-700">
@@ -50,6 +51,7 @@ export function GeminiHistoryView({ sessions, onDelete }: GeminiHistoryViewProps
       ) : (
         sessions.map((session) => {
           const isOpen = expandedId === session.id;
+          const snapshots = session.snapshots || [];
           return (
             <section
               key={session.id}
@@ -58,9 +60,9 @@ export function GeminiHistoryView({ sessions, onDelete }: GeminiHistoryViewProps
               <button
                 type="button"
                 onClick={() => setExpandedId(isOpen ? null : session.id)}
-                className="flex w-full items-center gap-3 p-5 text-left transition active:bg-white/40"
+                className="flex w-full items-center gap-3 px-5 py-4 text-left transition active:bg-white/40"
               >
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-700">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-700">
                   <Radio className="h-5 w-5" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -71,8 +73,12 @@ export function GeminiHistoryView({ sessions, onDelete }: GeminiHistoryViewProps
                     <span>{formatSessionDate(session.startedAt)}</span>
                     <span>•</span>
                     <span>{session.speakerName}</span>
-                    <span>•</span>
-                    <span>{session.turns.length}件のやりとり</span>
+                    {snapshots.length > 0 && (
+                      <>
+                        <span>•</span>
+                        <span>📷 {snapshots.length}枚</span>
+                      </>
+                    )}
                   </div>
                 </div>
                 <div className="shrink-0 text-slate-500">
@@ -86,6 +92,25 @@ export function GeminiHistoryView({ sessions, onDelete }: GeminiHistoryViewProps
 
               {isOpen && (
                 <div className="space-y-3 border-t border-slate-200/70 bg-white/60 p-5">
+                  {snapshots.length > 0 && (
+                    <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+                      {snapshots.map((src, idx) => (
+                        <button
+                          key={`${session.id}-snap-${idx}`}
+                          type="button"
+                          onClick={() => setPreviewImg(src)}
+                          className="h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-white/90 bg-slate-900/5 shadow-xs transition active:scale-95"
+                        >
+                          <img
+                            src={src}
+                            alt={`会話中の映像 ${idx + 1}`}
+                            className="h-full w-full object-cover"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
                   <div className="space-y-2.5">
                     {session.turns.map((turn) => (
                       <div
@@ -127,6 +152,20 @@ export function GeminiHistoryView({ sessions, onDelete }: GeminiHistoryViewProps
           );
         })
       )}
+
+      <FloatingModal
+        open={Boolean(previewImg)}
+        onClose={() => setPreviewImg(null)}
+        title="会話中のカメラ映像"
+      >
+        {previewImg && (
+          <img
+            src={previewImg}
+            alt="会話中のカメラ映像"
+            className="max-h-[70dvh] w-full rounded-2xl object-contain"
+          />
+        )}
+      </FloatingModal>
     </div>
   );
 }
