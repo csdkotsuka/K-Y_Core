@@ -1,8 +1,15 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, Radio, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, ExternalLink, MapPin, Radio, Trash2 } from 'lucide-react';
 import { DeleteConfirmModal } from './DeleteConfirmModal';
 import { FloatingModal } from './FloatingModal';
-import type { GeminiLiveHistorySession } from '../types/geminiHistory';
+import { LiveSnapshotMap } from './LiveSnapshotMap';
+import type { GeminiLiveHistorySession, GeminiLiveLocation } from '../types/geminiHistory';
+
+interface PreviewSnapshot {
+  imageUrl: string;
+  location?: GeminiLiveLocation;
+  createdAt?: number;
+}
 
 interface GeminiHistoryViewProps {
   sessions: GeminiLiveHistorySession[];
@@ -26,7 +33,7 @@ export function GeminiHistoryView({ sessions, onDelete }: GeminiHistoryViewProps
     null
   );
   const [deleting, setDeleting] = useState(false);
-  const [previewImg, setPreviewImg] = useState<string | null>(null);
+  const [previewSnapshot, setPreviewSnapshot] = useState<PreviewSnapshot | null>(null);
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget || deleting) return;
@@ -110,7 +117,7 @@ export function GeminiHistoryView({ sessions, onDelete }: GeminiHistoryViewProps
                         <button
                           key={`${session.id}-snap-${idx}`}
                           type="button"
-                          onClick={() => setPreviewImg(src)}
+                          onClick={() => setPreviewSnapshot({ imageUrl: src })}
                           className="h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-white/90 bg-slate-900/5 shadow-xs transition active:scale-95"
                         >
                           <img
@@ -130,13 +137,27 @@ export function GeminiHistoryView({ sessions, onDelete }: GeminiHistoryViewProps
                           key={turn.id}
                           className="rounded-2xl border border-slate-200/70 bg-white/80 p-2.5 shadow-xs"
                         >
-                          <div className="mb-1.5 flex items-center justify-between text-[11px] font-extrabold text-slate-500">
-                            <span>📷 会話中のカメラ映像</span>
+                          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-extrabold text-slate-500">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span>📷 会話中のカメラ映像</span>
+                              {turn.location && (
+                                <span className="inline-flex items-center gap-0.5 rounded-full bg-sky-500/12 px-2 py-0.5 text-[10px] font-extrabold text-sky-800">
+                                  <MapPin className="h-3 w-3" />
+                                  {turn.location.areaLabel || '位置情報あり'}
+                                </span>
+                              )}
+                            </div>
                             <span>{formatSessionDate(turn.createdAt)}</span>
                           </div>
                           <button
                             type="button"
-                            onClick={() => setPreviewImg(turn.imageUrl!)}
+                            onClick={() =>
+                              setPreviewSnapshot({
+                                imageUrl: turn.imageUrl!,
+                                location: turn.location,
+                                createdAt: turn.createdAt,
+                              })
+                            }
                             className="block w-full overflow-hidden rounded-xl bg-slate-900/5 transition active:scale-[0.99]"
                           >
                             <img
@@ -198,16 +219,51 @@ export function GeminiHistoryView({ sessions, onDelete }: GeminiHistoryViewProps
       />
 
       <FloatingModal
-        open={Boolean(previewImg)}
-        onClose={() => setPreviewImg(null)}
+        open={Boolean(previewSnapshot)}
+        onClose={() => setPreviewSnapshot(null)}
         title="会話中のカメラ映像"
       >
-        {previewImg && (
-          <img
-            src={previewImg}
-            alt="会話中のカメラ映像"
-            className="max-h-[70dvh] w-full rounded-2xl object-contain"
-          />
+        {previewSnapshot && (
+          <div className="space-y-4">
+            <img
+              src={previewSnapshot.imageUrl}
+              alt="会話中のカメラ映像"
+              className="max-h-[45dvh] w-full rounded-2xl bg-slate-900/5 object-contain"
+            />
+
+            {previewSnapshot.location ? (
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/15 px-3 py-1 text-xs font-extrabold text-sky-900">
+                    <MapPin className="h-3.5 w-3.5 text-sky-600" />
+                    <span>
+                      {previewSnapshot.location.areaLabel ||
+                        `${previewSnapshot.location.lat.toFixed(4)}, ${previewSnapshot.location.lng.toFixed(4)}`}
+                    </span>
+                  </div>
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${previewSnapshot.location.lat},${previewSnapshot.location.lng}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-full bg-slate-900/8 px-3 py-1 text-xs font-extrabold text-slate-800 hover:bg-slate-900/15"
+                  >
+                    <span>Googleマップで開く</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+
+                <LiveSnapshotMap
+                  lat={previewSnapshot.location.lat}
+                  lng={previewSnapshot.location.lng}
+                  label={previewSnapshot.location.areaLabel || '撮影地点'}
+                />
+              </div>
+            ) : (
+              <div className="rounded-2xl bg-slate-900/5 px-4 py-3 text-xs font-bold text-slate-500">
+                この写真には撮影時の位置情報がありません
+              </div>
+            )}
+          </div>
         )}
       </FloatingModal>
     </div>

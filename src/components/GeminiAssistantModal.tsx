@@ -48,6 +48,7 @@ import type { AccountingSettings, TransactionRecord } from '../types/accounting'
 import type { CalendarEvent } from '../types/calendar';
 import type {
   GeminiLiveHistorySession,
+  GeminiLiveLocation,
   GeminiLiveTurn,
 } from '../types/geminiHistory';
 import type { InvoiceItemPreset, InvoiceParty } from '../types/invoice';
@@ -285,6 +286,7 @@ export function GeminiAssistantModal({
   const liveSessionIdRef = useRef<string>('');
   const liveSnapshotsRef = useRef<string[]>([]);
   const liveLastSnapshotAtRef = useRef<number>(0);
+  const liveLocationRef = useRef<GeminiLiveLocation | null>(null);
   const [liveCameraOn, setLiveCameraOn] = useState(false);
   const [liveFullscreen, setLiveFullscreen] = useState(false);
   const [liveState, setLiveState] = useState<GeminiLiveConnectionState>('idle');
@@ -292,6 +294,54 @@ export function GeminiAssistantModal({
   const [liveNotice, setLiveNotice] = useState<string | null>(null);
 
   const liveCallActive = liveState === 'connecting' || liveState === 'connected';
+
+  const refreshLiveLocation = async (): Promise<GeminiLiveLocation | null> => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return null;
+    try {
+      const pos = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: false,
+          timeout: 6000,
+          maximumAge: 60000,
+        });
+      });
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+      let areaLabel = '';
+      try {
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
+            String(lat)
+          )}&lon=${encodeURIComponent(String(lng))}&accept-language=ja&zoom=10`
+        );
+        if (res.ok) {
+          const data = (await res.json()) as {
+            address?: {
+              province?: string;
+              state?: string;
+              city?: string;
+              town?: string;
+              village?: string;
+              county?: string;
+            };
+          };
+          const a = data.address;
+          if (a) {
+            const pref = a.province || a.state || '';
+            const city = a.city || a.town || a.village || a.county || '';
+            areaLabel = `${pref}${city}`.trim();
+          }
+        }
+      } catch {
+        // 住所取得に失敗しても緯度・経度は保持する
+      }
+      const loc: GeminiLiveLocation = areaLabel ? { lat, lng, areaLabel } : { lat, lng };
+      liveLocationRef.current = loc;
+      return loc;
+    } catch {
+      return null;
+    }
+  };
 
   const stopAppSession = () => {
     if (appSessionRef.current) {
@@ -326,7 +376,11 @@ export function GeminiAssistantModal({
     setLiveTurns(next);
   };
 
-  const appendLiveSnapshot = (imageUrl: string, capturedAt: number) => {
+  const appendLiveSnapshot = (
+    imageUrl: string,
+    capturedAt: number,
+    location?: GeminiLiveLocation | null
+  ) => {
     if (!imageUrl) return;
     const next: GeminiLiveTurn[] = [
       ...liveTurnsRef.current,
@@ -335,6 +389,7 @@ export function GeminiAssistantModal({
         role: 'snapshot',
         text: '',
         imageUrl,
+        ...(location ? { location } : {}),
         createdAt: capturedAt,
       },
     ];
@@ -369,6 +424,7 @@ export function GeminiAssistantModal({
     liveSessionIdRef.current = '';
     liveSnapshotsRef.current = [];
     liveLastSnapshotAtRef.current = 0;
+    liveLocationRef.current = null;
 
     void onSaveLiveHistory({
       id: sessionId,
@@ -445,18 +501,24 @@ export function GeminiAssistantModal({
         liveLastSnapshotAtRef.current = now;
         const snapIndex = liveSnapshotsRef.current.length;
         const sid = liveSessionIdRef.current;
+        const locPromise = liveLocationRef.current
+          ? Promise.resolve(liveLocationRef.current)
+          : refreshLiveLocation();
         canvas.toBlob(
           (blob) => {
             if (!blob) return;
-            void saveLiveSnapshotImage(sid, snapIndex, blob)
-              .then((url) => {
+            void Promise.all([
+              saveLiveSnapshotImage(sid, snapIndex, blob),
+              locPromise.catch(() => null),
+            ])
+              .then(([url, loc]) => {
                 if (
                   url &&
                   liveSessionIdRef.current === sid &&
                   liveSnapshotsRef.current.length < 4
                 ) {
                   liveSnapshotsRef.current.push(url);
-                  appendLiveSnapshot(url, now);
+                  appendLiveSnapshot(url, now, loc || liveLocationRef.current);
                 }
               })
               .catch(() => undefined);
@@ -806,7 +868,9 @@ export function GeminiAssistantModal({
     liveSessionIdRef.current = crypto.randomUUID();
     liveSnapshotsRef.current = [];
     liveLastSnapshotAtRef.current = 0;
+    liveLocationRef.current = null;
     setLiveTurns([]);
+    void refreshLiveLocation();
 
     let audioOnlyStream: MediaStream | undefined;
 
@@ -1158,7 +1222,45 @@ export function GeminiAssistantModal({
 
         {/* ==================== 機能B：ライブ解説（Gemini Live 映像＋音声） ==================== */}
         {activeTab === 'live' && (
-          <div className="space-y-4">
+          <div className="space-y-3">
+            {/* コントロールバー（上部に固定配置して終了ボタンを押しやすくする） */}
+            <div className="flex items-center justify-center">
+              <button
+                type="button"
+                disabled={liveState === 'connecting'}
+                onClick={() => void handleToggleLiveCall()}
+                aria-label={liveCallActive ? '通話を終了' : 'リアルタイム会話を開始'}
+                className={`flex h-12 w-full max-w-xs items-center justify-center gap-2 rounded-full font-extrabold text-white shadow-md transition active:scale-95 disabled:opacity-60 ${
+                  liveCallActive
+                    ? 'bg-rose-600'
+                    : 'bg-gradient-to-r from-emerald-500 to-teal-600'
+                }`}
+              >
+                {liveState === 'connecting' ? (
+                  <>
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                    <span className="text-sm">接続中...</span>
+                  </>
+                ) : liveCallActive ? (
+                  <>
+                    <PhoneOff className="h-5 w-5" />
+                    <span className="text-sm">ライブを終了する</span>
+                  </>
+                ) : (
+                  <>
+                    <Phone className="h-5 w-5" />
+                    <span className="text-sm">ライブ解説を開始</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {liveNotice && (
+              <div className="rounded-2xl border border-rose-200 bg-rose-50/90 px-4 py-3 text-xs font-bold leading-relaxed text-rose-700">
+                {liveNotice}
+              </div>
+            )}
+
             <div className="relative flex min-h-[220px] flex-col items-center justify-center overflow-hidden rounded-3xl border border-white/80 bg-slate-900/90 text-white shadow-inner">
               <video
                 ref={liveVideoRef}
@@ -1222,9 +1324,9 @@ export function GeminiAssistantModal({
               )}
             </div>
 
-            {/* 縮小時の会話テキスト表示 */}
+            {/* 縮小時の会話テキスト表示（映像の下でスクロール可能） */}
             {!liveFullscreen && liveTurns.length > 0 && (
-              <div className="max-h-48 space-y-2 overflow-y-auto rounded-2xl border border-white/80 bg-white/85 p-3.5 text-xs shadow-xs">
+              <div className="max-h-56 space-y-2 overflow-y-auto overscroll-contain rounded-2xl border border-white/80 bg-white/85 p-3.5 text-xs shadow-xs">
                 {liveTurns.map((turn) =>
                   turn.imageUrl ? (
                     <div
@@ -1259,44 +1361,6 @@ export function GeminiAssistantModal({
                 )}
               </div>
             )}
-
-            {liveNotice && (
-              <div className="rounded-2xl border border-rose-200 bg-rose-50/90 px-4 py-3 text-xs font-bold leading-relaxed text-rose-700">
-                {liveNotice}
-              </div>
-            )}
-
-            {/* コントロールバー（開始/終了ボタンのみ：開始でマイク＆カメラ自動ON） */}
-            <div className="flex items-center justify-center pt-1">
-              <button
-                type="button"
-                disabled={liveState === 'connecting'}
-                onClick={() => void handleToggleLiveCall()}
-                aria-label={liveCallActive ? '通話を終了' : 'リアルタイム会話を開始'}
-                className={`flex h-14 w-44 items-center justify-center gap-2 rounded-full font-extrabold text-white shadow-lg transition active:scale-95 disabled:opacity-60 ${
-                  liveCallActive
-                    ? 'bg-rose-600'
-                    : 'bg-gradient-to-r from-emerald-500 to-teal-600'
-                }`}
-              >
-                {liveState === 'connecting' ? (
-                  <>
-                    <Loader2 className="h-5 w-5 animate-spin" />
-                    <span className="text-sm">接続中</span>
-                  </>
-                ) : liveCallActive ? (
-                  <>
-                    <PhoneOff className="h-5 w-5" />
-                    <span className="text-sm">終了</span>
-                  </>
-                ) : (
-                  <>
-                    <Phone className="h-5 w-5" />
-                    <span className="text-sm">開始</span>
-                  </>
-                )}
-              </button>
-            </div>
 
             {/* 全画面カメラオーバーレイ */}
             {liveFullscreen &&
