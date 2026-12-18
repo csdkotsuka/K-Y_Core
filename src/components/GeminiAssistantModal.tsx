@@ -1,0 +1,1193 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  BookOpen,
+  Calendar,
+  Camera,
+  Check,
+  CheckSquare,
+  Edit3,
+  Heart,
+  ImagePlus,
+  Images,
+  Loader2,
+  MessageCircle,
+  Mic,
+  MicOff,
+  RotateCcw,
+  Send,
+  Sparkles,
+  Wallet,
+} from 'lucide-react';
+import { FloatingModal } from './FloatingModal';
+import {
+  analyzeMediaWithGemini,
+  interpretVoiceTask,
+  type GeminiCalendarDraft,
+  type GeminiMediaAnalysisResult,
+  type GeminiMediaMode,
+  type GeminiTaskDraft,
+  type GeminiTodoDraft,
+  type GeminiTransactionDraft,
+  type GeminiWishlistDraft,
+} from '../lib/geminiAssistantApi';
+import { GEMINI_LIVE_CONFIG } from '../lib/geminiLive';
+import type { AccountingSettings } from '../types/accounting';
+import type { TodoAssignee, TodoPriority } from '../types/todo';
+import type { WishlistCategory } from '../types/wishlist';
+
+interface SpeechRecognitionAlternativeLike {
+  transcript: string;
+}
+
+interface SpeechRecognitionResultLike {
+  isFinal: boolean;
+  length: number;
+  0: SpeechRecognitionAlternativeLike;
+}
+
+interface SpeechRecognitionEventLike {
+  results: ArrayLike<SpeechRecognitionResultLike>;
+}
+
+interface SpeechRecognitionErrorEventLike {
+  error?: string;
+}
+
+interface SpeechRecognitionInstanceLike {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  maxAlternatives: number;
+  onstart: (() => void) | null;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+}
+
+type SpeechRecognitionConstructorLike = new () => SpeechRecognitionInstanceLike;
+
+function getSpeechRecognitionCtor(): SpeechRecognitionConstructorLike | null {
+  if (typeof window === 'undefined') return null;
+  const win = window as unknown as {
+    SpeechRecognition?: SpeechRecognitionConstructorLike;
+    webkitSpeechRecognition?: SpeechRecognitionConstructorLike;
+  };
+  return win.SpeechRecognition || win.webkitSpeechRecognition || null;
+}
+
+/**
+ * Gemini ブランドを想起させる 4点星アイコン
+ */
+export function GeminiSparkleIcon({ className = 'h-6 w-6' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      className={className}
+      aria-hidden="true"
+    >
+      <path
+        d="M12 2C12.6 7.4 16.6 11.4 22 12C16.6 12.6 12.6 16.6 12 22C11.4 16.6 7.4 12.6 2 12C7.4 11.4 11.4 7.4 12 2Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
+type AssistantTab = 'voice' | 'media';
+
+interface GeminiAssistantModalProps {
+  open: boolean;
+  onClose: () => void;
+  currentRole: 'kazuhiro' | 'yu';
+  settings: AccountingSettings;
+  onExecuteTask: (draft: GeminiTaskDraft) => Promise<void>;
+  onSaveToAlbum: (file: File, caption: string) => Promise<void>;
+  onShareToMessage: (text: string, file: File) => Promise<void>;
+}
+
+const ACTION_META: Record<
+  GeminiTaskDraft['action'],
+  { label: string; colorClass: string; icon: typeof CheckSquare }
+> = {
+  add_todo: {
+    label: 'ふたりToDo に追加',
+    colorClass: 'bg-sky-500/15 text-sky-800 border-sky-200',
+    icon: CheckSquare,
+  },
+  add_calendar_event: {
+    label: 'カレンダー に予定追加',
+    colorClass: 'bg-indigo-500/15 text-indigo-800 border-indigo-200',
+    icon: Calendar,
+  },
+  add_wishlist_item: {
+    label: 'ウィッシュリスト に追加',
+    colorClass: 'bg-pink-500/15 text-pink-800 border-pink-200',
+    icon: Heart,
+  },
+  add_transaction: {
+    label: '収支・会計 に記録',
+    colorClass: 'bg-emerald-500/15 text-emerald-800 border-emerald-200',
+    icon: Wallet,
+  },
+};
+
+export function GeminiAssistantModal({
+  open,
+  onClose,
+  currentRole,
+  settings,
+  onExecuteTask,
+  onSaveToAlbum,
+  onShareToMessage,
+}: GeminiAssistantModalProps) {
+  const [activeTab, setActiveTab] = useState<AssistantTab>('voice');
+
+  // 音声タスク指示 State
+  const [listening, setListening] = useState(false);
+  const [transcript, setTranscript] = useState('');
+  const [interpreting, setInterpreting] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
+  const [draft, setDraft] = useState<GeminiTaskDraft | null>(null);
+  const [editingDraft, setEditingDraft] = useState(false);
+  const [executingTask, setExecutingTask] = useState(false);
+  const recognitionRef = useRef<SpeechRecognitionInstanceLike | null>(null);
+  const transcriptRef = useRef('');
+
+  // カメラ・写真・動画分析 State
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const mediaInputRef = useRef<HTMLInputElement>(null);
+  const [mediaFile, setMediaFile] = useState<File | null>(null);
+  const [mediaPreviewUrl, setMediaPreviewUrl] = useState<string | null>(null);
+  const [mediaMode, setMediaMode] = useState<GeminiMediaMode>('summary');
+  const [customQuestion, setCustomQuestion] = useState('');
+  const [analyzingMedia, setAnalyzingMedia] = useState(false);
+  const [mediaError, setMediaError] = useState<string | null>(null);
+  const [analysisResult, setAnalysisResult] = useState<GeminiMediaAnalysisResult | null>(
+    null
+  );
+  const [savingAlbum, setSavingAlbum] = useState(false);
+  const [sharingMessage, setSharingMessage] = useState(false);
+  const [mediaActionDone, setMediaActionDone] = useState<string | null>(null);
+
+  const speechSupported = Boolean(getSpeechRecognitionCtor());
+
+  // 開くたびにデフォルト状態（音声タスク指示）にリセット
+  useEffect(() => {
+    if (!open) {
+      recognitionRef.current?.abort();
+      recognitionRef.current = null;
+      setListening(false);
+      return;
+    }
+    setActiveTab('voice');
+    setVoiceError(null);
+    setVoiceNotice(null);
+    setDraft(null);
+    setEditingDraft(false);
+    setMediaError(null);
+    setMediaActionDone(null);
+  }, [open]);
+
+  // プレビューObjectURLのクリーンアップ
+  useEffect(() => {
+    return () => {
+      if (mediaPreviewUrl) {
+        URL.revokeObjectURL(mediaPreviewUrl);
+      }
+    };
+  }, [mediaPreviewUrl]);
+
+  const runInterpret = async (textToParse: string) => {
+    const clean = textToParse.trim();
+    if (!clean) {
+      setVoiceError('音声またはテキストで指示を入力してください。');
+      return;
+    }
+    setVoiceError(null);
+    setVoiceNotice(null);
+    setInterpreting(true);
+    setDraft(null);
+    setEditingDraft(false);
+
+    try {
+      const res = await interpretVoiceTask({
+        transcript: clean,
+        currentRole,
+        categories: settings.categories,
+      });
+      if (res.status === 'matched') {
+        setDraft(res.draft);
+      } else {
+        setVoiceError(res.message);
+      }
+    } catch (err) {
+      setVoiceError(
+        err instanceof Error ? err.message : 'AI解析に失敗しました。'
+      );
+    } finally {
+      setInterpreting(false);
+    }
+  };
+
+  const handleToggleListening = () => {
+    if (listening) {
+      recognitionRef.current?.stop();
+      setListening(false);
+      return;
+    }
+
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) {
+      setVoiceError(
+        'このブラウザは音声認識に対応していません。下のテキスト欄から入力してください。'
+      );
+      return;
+    }
+
+    setVoiceError(null);
+    setVoiceNotice(null);
+    setDraft(null);
+    setEditingDraft(false);
+    setTranscript('');
+    transcriptRef.current = '';
+
+    const recognition = new Ctor();
+    recognition.lang = 'ja-JP';
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = () => {
+      setListening(true);
+    };
+
+    recognition.onresult = (event) => {
+      let combined = '';
+      for (let i = 0; i < event.results.length; i += 1) {
+        combined += event.results[i][0]?.transcript || '';
+      }
+      transcriptRef.current = combined;
+      setTranscript(combined);
+    };
+
+    recognition.onerror = (event) => {
+      setListening(false);
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        setVoiceError(
+          'マイクの使用が許可されていません。ブラウザの設定を確認するか、テキストで入力してください。'
+        );
+      } else if (event.error === 'no-speech') {
+        setVoiceError('音声が聞き取れませんでした。もう一度お試しください。');
+      } else if (event.error !== 'aborted') {
+        setVoiceError('音声認識中にエラーが発生しました。');
+      }
+    };
+
+    recognition.onend = () => {
+      setListening(false);
+      const finalText = transcriptRef.current.trim();
+      if (finalText) {
+        void runInterpret(finalText);
+      }
+    };
+
+    recognitionRef.current = recognition;
+    try {
+      recognition.start();
+    } catch {
+      setListening(false);
+      setVoiceError('音声認識を開始できませんでした。');
+    }
+  };
+
+  const handleConfirmDraft = async () => {
+    if (!draft) return;
+    if (
+      draft.action === 'add_transaction' &&
+      (!Number.isFinite(draft.amount) || draft.amount <= 0)
+    ) {
+      setVoiceError('金額を1円以上で入力してください（「修正」から変更できます）。');
+      setEditingDraft(true);
+      return;
+    }
+    if (!draft.title.trim()) {
+      setVoiceError('タイトルを入力してください。');
+      setEditingDraft(true);
+      return;
+    }
+
+    setExecutingTask(true);
+    setVoiceError(null);
+    try {
+      await onExecuteTask(draft);
+      const label = ACTION_META[draft.action].label;
+      setVoiceNotice(`「${draft.title}」を ${label} に登録しました！`);
+      setDraft(null);
+      setEditingDraft(false);
+      setTranscript('');
+    } catch (err) {
+      setVoiceError(
+        err instanceof Error ? err.message : '登録に失敗しました。'
+      );
+    } finally {
+      setExecutingTask(false);
+    }
+  };
+
+  const handleCancelDraft = () => {
+    setDraft(null);
+    setEditingDraft(false);
+    setVoiceError(null);
+  };
+
+  const handleMediaSelected = (file: File | undefined) => {
+    if (!file) return;
+    if (mediaPreviewUrl) {
+      URL.revokeObjectURL(mediaPreviewUrl);
+    }
+    setMediaFile(file);
+    setMediaPreviewUrl(URL.createObjectURL(file));
+    setAnalysisResult(null);
+    setMediaError(null);
+    setMediaActionDone(null);
+  };
+
+  const handleAnalyzeMedia = async () => {
+    if (!mediaFile) {
+      setMediaError('先にカメラで撮影するか、写真・動画を選んでください。');
+      return;
+    }
+    setAnalyzingMedia(true);
+    setMediaError(null);
+    setMediaActionDone(null);
+
+    try {
+      const result = await analyzeMediaWithGemini({
+        file: mediaFile,
+        mode: mediaMode,
+        customQuestion,
+      });
+      setAnalysisResult(result);
+    } catch (err) {
+      setMediaError(
+        err instanceof Error ? err.message : 'AI分析に失敗しました。'
+      );
+    } finally {
+      setAnalyzingMedia(false);
+    }
+  };
+
+  const handleSaveAlbumClick = async () => {
+    if (!mediaFile || !analysisResult) return;
+    if (mediaFile.type.startsWith('video/')) {
+      setMediaError('アルバム保存は写真（画像）のみ対応しています。動画は「メッセージで共有」をご利用ください。');
+      return;
+    }
+    setSavingAlbum(true);
+    setMediaError(null);
+    try {
+      const caption = `【AI${analysisResult.mode === 'deep_dive' ? '深掘り解説' : '要約'}】${analysisResult.title}\n${analysisResult.analysis}`;
+      await onSaveToAlbum(mediaFile, caption.slice(0, 500));
+      setMediaActionDone('アルバムに保存しました！');
+    } catch (err) {
+      setMediaError(
+        err instanceof Error ? err.message : 'アルバムへの保存に失敗しました。'
+      );
+    } finally {
+      setSavingAlbum(false);
+    }
+  };
+
+  const handleShareMessageClick = async () => {
+    if (!mediaFile || !analysisResult) return;
+    setSharingMessage(true);
+    setMediaError(null);
+    try {
+      const modeLabel = analysisResult.mode === 'deep_dive' ? '深掘り解説' : '要約';
+      const text = `【Gemini ${modeLabel}】${analysisResult.title}\n\n${analysisResult.analysis}`;
+      await onShareToMessage(text, mediaFile);
+      setMediaActionDone('メッセージで共有しました！');
+    } catch (err) {
+      setMediaError(
+        err instanceof Error ? err.message : 'メッセージの送信に失敗しました。'
+      );
+    } finally {
+      setSharingMessage(false);
+    }
+  };
+
+  const isVideoFile = Boolean(mediaFile?.type.startsWith('video/'));
+
+  return (
+    <FloatingModal
+      open={open}
+      onClose={onClose}
+      title="Gemini アシスタント"
+      variant="sheet"
+    >
+      <div className="space-y-5">
+        {/* 機能切り替えタブ（音声タスク指示 vs カメラ・写真・動画で分析） */}
+        <div className="grid grid-cols-2 gap-2 rounded-2xl bg-slate-900/6 p-1.5">
+          <button
+            type="button"
+            onClick={() => setActiveTab('voice')}
+            className={`flex items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-extrabold transition active:scale-[0.98] ${
+              activeTab === 'voice'
+                ? 'bg-white text-slate-900 shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Mic className="h-5 w-5 text-indigo-600" />
+            <span>音声タスク指示</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('media')}
+            className={`flex items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-extrabold transition active:scale-[0.98] ${
+              activeTab === 'media'
+                ? 'bg-white text-slate-900 shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Camera className="h-5 w-5 text-violet-600" />
+            <span>カメラ・写真・動画</span>
+          </button>
+        </div>
+
+        {/* 将来の Gemini Live API 用フラグプレースホルダー */}
+        {GEMINI_LIVE_CONFIG.enabled && (
+          <div className="flex items-center justify-between rounded-2xl border border-indigo-200/80 bg-indigo-50/70 px-4 py-2.5 text-xs font-bold text-indigo-800">
+            <span>Gemini Live（リアルタイム会話）接続準備モード</span>
+            <span className="rounded-full bg-indigo-600 px-2.5 py-0.5 text-[11px] text-white">
+              Preview
+            </span>
+          </div>
+        )}
+
+        {/* ==================== 機能A：音声タスク指示 ==================== */}
+        {activeTab === 'voice' && (
+          <div className="space-y-4">
+            {/* マイク操作エリア */}
+            <div className="flex flex-col items-center rounded-3xl border border-white/80 bg-white/75 p-5 text-center shadow-xs">
+              <button
+                type="button"
+                onClick={handleToggleListening}
+                disabled={interpreting || executingTask}
+                aria-label={listening ? '音声入力を停止' : '話しかける'}
+                className={`relative flex h-20 w-20 items-center justify-center rounded-full text-white shadow-lg transition active:scale-95 disabled:opacity-60 ${
+                  listening
+                    ? 'bg-rose-500 ring-8 ring-rose-400/30 animate-pulse'
+                    : 'bg-gradient-to-br from-indigo-500 via-violet-500 to-sky-500'
+                }`}
+              >
+                {listening ? (
+                  <MicOff className="h-9 w-9" />
+                ) : (
+                  <Mic className="h-9 w-9" />
+                )}
+              </button>
+
+              <p className="mt-3 text-base font-extrabold text-slate-900">
+                {listening
+                  ? '聞き取り中… 話し終わったらタップ'
+                  : interpreting
+                    ? 'Gemini が内容を解析しています…'
+                    : 'マイクをタップして話しかける'}
+              </p>
+              <p className="mt-1 text-xs font-semibold leading-relaxed text-slate-500">
+                例：「明日15時に歯医者」「牛乳を買うをToDo」「ランチ1500円」「温泉に行きたい」
+              </p>
+
+              {!speechSupported && (
+                <p className="mt-2 rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800">
+                  音声認識非対応ブラウザのため、下のテキスト欄をご利用ください。
+                </p>
+              )}
+            </div>
+
+            {/* テキスト入力・修正＆送信欄 */}
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={transcript}
+                onChange={(e) => setTranscript(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    void runInterpret(transcript);
+                  }
+                }}
+                placeholder="認識結果の編集・テキスト入力もできます"
+                className="min-w-0 flex-1 rounded-2xl border border-slate-200/90 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none"
+              />
+              <button
+                type="button"
+                disabled={interpreting || !transcript.trim()}
+                onClick={() => void runInterpret(transcript)}
+                className="flex shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-slate-900 px-4 py-3 text-sm font-extrabold text-white shadow-sm transition active:scale-95 disabled:opacity-40"
+              >
+                {interpreting ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : (
+                  <Send className="h-5 w-5" />
+                )}
+                <span>解析</span>
+              </button>
+            </div>
+
+            {voiceError && (
+              <div className="rounded-2xl border border-rose-200 bg-rose-50/90 px-4 py-3 text-sm font-bold text-rose-700">
+                {voiceError}
+              </div>
+            )}
+
+            {voiceNotice && (
+              <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/90 px-4 py-3 text-sm font-extrabold text-emerald-800">
+                <Check className="h-5 w-5 shrink-0" />
+                <span>{voiceNotice}</span>
+              </div>
+            )}
+
+            {/* 確認カード（「登録」「修正」「取消」） */}
+            {draft && (
+              <div className="space-y-4 rounded-3xl border border-indigo-200/80 bg-white/95 p-5 shadow-md">
+                {(() => {
+                  const meta = ACTION_META[draft.action];
+                  const Icon = meta.icon;
+                  return (
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-extrabold ${meta.colorClass}`}
+                      >
+                        <Icon className="h-4 w-4" />
+                        {meta.label}
+                      </span>
+                      <span className="text-xs font-bold text-slate-400">
+                        内容を確認してください
+                      </span>
+                    </div>
+                  );
+                })()}
+
+                {!editingDraft ? (
+                  <DraftPreviewCard draft={draft} settings={settings} />
+                ) : (
+                  <DraftEditForm
+                    draft={draft}
+                    settings={settings}
+                    onChange={setDraft}
+                  />
+                )}
+
+                <div className="grid grid-cols-3 gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={executingTask}
+                    onClick={handleCancelDraft}
+                    className="flex items-center justify-center gap-1 rounded-2xl bg-slate-900/8 py-3.5 text-sm font-extrabold text-slate-700 transition active:scale-95 disabled:opacity-50"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    <span>取消</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={executingTask}
+                    onClick={() => setEditingDraft((prev) => !prev)}
+                    className="flex items-center justify-center gap-1 rounded-2xl bg-amber-500/15 py-3.5 text-sm font-extrabold text-amber-800 transition active:scale-95 disabled:opacity-50"
+                  >
+                    <Edit3 className="h-4 w-4" />
+                    <span>{editingDraft ? '確認' : '修正'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={executingTask}
+                    onClick={() => void handleConfirmDraft()}
+                    className="flex items-center justify-center gap-1 rounded-2xl bg-indigo-600 py-3.5 text-sm font-extrabold text-white shadow-md transition active:scale-95 disabled:opacity-50"
+                  >
+                    {executingTask ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Check className="h-4 w-4" />
+                    )}
+                    <span>登録</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ==================== 機能B：カメラ・写真・動画で分析 ==================== */}
+        {activeTab === 'media' && (
+          <div className="space-y-4">
+            {/* 非表示のファイル入力（カメラ撮影 / アルバム・動画選択） */}
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={(e) => {
+                handleMediaSelected(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+            <input
+              ref={mediaInputRef}
+              type="file"
+              accept="image/*,video/*"
+              className="hidden"
+              onChange={(e) => {
+                handleMediaSelected(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+
+            {/* 撮影・ファイル選択ボタン */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => cameraInputRef.current?.click()}
+                className="flex items-center justify-center gap-2 rounded-2xl border border-white/80 bg-white/85 px-4 py-3.5 text-sm font-extrabold text-slate-900 shadow-xs transition active:scale-95"
+              >
+                <Camera className="h-5 w-5 text-violet-600" />
+                <span>カメラで撮影</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => mediaInputRef.current?.click()}
+                className="flex items-center justify-center gap-2 rounded-2xl border border-white/80 bg-white/85 px-4 py-3.5 text-sm font-extrabold text-slate-900 shadow-xs transition active:scale-95"
+              >
+                <ImagePlus className="h-5 w-5 text-sky-600" />
+                <span>写真・動画を選ぶ</span>
+              </button>
+            </div>
+
+            {/* 選択中メディアのプレビュー */}
+            {mediaPreviewUrl && (
+              <div className="overflow-hidden rounded-3xl border border-white/80 bg-slate-900/5">
+                {isVideoFile ? (
+                  <video
+                    src={mediaPreviewUrl}
+                    controls
+                    playsInline
+                    className="max-h-60 w-full bg-black object-contain"
+                  />
+                ) : (
+                  <img
+                    src={mediaPreviewUrl}
+                    alt="分析対象プレビュー"
+                    className="max-h-60 w-full object-contain"
+                  />
+                )}
+              </div>
+            )}
+
+            {/* モード選択（要約 / 深掘り解説） */}
+            <div className="space-y-1.5">
+              <div className="text-xs font-extrabold text-slate-500">
+                分析モード（静かな場所でも画面タップ＆文字で確認できます）
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setMediaMode('summary')}
+                  className={`flex flex-col items-start rounded-2xl border p-3 text-left transition active:scale-[0.98] ${
+                    mediaMode === 'summary'
+                      ? 'border-indigo-500 bg-indigo-50/90 text-indigo-950 shadow-xs'
+                      : 'border-white/80 bg-white/75 text-slate-700'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 text-sm font-extrabold">
+                    <Sparkles className="h-4 w-4 text-indigo-600" />
+                    <span>要約</span>
+                  </div>
+                  <span className="mt-0.5 text-[11px] font-semibold text-slate-500">
+                    要点だけを簡潔にまとめる
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setMediaMode('deep_dive')}
+                  className={`flex flex-col items-start rounded-2xl border p-3 text-left transition active:scale-[0.98] ${
+                    mediaMode === 'deep_dive'
+                      ? 'border-violet-500 bg-violet-50/90 text-violet-950 shadow-xs'
+                      : 'border-white/80 bg-white/75 text-slate-700'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 text-sm font-extrabold">
+                    <BookOpen className="h-4 w-4 text-violet-600" />
+                    <span>深掘り解説</span>
+                  </div>
+                  <span className="mt-0.5 text-[11px] font-semibold text-slate-500">
+                    背景や展示物の詳細まで解説
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {/* 任意の追加質問 + 送信ボタン */}
+            <div className="space-y-2.5">
+              <input
+                type="text"
+                value={customQuestion}
+                onChange={(e) => setCustomQuestion(e.target.value)}
+                placeholder="質問があれば入力（例：時代背景や見どころは？）"
+                className="w-full rounded-2xl border border-slate-200/90 bg-white/90 px-4 py-3 text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:border-violet-400 focus:outline-none"
+              />
+
+              <button
+                type="button"
+                disabled={!mediaFile || analyzingMedia}
+                onClick={() => void handleAnalyzeMedia()}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-3.5 text-base font-extrabold text-white shadow-md transition active:scale-[0.99] disabled:opacity-45"
+              >
+                {analyzingMedia ? (
+                  <>
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                    <span>Gemini が分析しています…</span>
+                  </>
+                ) : (
+                  <>
+                    <GeminiSparkleIcon className="h-5 w-5" />
+                    <span>
+                      {mediaMode === 'deep_dive'
+                        ? '深掘り解説をみる'
+                        : '要点を要約する'}
+                    </span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {mediaError && (
+              <div className="rounded-2xl border border-rose-200 bg-rose-50/90 px-4 py-3 text-sm font-bold text-rose-700">
+                {mediaError}
+              </div>
+            )}
+
+            {mediaActionDone && (
+              <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/90 px-4 py-3 text-sm font-extrabold text-emerald-800">
+                <Check className="h-5 w-5 shrink-0" />
+                <span>{mediaActionDone}</span>
+              </div>
+            )}
+
+            {/* 分析結果表示 + アルバム保存 / メッセージ共有ボタン */}
+            {analysisResult && (
+              <div className="space-y-4 rounded-3xl border border-white/90 bg-white/95 p-5 shadow-md">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-lg font-black text-slate-900">
+                    {analysisResult.title}
+                  </h3>
+                  <span className="shrink-0 rounded-full bg-violet-500/12 px-2.5 py-1 text-[11px] font-extrabold text-violet-800">
+                    {analysisResult.mode === 'deep_dive' ? '深掘り解説' : '要約'}
+                  </span>
+                </div>
+
+                <div className="whitespace-pre-wrap text-[15px] font-medium leading-relaxed text-slate-800">
+                  {analysisResult.analysis}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-3">
+                  <button
+                    type="button"
+                    disabled={savingAlbum || sharingMessage || isVideoFile}
+                    onClick={() => void handleSaveAlbumClick()}
+                    title={isVideoFile ? 'アルバムは写真のみ対応しています' : undefined}
+                    className="flex items-center justify-center gap-1.5 rounded-2xl bg-slate-900/8 px-3 py-3 text-sm font-extrabold text-slate-800 transition active:scale-95 disabled:opacity-45"
+                  >
+                    {savingAlbum ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Images className="h-4 w-4 text-sky-600" />
+                    )}
+                    <span>アルバムへ保存</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={savingAlbum || sharingMessage}
+                    onClick={() => void handleShareMessageClick()}
+                    className="flex items-center justify-center gap-1.5 rounded-2xl bg-slate-900 px-3 py-3 text-sm font-extrabold text-white shadow-sm transition active:scale-95 disabled:opacity-45"
+                  >
+                    {sharingMessage ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <MessageCircle className="h-4 w-4" />
+                    )}
+                    <span>メッセージで共有</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </FloatingModal>
+  );
+}
+
+function DraftPreviewCard({
+  draft,
+  settings,
+}: {
+  draft: GeminiTaskDraft;
+  settings: AccountingSettings;
+}) {
+  if (draft.action === 'add_todo') {
+    const assigneeLabel =
+      draft.assignee === 'kazuhiro'
+        ? 'かずひろ'
+        : draft.assignee === 'yu'
+          ? 'ゆう'
+          : 'ふたり';
+    const priorityLabel =
+      draft.priority === 'high' ? '高' : draft.priority === 'low' ? '低' : '通常';
+    return (
+      <div className="space-y-2 text-sm">
+        <div className="text-lg font-black text-slate-900">{draft.title}</div>
+        <div className="flex flex-wrap gap-2 text-xs font-bold text-slate-600">
+          <span className="rounded-xl bg-slate-100 px-2.5 py-1">
+            担当: {assigneeLabel}
+          </span>
+          <span className="rounded-xl bg-slate-100 px-2.5 py-1">
+            優先度: {priorityLabel}
+          </span>
+          {draft.dueDate && (
+            <span className="rounded-xl bg-slate-100 px-2.5 py-1">
+              期限: {draft.dueDate}
+            </span>
+          )}
+        </div>
+        {draft.memo && (
+          <div className="text-xs font-semibold text-slate-500">メモ: {draft.memo}</div>
+        )}
+      </div>
+    );
+  }
+
+  if (draft.action === 'add_calendar_event') {
+    return (
+      <div className="space-y-2 text-sm">
+        <div className="text-lg font-black text-slate-900">{draft.title}</div>
+        <div className="flex flex-wrap gap-2 text-xs font-bold text-slate-600">
+          <span className="rounded-xl bg-slate-100 px-2.5 py-1">
+            日付: {draft.date}
+          </span>
+          <span className="rounded-xl bg-slate-100 px-2.5 py-1">
+            時間: {draft.allDay ? '終日' : `${draft.startTime || '--:--'} 〜 ${draft.endTime || '--:--'}`}
+          </span>
+          {draft.location && (
+            <span className="rounded-xl bg-slate-100 px-2.5 py-1">
+              場所: {draft.location}
+            </span>
+          )}
+        </div>
+        {draft.memo && (
+          <div className="text-xs font-semibold text-slate-500">メモ: {draft.memo}</div>
+        )}
+      </div>
+    );
+  }
+
+  if (draft.action === 'add_wishlist_item') {
+    const catLabels: Record<WishlistCategory, string> = {
+      item: 'ほしいモノ',
+      place: '行きたい場所',
+      food: '食べたいモノ',
+      experience: 'やりたい体験',
+      other: 'その他',
+    };
+    return (
+      <div className="space-y-2 text-sm">
+        <div className="text-lg font-black text-slate-900">{draft.title}</div>
+        <div className="flex flex-wrap gap-2 text-xs font-bold text-slate-600">
+          <span className="rounded-xl bg-slate-100 px-2.5 py-1">
+            種類: {catLabels[draft.category]}
+          </span>
+          {draft.priceEstimate && (
+            <span className="rounded-xl bg-slate-100 px-2.5 py-1">
+              予算目安: ¥{draft.priceEstimate.toLocaleString()}
+            </span>
+          )}
+        </div>
+        {draft.memo && (
+          <div className="text-xs font-semibold text-slate-500">メモ: {draft.memo}</div>
+        )}
+      </div>
+    );
+  }
+
+  const catName =
+    settings.categories.find((c) => c.id === draft.categoryId)?.name ||
+    draft.categoryId;
+
+  return (
+    <div className="space-y-2 text-sm">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-lg font-black text-slate-900">{draft.title}</span>
+        <span
+          className={`text-xl font-black ${
+            draft.type === 'income' ? 'text-emerald-600' : 'text-slate-900'
+          }`}
+        >
+          {draft.type === 'income' ? '+' : '-'}¥{draft.amount.toLocaleString()}
+        </span>
+      </div>
+      <div className="flex flex-wrap gap-2 text-xs font-bold text-slate-600">
+        <span className="rounded-xl bg-slate-100 px-2.5 py-1">
+          日付: {draft.date}
+        </span>
+        <span className="rounded-xl bg-slate-100 px-2.5 py-1">
+          カテゴリ: {catName}
+        </span>
+        <span className="rounded-xl bg-slate-100 px-2.5 py-1">
+          税率: {draft.taxRate}%
+        </span>
+      </div>
+      {draft.memo && (
+        <div className="text-xs font-semibold text-slate-500">メモ: {draft.memo}</div>
+      )}
+    </div>
+  );
+}
+
+function DraftEditForm({
+  draft,
+  settings,
+  onChange,
+}: {
+  draft: GeminiTaskDraft;
+  settings: AccountingSettings;
+  onChange: (next: GeminiTaskDraft) => void;
+}) {
+  if (draft.action === 'add_todo') {
+    const d: GeminiTodoDraft = draft;
+    return (
+      <div className="space-y-2.5 text-sm">
+        <input
+          type="text"
+          value={d.title}
+          onChange={(e) => onChange({ ...d, title: e.target.value })}
+          placeholder="タイトル"
+          className="w-full rounded-xl border border-slate-200 px-3 py-2 font-bold text-slate-900"
+        />
+        <div className="grid grid-cols-3 gap-2">
+          <input
+            type="date"
+            value={d.dueDate || ''}
+            onChange={(e) =>
+              onChange({ ...d, dueDate: e.target.value || undefined })
+            }
+            className="rounded-xl border border-slate-200 px-2.5 py-2 text-xs font-bold text-slate-900"
+          />
+          <select
+            value={d.assignee}
+            onChange={(e) =>
+              onChange({ ...d, assignee: e.target.value as TodoAssignee })
+            }
+            className="rounded-xl border border-slate-200 px-2 py-2 text-xs font-bold text-slate-900"
+          >
+            <option value="shared">ふたり</option>
+            <option value="kazuhiro">かずひろ</option>
+            <option value="yu">ゆう</option>
+          </select>
+          <select
+            value={d.priority}
+            onChange={(e) =>
+              onChange({ ...d, priority: e.target.value as TodoPriority })
+            }
+            className="rounded-xl border border-slate-200 px-2 py-2 text-xs font-bold text-slate-900"
+          >
+            <option value="normal">通常</option>
+            <option value="high">高</option>
+            <option value="low">低</option>
+          </select>
+        </div>
+      </div>
+    );
+  }
+
+  if (draft.action === 'add_calendar_event') {
+    const d: GeminiCalendarDraft = draft;
+    return (
+      <div className="space-y-2.5 text-sm">
+        <input
+          type="text"
+          value={d.title}
+          onChange={(e) => onChange({ ...d, title: e.target.value })}
+          placeholder="予定のタイトル"
+          className="w-full rounded-xl border border-slate-200 px-3 py-2 font-bold text-slate-900"
+        />
+        <div className="grid grid-cols-2 gap-2">
+          <input
+            type="date"
+            value={d.date}
+            onChange={(e) => onChange({ ...d, date: e.target.value })}
+            className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-900"
+          />
+          <label className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-800">
+            <input
+              type="checkbox"
+              checked={d.allDay}
+              onChange={(e) => onChange({ ...d, allDay: e.target.checked })}
+            />
+            終日
+          </label>
+        </div>
+        {!d.allDay && (
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="time"
+              value={d.startTime || ''}
+              onChange={(e) => onChange({ ...d, startTime: e.target.value })}
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-900"
+            />
+            <input
+              type="time"
+              value={d.endTime || ''}
+              onChange={(e) => onChange({ ...d, endTime: e.target.value })}
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-900"
+            />
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (draft.action === 'add_wishlist_item') {
+    const d: GeminiWishlistDraft = draft;
+    return (
+      <div className="space-y-2.5 text-sm">
+        <input
+          type="text"
+          value={d.title}
+          onChange={(e) => onChange({ ...d, title: e.target.value })}
+          placeholder="項目名"
+          className="w-full rounded-xl border border-slate-200 px-3 py-2 font-bold text-slate-900"
+        />
+        <div className="grid grid-cols-2 gap-2">
+          <select
+            value={d.category}
+            onChange={(e) =>
+              onChange({ ...d, category: e.target.value as WishlistCategory })
+            }
+            className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-900"
+          >
+            <option value="item">ほしいモノ</option>
+            <option value="place">行きたい場所</option>
+            <option value="food">食べたいモノ</option>
+            <option value="experience">やりたい体験</option>
+            <option value="other">その他</option>
+          </select>
+          <input
+            type="number"
+            value={d.priceEstimate ?? ''}
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              onChange({
+                ...d,
+                priceEstimate: Number.isFinite(v) && v > 0 ? Math.round(v) : undefined,
+              });
+            }}
+            placeholder="予算目安（円）"
+            className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-900"
+          />
+        </div>
+      </div>
+    );
+  }
+
+  const d: GeminiTransactionDraft = draft;
+  const filteredCats = settings.categories.filter((c) => c.type === d.type);
+  return (
+    <div className="space-y-2.5 text-sm">
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={() =>
+            onChange({
+              ...d,
+              type: 'expense',
+              categoryId:
+                settings.categories.find((c) => c.type === 'expense')?.id ||
+                d.categoryId,
+            })
+          }
+          className={`rounded-xl py-2 text-xs font-extrabold ${
+            d.type === 'expense'
+              ? 'bg-slate-900 text-white'
+              : 'bg-slate-100 text-slate-600'
+          }`}
+        >
+          支出
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            onChange({
+              ...d,
+              type: 'income',
+              categoryId:
+                settings.categories.find((c) => c.type === 'income')?.id ||
+                d.categoryId,
+            })
+          }
+          className={`rounded-xl py-2 text-xs font-extrabold ${
+            d.type === 'income'
+              ? 'bg-emerald-600 text-white'
+              : 'bg-slate-100 text-slate-600'
+          }`}
+        >
+          収入
+        </button>
+      </div>
+      <input
+        type="text"
+        value={d.title}
+        onChange={(e) => onChange({ ...d, title: e.target.value })}
+        placeholder="内容・店名"
+        className="w-full rounded-xl border border-slate-200 px-3 py-2 font-bold text-slate-900"
+      />
+      <div className="grid grid-cols-2 gap-2">
+        <input
+          type="number"
+          value={d.amount || ''}
+          onChange={(e) =>
+            onChange({ ...d, amount: Math.max(0, Math.round(Number(e.target.value) || 0)) })
+          }
+          placeholder="金額（円）"
+          className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-900"
+        />
+        <input
+          type="date"
+          value={d.date}
+          onChange={(e) => onChange({ ...d, date: e.target.value })}
+          className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-900"
+        />
+      </div>
+      <select
+        value={d.categoryId}
+        onChange={(e) => onChange({ ...d, categoryId: e.target.value })}
+        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-900"
+      >
+        {(filteredCats.length > 0 ? filteredCats : settings.categories).map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}

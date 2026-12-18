@@ -1,0 +1,438 @@
+import { parseServiceAccount, verifyFirebaseIdToken } from './passkey';
+import type { CalendarEnv } from './calendar';
+
+export interface GeminiEnv extends CalendarEnv {
+  GEMINI_API_KEY?: string;
+}
+
+interface AssistantCategoryInput {
+  id: string;
+  name: string;
+  type: 'income' | 'expense';
+}
+
+interface AssistantRequestBody {
+  transcript: string;
+  todayDate?: string;
+  currentRole?: 'kazuhiro' | 'yu';
+  categories?: AssistantCategoryInput[];
+}
+
+interface MediaAnalyzeRequestBody {
+  mediaBase64: string;
+  mimeType: string;
+  mode: 'summary' | 'deep_dive';
+  customQuestion?: string;
+}
+
+const ALLOWED_MEDIA_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/heic',
+  'image/heif',
+  'video/mp4',
+  'video/quicktime',
+  'video/webm',
+  'video/mpeg',
+  'video/3gpp',
+]);
+
+// Cloudflare Workers のメモリ上限を考慮し、Base64で約24MB（実バイナリ約18MB）を上限とする
+const MAX_MEDIA_BASE64_LENGTH = 24 * 1024 * 1024;
+
+function jsonResponse(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+}
+
+function sanitizeText(value: unknown, maxLen = 500): string {
+  if (typeof value !== 'string') return '';
+  return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ' ').trim().slice(0, maxLen);
+}
+
+async function authenticateRequest(request: Request, env: GeminiEnv): Promise<Response | null> {
+  try {
+    const sa = parseServiceAccount(env);
+    await verifyFirebaseIdToken(request, sa.project_id, env.ALLOWED_EMAILS);
+    return null;
+  } catch (err) {
+    return jsonResponse(
+      { error: err instanceof Error ? err.message : '認証が必要です。' },
+      401
+    );
+  }
+}
+
+/**
+ * 音声・テキスト指示を Gemini Function Calling で構造化タスクへ変換する
+ */
+export async function handleGeminiAssistant(
+  request: Request,
+  env: GeminiEnv
+): Promise<Response> {
+  const authError = await authenticateRequest(request, env);
+  if (authError) return authError;
+
+  const apiKey = env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return jsonResponse(
+      { error: 'GEMINI_API_KEY が Cloudflare の環境変数に設定されていません。' },
+      503
+    );
+  }
+
+  try {
+    const body = (await request.json()) as Partial<AssistantRequestBody>;
+    const transcript = sanitizeText(body.transcript, 1000);
+    if (!transcript) {
+      return jsonResponse({ error: '指示内容（テキスト）が空です。' }, 400);
+    }
+
+    const todayDate = sanitizeText(body.todayDate, 20) || new Date().toISOString().slice(0, 10);
+    const currentRole = body.currentRole === 'yu' ? 'yu' : 'kazuhiro';
+    const currentName = currentRole === 'yu' ? 'ゆう' : 'かずひろ';
+
+    const safeCategories = Array.isArray(body.categories) ? body.categories.slice(0, 50) : [];
+    const categoryGuide = safeCategories
+      .map((c) => {
+        const id = sanitizeText(c?.id, 40);
+        const name = sanitizeText(c?.name, 40);
+        const type = c?.type === 'income' ? 'income' : 'expense';
+        return id && name ? `- ${id}: ${name} (${type})` : '';
+      })
+      .filter(Boolean)
+      .join('\n');
+
+    const systemInstruction = `あなたは「かずひろ」と「ゆう」の2人専用アプリに組み込まれたAIアシスタントです。
+現在の操作ユーザーは「${currentName} (${currentRole})」、今日の日付は ${todayDate}（日本時間）です。
+ユーザーの発話・テキスト指示から意図を正確に読み取り、適切な関数（Function Calling）を1つ呼び出してください。
+
+判断基準:
+- 「〜を買う」「〜をやる」「ゴミ出し」「手続き」などタスク・やること → add_todo
+- 「明日15時に歯医者」「来週土曜にランチ」「予定を入れて」など日時を伴う予定 → add_calendar_event
+- 「〜が欲しい」「〜に行きたい」「〜を食べたい」など願い・ほしいものリスト → add_wishlist_item
+- 「コンビニで500円払った」「売上3万円」「交通費1200円」などお金の収支 → add_transaction
+
+日付の解釈:
+- 「今日」=${todayDate}、「明日」「明後日」「来週〇曜」などは ${todayDate} を基準に YYYY-MM-DD 形式へ変換してください。
+- 時刻が指定されていないカレンダー予定は allDay=true にしてください。時刻が指定されている場合は allDay=false とし、終了時刻が未指定なら開始時刻の1時間後にしてください。
+
+収支カテゴリID一覧:
+${categoryGuide || '- cat-supplies: 消耗品・機材 (expense)\n- cat-sales: 売上・報酬 (income)'}
+
+どの操作にも当てはまらない雑談や情報不足の場合は関数を呼ばず、簡潔に聞き返すか案内を日本語で返してください。`;
+
+    const tools = [
+      {
+        functionDeclarations: [
+          {
+            name: 'add_todo',
+            description: 'ふたりToDoに新しいタスク・やることを追加する',
+            parameters: {
+              type: 'OBJECT',
+              properties: {
+                title: { type: 'STRING', description: 'ToDoのタイトル（簡潔に）' },
+                dueDate: { type: 'STRING', description: '期限日 YYYY-MM-DD（指定がなければ省略可）' },
+                assignee: {
+                  type: 'STRING',
+                  enum: ['shared', 'kazuhiro', 'yu'],
+                  description: '担当者。指定がなければ shared',
+                },
+                priority: {
+                  type: 'STRING',
+                  enum: ['high', 'normal', 'low'],
+                  description: '優先度。急ぎなら high、通常は normal',
+                },
+                memo: { type: 'STRING', description: '補足メモ（あれば）' },
+              },
+              required: ['title'],
+            },
+          },
+          {
+            name: 'add_calendar_event',
+            description: 'カレンダーに新しい予定を追加する',
+            parameters: {
+              type: 'OBJECT',
+              properties: {
+                title: { type: 'STRING', description: '予定のタイトル' },
+                date: { type: 'STRING', description: '予定日 YYYY-MM-DD' },
+                allDay: { type: 'BOOLEAN', description: '終日予定なら true、時間指定ありなら false' },
+                startTime: { type: 'STRING', description: '開始時刻 HH:mm（allDay=false のとき）' },
+                endTime: { type: 'STRING', description: '終了時刻 HH:mm（allDay=false のとき）' },
+                location: { type: 'STRING', description: '場所（あれば）' },
+                memo: { type: 'STRING', description: 'メモ（あれば）' },
+              },
+              required: ['title', 'date', 'allDay'],
+            },
+          },
+          {
+            name: 'add_wishlist_item',
+            description: 'ウィッシュリストにほしいモノ・行きたい場所・食べたいモノ等を追加する',
+            parameters: {
+              type: 'OBJECT',
+              properties: {
+                title: { type: 'STRING', description: 'ウィッシュリストの項目名' },
+                category: {
+                  type: 'STRING',
+                  enum: ['item', 'place', 'food', 'experience', 'other'],
+                  description: 'カテゴリ（モノ=item, 場所=place, グルメ=food, 体験=experience, その他=other）',
+                },
+                priceEstimate: { type: 'NUMBER', description: '予算・目安金額（円、わかれば）' },
+                addedBy: {
+                  type: 'STRING',
+                  enum: ['shared', 'kazuhiro', 'yu'],
+                  description: '追加者。指定がなければ現在ユーザーまたは shared',
+                },
+                memo: { type: 'STRING', description: 'メモ（あれば）' },
+              },
+              required: ['title'],
+            },
+          },
+          {
+            name: 'add_transaction',
+            description: '収支・会計に収入または支出を記録する',
+            parameters: {
+              type: 'OBJECT',
+              properties: {
+                title: { type: 'STRING', description: '内容・店名・取引名' },
+                amount: { type: 'NUMBER', description: '金額（税込の正の整数）' },
+                type: {
+                  type: 'STRING',
+                  enum: ['expense', 'income'],
+                  description: '支出は expense、収入・売上は income',
+                },
+                date: { type: 'STRING', description: '取引日 YYYY-MM-DD' },
+                categoryId: { type: 'STRING', description: '利用可能なカテゴリIDから最も適切なものを1つ選択' },
+                owner: {
+                  type: 'STRING',
+                  enum: ['shared', 'kazuhiro', 'yu'],
+                  description: '帰属。指定がなければ shared',
+                },
+                paymentSource: {
+                  type: 'STRING',
+                  enum: ['shared_pool', 'kazuhiro', 'yu'],
+                  description: '支払元・入金先。指定がなければ shared_pool',
+                },
+                taxRate: { type: 'NUMBER', description: '税率（10, 8, 0 のいずれか。不明なら10）' },
+                memo: { type: 'STRING', description: 'メモ（あれば）' },
+              },
+              required: ['title', 'amount', 'type', 'date', 'categoryId'],
+            },
+          },
+        ],
+      },
+    ];
+
+    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
+      apiKey
+    )}`;
+
+    const geminiRes = await fetch(geminiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemInstruction }] },
+        contents: [{ role: 'user', parts: [{ text: transcript }] }],
+        tools,
+        toolConfig: {
+          functionCallingConfig: {
+            mode: 'AUTO',
+          },
+        },
+        generationConfig: {
+          temperature: 0.1,
+        },
+      }),
+    });
+
+    if (!geminiRes.ok) {
+      return jsonResponse(
+        { error: `AI解析サービスでエラーが発生しました (${geminiRes.status})` },
+        502
+      );
+    }
+
+    const geminiData = (await geminiRes.json()) as {
+      candidates?: Array<{
+        content?: {
+          parts?: Array<{
+            text?: string;
+            functionCall?: {
+              name?: string;
+              args?: Record<string, unknown>;
+            };
+          }>;
+        };
+      }>;
+    };
+
+    const parts = geminiData.candidates?.[0]?.content?.parts || [];
+    const fnPart = parts.find((p) => p.functionCall && p.functionCall.name);
+    if (fnPart?.functionCall?.name) {
+      return jsonResponse({
+        action: fnPart.functionCall.name,
+        args: fnPart.functionCall.args || {},
+      });
+    }
+
+    const replyText = parts
+      .map((p) => p.text)
+      .filter(Boolean)
+      .join('\n')
+      .trim();
+
+    return jsonResponse({
+      action: 'none',
+      message:
+        replyText ||
+        '操作を特定できませんでした。「明日15時に歯医者」「牛乳を買うをToDoに追加」「ランチ1500円」のように話しかけてみてください。',
+    });
+  } catch (err) {
+    return jsonResponse(
+      { error: err instanceof Error ? err.message : 'Server error' },
+      500
+    );
+  }
+}
+
+/**
+ * 写真・動画ファイルを Gemini で分析する（要約 / 深掘り解説）
+ */
+export async function handleGeminiMediaAnalyze(
+  request: Request,
+  env: GeminiEnv
+): Promise<Response> {
+  const authError = await authenticateRequest(request, env);
+  if (authError) return authError;
+
+  const apiKey = env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return jsonResponse(
+      { error: 'GEMINI_API_KEY が Cloudflare の環境変数に設定されていません。' },
+      503
+    );
+  }
+
+  try {
+    const body = (await request.json()) as Partial<MediaAnalyzeRequestBody>;
+    if (!body.mediaBase64 || typeof body.mediaBase64 !== 'string') {
+      return jsonResponse({ error: '写真または動画データがありません。' }, 400);
+    }
+    if (body.mediaBase64.length > MAX_MEDIA_BASE64_LENGTH) {
+      return jsonResponse(
+        { error: 'ファイルサイズが大きすぎます（上限約18MB）。短い動画や圧縮画像でお試しください。' },
+        413
+      );
+    }
+
+    const mimeType = (body.mimeType || 'image/jpeg').trim().toLowerCase();
+    if (!ALLOWED_MEDIA_MIME_TYPES.has(mimeType)) {
+      return jsonResponse({ error: `対応していない形式です (${mimeType})` }, 400);
+    }
+
+    const mode = body.mode === 'deep_dive' ? 'deep_dive' : 'summary';
+    const customQuestion = sanitizeText(body.customQuestion, 300);
+
+    const modeInstruction =
+      mode === 'summary'
+        ? `【要約モード】
+写真や動画の内容を、要点だけを3〜5個の簡潔な箇条書き・短い文章で分かりやすくまとめてください。
+静かな場所でもパッと読めるよう、簡潔・明瞭な日本語で書いてください。`
+        : `【深掘り解説モード】
+博物館の展示物、建築、自然、商品、料理、書類など、写っているものの背景知識・歴史・見どころ・豆知識まで詳しく分かりやすく解説してください。
+2人で画面を見ながら「へぇ〜！」と楽しめるよう、見出しや箇条書きを使って読みやすく構成してください。`;
+
+    const questionPart = customQuestion
+      ? `\nユーザーからの追加質問・注目ポイント:\n「${customQuestion}」\nこの質問にもしっかり答えてください。`
+      : '';
+
+    const prompt = `あなたは「かずひろ」と「ゆう」の2人専用アプリに組み込まれたマルチモーダルAIガイドです。
+添付された写真または動画を解析し、必ず以下のJSON形式のみで返してください。
+
+${modeInstruction}${questionPart}
+
+出力JSONスキーマ:
+{
+  "title": "内容を表す短いタイトル（20文字以内。例：縄文土器の解説、ランチのパスタ）",
+  "analysis": "解説本文（読みやすい改行・箇条書きを含めたプレーンテキスト。Markdownの#や**記号は使わず、「・」「■」などを使って読みやすく整形）"
+}`;
+
+    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
+      apiKey
+    )}`;
+
+    const geminiRes = await fetch(geminiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [
+              { text: prompt },
+              {
+                inlineData: {
+                  mimeType,
+                  data: body.mediaBase64,
+                },
+              },
+            ],
+          },
+        ],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          temperature: mode === 'deep_dive' ? 0.4 : 0.2,
+        },
+      }),
+    });
+
+    if (!geminiRes.ok) {
+      return jsonResponse(
+        { error: `AI解析サービスでエラーが発生しました (${geminiRes.status})` },
+        502
+      );
+    }
+
+    const geminiData = (await geminiRes.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    const rawText = geminiData.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!rawText) {
+      return jsonResponse({ error: 'AIから有効な結果が返りませんでした。' }, 502);
+    }
+
+    let parsed: { title?: string; analysis?: string } = {};
+    try {
+      parsed = JSON.parse(rawText) as { title?: string; analysis?: string };
+    } catch {
+      parsed = { title: 'AI分析結果', analysis: rawText };
+    }
+
+    return jsonResponse({
+      title: sanitizeText(parsed.title, 60) || 'AI分析結果',
+      analysis: typeof parsed.analysis === 'string' ? parsed.analysis.trim() : rawText,
+      mode,
+    });
+  } catch (err) {
+    return jsonResponse(
+      { error: err instanceof Error ? err.message : 'Server error' },
+      500
+    );
+  }
+}
+
+/*
+ * ============================================================================
+ * 将来の Gemini Live API（リアルタイム音声・映像双方向会話）用 接続口プレースホルダー
+ * ============================================================================
+ * TODO(gemini-live): ブラウザから直接 GEMINI_API_KEY を送らず安全に WebSocket 接続するため、
+ * 将来ここに `POST /api/gemini-live-token` を追加し、
+ * Gemini Auth Tokens API (`v1alpha/auth_tokens`) で短命の Ephemeral Token を発行して
+ * フロントエンドへ返す実装を配置する。
+ */

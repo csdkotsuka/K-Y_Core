@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   BookOpen,
@@ -30,6 +31,10 @@ import { CalendarView, type CalendarViewMode } from './components/CalendarView';
 import { ConsultingBottomNav } from './components/ConsultingBottomNav';
 import { ConsultingView } from './components/ConsultingView';
 import { FloatingModal } from './components/FloatingModal';
+import {
+  GeminiAssistantModal,
+  GeminiSparkleIcon,
+} from './components/GeminiAssistantModal';
 import { GuideBottomNav } from './components/GuideBottomNav';
 import { GuideView } from './components/GuideView';
 import { HomeView } from './components/HomeView';
@@ -84,6 +89,7 @@ import {
   updateICloudEvent,
 } from './lib/calendarApi';
 import { auth, isFirebaseConfigured } from './lib/firebase';
+import type { GeminiTaskDraft } from './lib/geminiAssistantApi';
 import type { GuideCategory } from './lib/guideData';
 import {
   DEFAULT_NOTIFICATION_SETTINGS,
@@ -227,6 +233,7 @@ export function App() {
   const [callTargetRole, setCallTargetRole] = useState<UserAvatarRole>('yu');
   const [callNumberCopied, setCallNumberCopied] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [geminiOpen, setGeminiOpen] = useState(false);
 
   const copyCallNumber = async (rawNumber: string) => {
     try {
@@ -1310,6 +1317,100 @@ export function App() {
     await deleteMessage(msg);
   };
 
+  const handleExecuteGeminiTask = async (draft: GeminiTaskDraft) => {
+    const now = Date.now();
+    const actorEmail = authUser?.email || avatarRole;
+
+    if (draft.action === 'add_todo') {
+      const todoItem: TodoItem = {
+        id: crypto.randomUUID(),
+        title: draft.title.trim(),
+        completed: false,
+        assignee: draft.assignee,
+        priority: draft.priority,
+        dueDate: draft.dueDate,
+        memo: draft.memo,
+        createdBy: actorEmail,
+        createdAt: now,
+        updatedAt: now,
+      };
+      await handleSaveTodo(todoItem);
+      return;
+    }
+
+    if (draft.action === 'add_calendar_event') {
+      if (!defaultCreateCalendarUrl) {
+        throw new Error(
+          '書き込み先の iCloud カレンダーが見つかりません。カレンダー画面で接続設定を確認してください。'
+        );
+      }
+      await handleCreateCalendarEvent({
+        calendarUrl: defaultCreateCalendarUrl,
+        title: draft.title.trim(),
+        date: draft.date,
+        allDay: draft.allDay,
+        startTime: draft.allDay ? undefined : draft.startTime,
+        endTime: draft.allDay ? undefined : draft.endTime,
+        location: draft.location,
+        memo: draft.memo,
+      });
+      return;
+    }
+
+    if (draft.action === 'add_wishlist_item') {
+      const wishItem: WishlistItem = {
+        id: crypto.randomUUID(),
+        title: draft.title.trim(),
+        achieved: false,
+        addedBy: draft.addedBy,
+        category: draft.category,
+        priceEstimate: draft.priceEstimate,
+        memo: draft.memo,
+        createdAt: now,
+        updatedAt: now,
+      };
+      await handleSaveWishlist(wishItem);
+      return;
+    }
+
+    const txRecord: TransactionRecord = {
+      id: crypto.randomUUID(),
+      date: draft.date,
+      type: draft.type,
+      title: draft.title.trim(),
+      amount: Math.round(draft.amount),
+      taxRate: draft.taxRate,
+      isQualifiedInvoice: false,
+      categoryId: draft.categoryId,
+      owner: draft.owner,
+      paymentSource: draft.paymentSource,
+      status: 'confirmed',
+      memo: draft.memo,
+      createdBy: actorEmail,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await handleSaveRecord(txRecord);
+  };
+
+  const handleGeminiSaveToAlbum = async (file: File, caption: string) => {
+    const today = new Intl.DateTimeFormat('sv-SE', {
+      timeZone: 'Asia/Tokyo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+    await handleUploadPhotos({
+      files: [file],
+      takenDate: today,
+      caption,
+    });
+  };
+
+  const handleGeminiShareToMessage = async (text: string, file: File) => {
+    await handleSendMessage(text, file);
+  };
+
   const handleSaveNotificationSettings = async (next: MessageNotificationSettings) => {
     if (!authUser) return;
     setNotificationSettings(next);
@@ -2127,6 +2228,33 @@ export function App() {
         onSave={handleSaveRecord}
         onUpdate={handleUpdateRecord}
       />
+
+      {/* Gemini 統合アシスタント（ボトムシート） */}
+      <GeminiAssistantModal
+        open={geminiOpen}
+        onClose={() => setGeminiOpen(false)}
+        currentRole={avatarRole}
+        settings={settings}
+        onExecuteTask={handleExecuteGeminiTask}
+        onSaveToAlbum={handleGeminiSaveToAlbum}
+        onShareToMessage={handleGeminiShareToMessage}
+      />
+
+      {/* 右下常駐の Gemini フローティングボタン（1つのみ） */}
+      {!geminiOpen &&
+        (typeof document !== 'undefined' ? (
+          createPortal(
+            <button
+              type="button"
+              onClick={() => setGeminiOpen(true)}
+              aria-label="Gemini アシスタントを開く"
+              className="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full border border-white/80 bg-gradient-to-br from-indigo-500 via-violet-500 to-sky-500 text-white shadow-[0_12px_30px_-6px_rgba(79,70,229,0.55)] transition-transform hover:scale-105 active:scale-95 sm:right-6 print:hidden"
+            >
+              <GeminiSparkleIcon className="h-7 w-7" />
+            </button>,
+            document.body
+          )
+        ) : null)}
 
       {/* ハンバーガーメニュー（機能切替ドロワー：ESC・背景クリックで閉じる） */}
       <FloatingModal

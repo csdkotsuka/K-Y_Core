@@ -1,4 +1,5 @@
 import { handleCalendarRequest, type CalendarEnv } from './calendar';
+import { handleGeminiAssistant, handleGeminiMediaAnalyze } from './gemini';
 import { handleNotifyRequest } from './notify';
 import {
   handlePasskeyRequest,
@@ -52,7 +53,7 @@ function withSecurityHeaders(response: Response, isApi: boolean): Response {
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('X-Frame-Options', 'DENY');
   headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-  headers.set('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(self)');
+  headers.set('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(self)');
   if (isApi) {
     headers.set('Cache-Control', 'no-store');
   } else {
@@ -288,6 +289,14 @@ export default {
 
     if (url.pathname === '/api/scan-receipt' && request.method === 'POST') {
       return withSecurityHeaders(await handleScanReceipt(request, env), true);
+    }
+
+    if (url.pathname === '/api/gemini-assistant' && request.method === 'POST') {
+      return withSecurityHeaders(await handleGeminiAssistant(request, env), true);
+    }
+
+    if (url.pathname === '/api/gemini-media-analyze' && request.method === 'POST') {
+      return withSecurityHeaders(await handleGeminiMediaAnalyze(request, env), true);
     }
 
     const passkeyResponse = await handlePasskeyRequest(request, env, url.pathname);
