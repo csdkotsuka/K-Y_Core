@@ -17,6 +17,7 @@ export interface PspoStore {
   id: string;
   title: string;
   name: string;
+  furigana?: string;
   area: string;
   area_name: string;
   category: string;

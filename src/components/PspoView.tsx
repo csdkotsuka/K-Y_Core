@@ -50,6 +50,7 @@ interface PspoViewProps {
   isCloudSynced: boolean;
   initialStoreId?: string | null;
   initialKeyword?: string | null;
+  initialOpenDetail?: boolean;
   onConsumeInitialSelection?: () => void;
 }
 
@@ -120,6 +121,7 @@ export function PspoView({
   isCloudSynced,
   initialStoreId,
   initialKeyword,
+  initialOpenDetail,
   onConsumeInitialSelection,
 }: PspoViewProps) {
   const [quickFilter, setQuickFilter] = useState<PspoQuickFilter>('all');
@@ -154,6 +156,9 @@ export function PspoView({
       setKeyword(initialKeyword || target.name);
       setSelectedStore(target);
       setFocusStoreSignal((n) => n + 1);
+      if (initialOpenDetail) {
+        setDetailStore(target);
+      }
     } else if (initialKeyword) {
       setKeyword(initialKeyword);
       setAutoFitSignal((n) => n + 1);
@@ -162,6 +167,7 @@ export function PspoView({
   }, [
     initialStoreId,
     initialKeyword,
+    initialOpenDetail,
     activeTab,
     onSelectTab,
     onConsumeInitialSelection,
@@ -216,12 +222,21 @@ export function PspoView({
   }, [userLocation]);
 
   const filteredStores = useMemo(() => {
-    const q = keyword.trim().toLowerCase();
+    const q = keyword
+      .trim()
+      .toLowerCase()
+      .replace(/[\u30a1-\u30f6]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60))
+      .replace(/[・･\s]+/g, '');
     const list = PSPO_STORES.filter((s) => {
       if (!matchesQuickFilter(s, effectiveFilter, favSet)) return false;
       if (q) {
         const haystack =
-          `${s.title} ${s.name} ${s.address} ${s.area_name} ${(s.tags || []).join(' ')}`.toLowerCase();
+          `${s.title} ${s.name} ${s.furigana || ''} ${s.address} ${s.area_name} ${(s.tags || []).join(' ')}`
+            .toLowerCase()
+            .replace(/[\u30a1-\u30f6]/g, (ch) =>
+              String.fromCharCode(ch.charCodeAt(0) - 0x60)
+            )
+            .replace(/[・･\s]+/g, '');
         if (!haystack.includes(q)) return false;
       }
       return true;

@@ -37,7 +37,11 @@ import {
   type GeminiLiveToolCall,
 } from '../lib/geminiLive';
 import { saveLiveSnapshotImage } from '../lib/geminiHistoryService';
-import { PSPO_STORES } from '../lib/pspoStoresData';
+import {
+  getAppleMapsNavUrl,
+  getGoogleMapsNavUrl,
+  PSPO_STORES,
+} from '../lib/pspoStoresData';
 import type { AccountingSettings, TransactionRecord } from '../types/accounting';
 import type { CalendarEvent } from '../types/calendar';
 import type {
@@ -124,7 +128,11 @@ interface GeminiAssistantModalProps {
   records: TransactionRecord[];
   onExecuteTask: (draft: GeminiAppActionDraft) => Promise<void>;
   onSaveLiveHistory?: (session: GeminiLiveHistorySession) => Promise<void>;
-  onOpenPspo?: (options?: { storeId?: string; keyword?: string }) => void;
+  onOpenPspo?: (options?: {
+    storeId?: string;
+    keyword?: string;
+    openDetail?: boolean;
+  }) => void;
 }
 
 const ACTION_META: Record<
@@ -177,8 +185,21 @@ const ACTION_META: Record<
   },
 };
 
+function normalizePspoSearchText(input: string): string {
+  return input
+    .toLowerCase()
+    .replace(/[\u30a1-\u30f6]/g, (ch) =>
+      String.fromCharCode(ch.charCodeAt(0) - 0x60)
+    )
+    .replace(/[・･\u3000]/g, ' ')
+    .replace(/p\s*spo|pspo/g, 'ぴーすぽ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function searchPspoStores(query?: string, feature?: string): PspoStore[] {
-  const q = (query || '').trim().toLowerCase();
+  const qNorm = normalizePspoSearchText(query || '');
+  const qCompact = qNorm.replace(/\s+/g, '');
   const f = (feature || '').trim().toLowerCase();
 
   return PSPO_STORES.filter((store) => {
@@ -192,18 +213,22 @@ function searchPspoStores(query?: string, feature?: string): PspoStore[] {
         return false;
       }
     }
-    if (!q) return true;
-    const haystack = [
+    if (!qNorm) return true;
+    const rawHaystack = [
       store.name,
       store.title,
+      store.furigana || '',
       store.area_name,
       store.address,
       store.hours,
       ...store.tags,
-    ]
-      .join(' ')
-      .toLowerCase();
-    return q.split(/\s+/).every((part) => haystack.includes(part));
+    ].join(' ');
+    const haystackNorm = normalizePspoSearchText(rawHaystack);
+    const haystackCompact = haystackNorm.replace(/\s+/g, '');
+    if (qCompact && haystackCompact.includes(qCompact)) {
+      return true;
+    }
+    return qNorm.split(/\s+/).every((part) => haystackNorm.includes(part));
   }).slice(0, 6);
 }
 
@@ -956,30 +981,53 @@ export function GeminiAssistantModal({
                   )}
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {pspoResults.map((store) => (
-                    <button
+                    <div
                       key={store.id}
-                      type="button"
-                      onClick={() => {
-                        if (!onOpenPspo) return;
-                        onClose();
-                        onOpenPspo({
-                          storeId: store.id,
-                          keyword: pspoQuery || store.name,
-                        });
-                      }}
-                      className="w-full rounded-2xl border border-slate-100 bg-slate-50/80 p-3 text-left text-xs transition hover:border-sky-200 hover:bg-sky-50/60 active:scale-[0.99]"
+                      className="rounded-2xl border border-slate-100 bg-slate-50/80 p-3.5 text-xs"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="text-sm font-black text-slate-900">{store.name}</div>
-                        <span className="shrink-0 text-[11px] font-extrabold text-sky-700">
-                          地図で開く →
-                        </span>
-                      </div>
+                      <div className="text-sm font-black text-slate-900">{store.name}</div>
                       <div className="mt-0.5 font-semibold text-slate-600">{store.address}</div>
-                      <div className="mt-0.5 font-bold text-slate-500">{store.hours}</div>
-                    </button>
+                      <div className="mt-0.5 font-bold text-slate-500">
+                        {store.hours.replace(/<br\s*\/?>/gi, ' ').replace(/\s+/g, ' ').trim()}
+                      </div>
+
+                      <div className="mt-2.5 flex flex-wrap gap-1.5">
+                        <a
+                          href={getAppleMapsNavUrl(store)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 text-[11px] font-extrabold text-white transition active:scale-95"
+                        >
+                          Appleマップでナビ
+                        </a>
+                        <a
+                          href={getGoogleMapsNavUrl(store)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-extrabold text-slate-800 transition active:scale-95"
+                        >
+                          Googleマップ
+                        </a>
+                        {onOpenPspo && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onClose();
+                              onOpenPspo({
+                                storeId: store.id,
+                                keyword: pspoQuery || store.name,
+                                openDetail: true,
+                              });
+                            }}
+                            className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-500/12 px-3 py-1.5 text-[11px] font-extrabold text-sky-800 transition active:scale-95"
+                          >
+                            詳細
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   ))}
                 </div>
               </div>

@@ -378,6 +378,7 @@ export function App() {
   const [pspoFavorites, setPspoFavorites] = useState<string[]>([]);
   const [pspoInitialStoreId, setPspoInitialStoreId] = useState<string | null>(null);
   const [pspoInitialKeyword, setPspoInitialKeyword] = useState<string | null>(null);
+  const [pspoInitialOpenDetail, setPspoInitialOpenDetail] = useState(false);
 
   const [calYear, setCalYear] = useState(now.getFullYear());
   const [calMonth, setCalMonth] = useState(now.getMonth() + 1);
@@ -1927,9 +1928,11 @@ export function App() {
             isCloudSynced={Boolean(isFirebaseConfigured && authUser)}
             initialStoreId={pspoInitialStoreId}
             initialKeyword={pspoInitialKeyword}
+            initialOpenDetail={pspoInitialOpenDetail}
             onConsumeInitialSelection={() => {
               setPspoInitialStoreId(null);
               setPspoInitialKeyword(null);
+              setPspoInitialOpenDetail(false);
             }}
           />
         ) : activeModule === 'gemini_history' ? (
@@ -2338,6 +2341,7 @@ export function App() {
         onOpenPspo={(options) => {
           setPspoInitialStoreId(options?.storeId ?? null);
           setPspoInitialKeyword(options?.keyword ?? null);
+          setPspoInitialOpenDetail(Boolean(options?.openDetail));
           setPspoTab('map');
           navigateModule('pspo');
         }}
