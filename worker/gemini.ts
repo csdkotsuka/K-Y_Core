@@ -458,12 +458,117 @@ ${modeInstruction}${questionPart}
   }
 }
 
-/*
- * ============================================================================
- * 将来の Gemini Live API（リアルタイム音声・映像双方向会話）用 接続口プレースホルダー
- * ============================================================================
- * TODO(gemini-live): ブラウザから直接 GEMINI_API_KEY を送らず安全に WebSocket 接続するため、
- * 将来ここに `POST /api/gemini-live-token` を追加し、
- * Gemini Auth Tokens API (`v1alpha/auth_tokens`) で短命の Ephemeral Token を発行して
- * フロントエンドへ返す実装を配置する。
+const GEMINI_LIVE_MODEL_CANDIDATES = [
+  'models/gemini-live-1',
+  'models/gemini-4-live',
+  'models/gemini-3.8-live',
+] as const;
+
+const GEMINI_LIVE_WS_URL =
+  'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained';
+
+/**
+ * Gemini Live API 接続用の短命 Ephemeral Token を発行する
+ * - APIキー本体はブラウザへ渡さず、1回限り・有効期限30分の制約付きトークンのみを返す
  */
+export async function handleGeminiLiveToken(
+  request: Request,
+  env: GeminiEnv
+): Promise<Response> {
+  const authError = await authenticateRequest(request, env);
+  if (authError) return authError;
+
+  const apiKey = env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return jsonResponse(
+      { error: 'GEMINI_API_KEY が Cloudflare の環境変数に設定されていません。' },
+      503
+    );
+  }
+
+  try {
+    let currentRole = 'kazuhiro';
+    try {
+      const body = (await request.json()) as { currentRole?: string };
+      if (body?.currentRole === 'yu') currentRole = 'yu';
+    } catch {
+      // body なしでも許容
+    }
+    const currentName = currentRole === 'yu' ? 'ゆう' : 'かずひろ';
+
+    const nowMs = Date.now();
+    const expireTime = new Date(nowMs + 30 * 60 * 1000).toISOString();
+    const newSessionExpireTime = new Date(nowMs + 2 * 60 * 1000).toISOString();
+
+    const systemPrompt = `あなたは「かずひろ」と「ゆう」の2人専用アプリに組み込まれたリアルタイム会話AIアシスタントです。
+現在の話者は「${currentName}」です。
+日本語で自然な会話のテンポ（1〜3文程度の簡潔でわかりやすい返答）で話してください。カメラ映像が見えているときは、映像の内容も踏まえて答えてください。`;
+
+    let lastStatus = 502;
+    let lastDetail = '';
+
+    for (const model of GEMINI_LIVE_MODEL_CANDIDATES) {
+      const tokenRes = await fetch(
+        'https://generativelanguage.googleapis.com/v1beta/auth_tokens',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
+          body: JSON.stringify({
+            uses: 1,
+            expireTime,
+            newSessionExpireTime,
+            bidiGenerateContentSetup: {
+              model,
+              generationConfig: {
+                responseModalities: ['AUDIO'],
+              },
+              systemInstruction: {
+                parts: [{ text: systemPrompt }],
+              },
+              inputAudioTranscription: {},
+              outputAudioTranscription: {},
+            },
+          }),
+        }
+      );
+
+      if (tokenRes.ok) {
+        const data = (await tokenRes.json()) as { name?: string };
+        if (data?.name) {
+          return jsonResponse({
+            token: data.name,
+            model,
+            wsUrl: GEMINI_LIVE_WS_URL,
+            expireTime,
+          });
+        }
+      }
+
+      lastStatus = tokenRes.status;
+      try {
+        const errJson = (await tokenRes.json()) as { error?: { message?: string } };
+        lastDetail = errJson?.error?.message || '';
+      } catch {
+        lastDetail = '';
+      }
+
+      if (tokenRes.status !== 404 && tokenRes.status !== 400) {
+        break;
+      }
+    }
+
+    const detail = lastDetail ? `: ${sanitizeText(lastDetail, 140)}` : '';
+    return jsonResponse(
+      { error: `Live API トークン発行に失敗しました (${lastStatus})${detail}` },
+      502
+    );
+  } catch (err) {
+    return jsonResponse(
+      { error: err instanceof Error ? err.message : 'Server error' },
+      500
+    );
+  }
+}

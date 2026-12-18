@@ -2,6 +2,7 @@ import { handleCalendarRequest, type CalendarEnv } from './calendar';
 import {
   callGeminiGenerateContent,
   handleGeminiAssistant,
+  handleGeminiLiveToken,
   handleGeminiMediaAnalyze,
 } from './gemini';
 import { handleNotifyRequest } from './notify';
@@ -296,6 +297,10 @@ export default {
 
     if (url.pathname === '/api/gemini-media-analyze' && request.method === 'POST') {
       return withSecurityHeaders(await handleGeminiMediaAnalyze(request, env), true);
+    }
+
+    if (url.pathname === '/api/gemini-live-token' && request.method === 'POST') {
+      return withSecurityHeaders(await handleGeminiLiveToken(request, env), true);
     }
 
     const passkeyResponse = await handlePasskeyRequest(request, env, url.pathname);

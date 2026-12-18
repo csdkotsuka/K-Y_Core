@@ -34,7 +34,10 @@ import {
   type GeminiTransactionDraft,
   type GeminiWishlistDraft,
 } from '../lib/geminiAssistantApi';
-import { GEMINI_LIVE_CONFIG } from '../lib/geminiLive';
+import {
+  GeminiLiveSession,
+  type GeminiLiveConnectionState,
+} from '../lib/geminiLive';
 import type { AccountingSettings } from '../types/accounting';
 import type { TodoAssignee, TodoPriority } from '../types/todo';
 import type { WishlistCategory } from '../types/wishlist';
@@ -232,13 +235,19 @@ export function GeminiAssistantModal({
   const [sharingMessage, setSharingMessage] = useState(false);
   const [mediaActionDone, setMediaActionDone] = useState<string | null>(null);
 
-  // Live 会話プレビュー State
+  // Live 会話 State
   const liveVideoRef = useRef<HTMLVideoElement>(null);
   const liveStreamRef = useRef<MediaStream | null>(null);
+  const liveSessionRef = useRef<GeminiLiveSession | null>(null);
+  const liveCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [liveCameraOn, setLiveCameraOn] = useState(false);
   const [liveMicOn, setLiveMicOn] = useState(true);
-  const [liveCallActive, setLiveCallActive] = useState(false);
+  const [liveState, setLiveState] = useState<GeminiLiveConnectionState>('idle');
+  const [liveInputCaption, setLiveInputCaption] = useState('');
+  const [liveOutputCaption, setLiveOutputCaption] = useState('');
   const [liveNotice, setLiveNotice] = useState<string | null>(null);
+
+  const liveCallActive = liveState === 'connecting' || liveState === 'connected';
 
   const stopLiveCamera = () => {
     if (liveStreamRef.current) {
@@ -251,7 +260,47 @@ export function GeminiAssistantModal({
     setLiveCameraOn(false);
   };
 
+  const stopLiveSession = () => {
+    if (liveSessionRef.current) {
+      liveSessionRef.current.disconnect();
+      liveSessionRef.current = null;
+    }
+    setLiveState('idle');
+  };
+
   const speechSupported = Boolean(getSpeechRecognitionCtor());
+
+  // Live 接続中かつカメラONのとき、1秒ごとに映像フレームを送信
+  useEffect(() => {
+    if (!liveCameraOn || liveState !== 'connected') return;
+    const timer = window.setInterval(() => {
+      const video = liveVideoRef.current;
+      const session = liveSessionRef.current;
+      if (!video || !session || video.videoWidth === 0 || video.videoHeight === 0) return;
+
+      const maxSide = 640;
+      const scale = Math.min(1, maxSide / Math.max(video.videoWidth, video.videoHeight));
+      const w = Math.max(1, Math.round(video.videoWidth * scale));
+      const h = Math.max(1, Math.round(video.videoHeight * scale));
+
+      if (!liveCanvasRef.current) {
+        liveCanvasRef.current = document.createElement('canvas');
+      }
+      const canvas = liveCanvasRef.current;
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.drawImage(video, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+      const comma = dataUrl.indexOf(',');
+      if (comma >= 0) {
+        session.sendVideoFrame(dataUrl.slice(comma + 1));
+      }
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [liveCameraOn, liveState]);
 
   // 開くたびにデフォルト状態（音声タスク指示）にリセット
   useEffect(() => {
@@ -260,8 +309,8 @@ export function GeminiAssistantModal({
       recognitionRef.current?.abort();
       recognitionRef.current = null;
       setListening(false);
+      stopLiveSession();
       stopLiveCamera();
-      setLiveCallActive(false);
       return;
     }
     setActiveTab('voice');
@@ -273,6 +322,8 @@ export function GeminiAssistantModal({
     setMediaError(null);
     setMediaActionDone(null);
     setLiveNotice(null);
+    setLiveInputCaption('');
+    setLiveOutputCaption('');
   }, [open]);
 
   // プレビューObjectURLのクリーンアップ
@@ -525,8 +576,8 @@ export function GeminiAssistantModal({
       setListening(false);
     }
     if (nextTab !== 'media') {
+      stopLiveSession();
       stopLiveCamera();
-      setLiveCallActive(false);
     }
     setActiveTab(nextTab);
   };
@@ -558,21 +609,42 @@ export function GeminiAssistantModal({
     }
   };
 
-  const handleToggleLiveCall = () => {
+  const handleToggleLiveCall = async () => {
     if (liveCallActive) {
-      setLiveCallActive(false);
+      stopLiveSession();
       setLiveNotice(null);
       return;
     }
-    if (!GEMINI_LIVE_CONFIG.enabled) {
-      setLiveCallActive(true);
+
+    setLiveNotice(null);
+    setLiveInputCaption('');
+    setLiveOutputCaption('');
+
+    const session = new GeminiLiveSession({
+      onStateChange: (next) => {
+        setLiveState(next);
+      },
+      onInputTranscript: (text) => {
+        setLiveInputCaption((prev) => `${prev}${text}`.slice(-180));
+      },
+      onOutputTranscript: (text) => {
+        setLiveOutputCaption((prev) => `${prev}${text}`.slice(-240));
+      },
+      onError: (err) => {
+        setLiveNotice(err.message);
+      },
+    });
+
+    session.setMicMuted(!liveMicOn);
+    liveSessionRef.current = session;
+
+    try {
+      await session.connect(currentRole);
+    } catch (err) {
       setLiveNotice(
-        '現在は切り替えUIプレビュー中です。将来 `/api/gemini-live-token` を接続すると、このまま音声・カメラ映像のリアルタイム会話が始まります。'
+        err instanceof Error ? err.message : 'Live API への接続に失敗しました。'
       );
-      return;
     }
-    setLiveCallActive(true);
-    setLiveNotice('Live API へ接続しています…');
   };
 
   const isVideoFile = Boolean(mediaFile?.type.startsWith('video/'));
@@ -797,8 +869,8 @@ export function GeminiAssistantModal({
               <button
                 type="button"
                 onClick={() => {
+                  stopLiveSession();
                   stopLiveCamera();
-                  setLiveCallActive(false);
                   setMediaSubMode('capture');
                   cameraInputRef.current?.click();
                 }}
@@ -815,8 +887,8 @@ export function GeminiAssistantModal({
               <button
                 type="button"
                 onClick={() => {
+                  stopLiveSession();
                   stopLiveCamera();
-                  setLiveCallActive(false);
                   setMediaSubMode('capture');
                   mediaInputRef.current?.click();
                 }}
@@ -1002,26 +1074,56 @@ export function GeminiAssistantModal({
                         <Radio className="h-8 w-8" />
                       </div>
                       <div className="text-base font-extrabold">
-                        {liveCallActive
-                          ? 'リアルタイム会話モード（待機中）'
-                          : 'Gemini Live リアルタイム会話'}
+                        {liveState === 'connecting'
+                          ? 'Gemini Live に接続中…'
+                          : liveState === 'connected'
+                            ? '話しかけてください'
+                            : 'Gemini Live リアルタイム会話'}
                       </div>
                     </div>
                   )}
 
-                  {/* 右上ライブバッジ */}
+                  {/* 左上ライブバッジ */}
                   <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-black/50 px-3 py-1 text-[11px] font-extrabold backdrop-blur-md">
                     <span
                       className={`h-2 w-2 rounded-full ${
-                        liveCallActive ? 'bg-emerald-400 animate-pulse' : 'bg-slate-400'
+                        liveState === 'connected'
+                          ? 'bg-emerald-400 animate-pulse'
+                          : liveState === 'connecting'
+                            ? 'bg-amber-400 animate-pulse'
+                            : 'bg-slate-400'
                       }`}
                     />
-                    <span>{liveCallActive ? 'LIVE 待機中' : 'スタンバイ'}</span>
+                    <span>
+                      {liveState === 'connected'
+                        ? 'LIVE 会話中'
+                        : liveState === 'connecting'
+                          ? '接続中'
+                          : 'スタンバイ'}
+                    </span>
                   </div>
                 </div>
 
+                {/* リアルタイム字幕 */}
+                {(liveInputCaption || liveOutputCaption) && (
+                  <div className="space-y-2 rounded-2xl border border-white/80 bg-white/85 p-3.5 text-xs shadow-xs">
+                    {liveInputCaption && (
+                      <div className="font-semibold text-slate-600">
+                        <span className="mr-1.5 font-extrabold text-indigo-700">あなた:</span>
+                        {liveInputCaption}
+                      </div>
+                    )}
+                    {liveOutputCaption && (
+                      <div className="font-bold text-slate-900">
+                        <span className="mr-1.5 font-extrabold text-emerald-700">Gemini:</span>
+                        {liveOutputCaption}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {liveNotice && (
-                  <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/90 px-4 py-3 text-xs font-bold leading-relaxed text-indigo-900">
+                  <div className="rounded-2xl border border-rose-200 bg-rose-50/90 px-4 py-3 text-xs font-bold leading-relaxed text-rose-700">
                     {liveNotice}
                   </div>
                 )}
@@ -1030,7 +1132,11 @@ export function GeminiAssistantModal({
                 <div className="flex items-center justify-center gap-4 pt-1">
                   <button
                     type="button"
-                    onClick={() => setLiveMicOn((prev) => !prev)}
+                    onClick={() => {
+                      const next = !liveMicOn;
+                      setLiveMicOn(next);
+                      liveSessionRef.current?.setMicMuted(!next);
+                    }}
                     aria-label={liveMicOn ? 'マイクをミュート' : 'マイクをオン'}
                     className={`flex h-14 w-14 items-center justify-center rounded-full border transition active:scale-95 ${
                       liveMicOn
@@ -1043,15 +1149,21 @@ export function GeminiAssistantModal({
 
                   <button
                     type="button"
-                    onClick={handleToggleLiveCall}
+                    disabled={liveState === 'connecting'}
+                    onClick={() => void handleToggleLiveCall()}
                     aria-label={liveCallActive ? '通話を終了' : 'リアルタイム会話を開始'}
-                    className={`flex h-16 w-28 items-center justify-center gap-2 rounded-full font-extrabold text-white shadow-lg transition active:scale-95 ${
+                    className={`flex h-16 w-28 items-center justify-center gap-2 rounded-full font-extrabold text-white shadow-lg transition active:scale-95 disabled:opacity-60 ${
                       liveCallActive
                         ? 'bg-rose-600'
                         : 'bg-gradient-to-r from-emerald-500 to-teal-600'
                     }`}
                   >
-                    {liveCallActive ? (
+                    {liveState === 'connecting' ? (
+                      <>
+                        <Loader2 className="h-5 w-5 animate-spin" />
+                        <span className="text-sm">接続中</span>
+                      </>
+                    ) : liveCallActive ? (
                       <>
                         <PhoneOff className="h-5 w-5" />
                         <span className="text-sm">終了</span>
