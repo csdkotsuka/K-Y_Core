@@ -134,9 +134,6 @@ export function WelcomeView({
             <h2 className="mt-0.5 text-lg font-black tracking-tight text-slate-900 sm:text-xl">
               かずひろ＆ゆうアプリ
             </h2>
-            <p className="mt-1 text-xs font-medium leading-relaxed text-slate-600">
-              ふたりの暮らし・予定・やりとり・お仕事をひとつにまとめています。下のメニューから使いたい機能を開けます。
-            </p>
           </div>
         </div>
       </section>
@@ -172,9 +169,6 @@ export function WelcomeView({
                       </span>
                     )}
                   </div>
-                  <p className="mt-0.5 line-clamp-2 text-xs font-medium leading-snug text-slate-600">
-                    {item.description}
-                  </p>
                 </div>
                 <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
               </button>
