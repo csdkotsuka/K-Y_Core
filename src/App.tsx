@@ -17,6 +17,7 @@ import {
   Menu,
   MessageCircle,
   Phone,
+  Radio,
   RefreshCw,
   Settings,
   Share,
@@ -36,6 +37,7 @@ import {
   GeminiAssistantModal,
   GeminiSparkleIcon,
 } from './components/GeminiAssistantModal';
+import { GeminiHistoryView } from './components/GeminiHistoryView';
 import { GuideBottomNav } from './components/GuideBottomNav';
 import { GuideView } from './components/GuideView';
 import { HomeView } from './components/HomeView';
@@ -164,6 +166,12 @@ import {
 } from './lib/invoiceService';
 import { downloadInvoicePdf } from './lib/invoicePdf';
 import { savePspoFavorites, subscribePspoFavorites } from './lib/pspoService';
+import {
+  deleteGeminiLiveHistorySession,
+  saveGeminiLiveHistorySession,
+  subscribeGeminiLiveHistory,
+} from './lib/geminiHistoryService';
+import type { GeminiLiveHistorySession } from './types/geminiHistory';
 import type { ConsultingStudioState, ConsultingTab } from './types/consulting';
 import type {
   InvoiceItemPreset,
@@ -186,6 +194,7 @@ const MODULE_PATHS: Record<AppModuleId, string> = {
   consulting: '/consulting',
   guide: '/guide',
   pspo: '/pspo',
+  gemini_history: '/gemini-history',
   passkey_hub: '/passkey',
 };
 
@@ -201,6 +210,7 @@ function getModuleFromPathname(pathname: string): AppModuleId {
   if (clean === '/consulting') return 'consulting';
   if (clean === '/guide') return 'guide';
   if (clean === '/pspo') return 'pspo';
+  if (clean === '/gemini-history') return 'gemini_history';
   if (clean === '/passkey') return 'passkey_hub';
   return 'accounting';
 }
@@ -238,6 +248,7 @@ export function App() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [geminiOpen, setGeminiOpen] = useState(false);
   const [updatingAppFromMenu, setUpdatingAppFromMenu] = useState(false);
+  const [geminiHistory, setGeminiHistory] = useState<GeminiLiveHistorySession[]>([]);
 
   const copyCallNumber = async (rawNumber: string) => {
     try {
@@ -552,6 +563,9 @@ export function App() {
     const unsubscribePspoFavorites = subscribePspoFavorites(authUser.uid, (favs) => {
       setPspoFavorites(favs);
     });
+    const unsubscribeGeminiHistory = subscribeGeminiLiveHistory((items) => {
+      setGeminiHistory(items);
+    });
     const unsubscribeMessages = subscribeMessages((items) => {
       const now = Date.now();
       const active: ChatMessage[] = [];
@@ -600,6 +614,7 @@ export function App() {
       if (unsubscribeInvoicePresets) unsubscribeInvoicePresets();
       if (unsubscribeInvoiceHistory) unsubscribeInvoiceHistory();
       if (unsubscribePspoFavorites) unsubscribePspoFavorites();
+      if (unsubscribeGeminiHistory) unsubscribeGeminiHistory();
       if (unsubscribeMessages) unsubscribeMessages();
     };
   }, [authUser]);
@@ -1415,6 +1430,22 @@ export function App() {
     await handleSendMessage(text, file);
   };
 
+  const handleSaveLiveHistory = async (session: GeminiLiveHistorySession) => {
+    if (isFirebaseConfigured) {
+      await saveGeminiLiveHistorySession(session);
+      return;
+    }
+    setGeminiHistory((prev) => [session, ...prev]);
+  };
+
+  const handleDeleteLiveHistory = async (id: string) => {
+    if (isFirebaseConfigured) {
+      await deleteGeminiLiveHistorySession(id);
+      return;
+    }
+    setGeminiHistory((prev) => prev.filter((s) => s.id !== id));
+  };
+
   const handleSaveNotificationSettings = async (next: MessageNotificationSettings) => {
     if (!authUser) return;
     setNotificationSettings(next);
@@ -1889,6 +1920,11 @@ export function App() {
             onToggleFavorite={handleTogglePspoFavorite}
             isCloudSynced={Boolean(isFirebaseConfigured && authUser)}
           />
+        ) : activeModule === 'gemini_history' ? (
+          <GeminiHistoryView
+            sessions={geminiHistory}
+            onDelete={handleDeleteLiveHistory}
+          />
         ) : (
           <PasskeyHubView
             user={authUser}
@@ -2284,6 +2320,7 @@ export function App() {
         onExecuteTask={handleExecuteGeminiTask}
         onSaveToAlbum={handleGeminiSaveToAlbum}
         onShareToMessage={handleGeminiShareToMessage}
+        onSaveLiveHistory={handleSaveLiveHistory}
       />
 
       {/* 右下常駐の Gemini フローティングボタン（1つのみ） */}
@@ -2335,7 +2372,9 @@ export function App() {
                                   ? BookOpen
                                   : mod.id === 'pspo'
                                     ? MapPin
-                                    : Settings;
+                                    : mod.id === 'gemini_history'
+                                      ? Radio
+                                      : Settings;
             return (
               <button
                 key={mod.id}

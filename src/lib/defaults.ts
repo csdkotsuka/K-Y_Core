@@ -58,6 +58,11 @@ export const APP_MODULES: AppModuleMeta[] = [
     subtitle: '店舗マップ・CarPlayナビ・検定クイズ',
   },
   {
+    id: 'gemini_history',
+    name: 'Gemini履歴',
+    subtitle: 'Live会話のやりとりログ',
+  },
+  {
     id: 'passkey_hub',
     name: '設定',
     subtitle: 'Passkey・ログアウト・アプリ更新',

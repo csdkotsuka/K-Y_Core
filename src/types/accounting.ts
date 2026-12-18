@@ -81,6 +81,7 @@ export type AppModuleId =
   | 'consulting'
   | 'guide'
   | 'pspo'
+  | 'gemini_history'
   | 'passkey_hub';
 
 export interface AppModuleMeta {

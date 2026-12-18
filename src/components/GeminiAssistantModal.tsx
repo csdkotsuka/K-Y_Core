@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   BookOpen,
   Calendar,
@@ -10,9 +11,11 @@ import {
   ImagePlus,
   Images,
   Loader2,
+  Maximize2,
   MessageCircle,
   Mic,
   MicOff,
+  Minimize2,
   Phone,
   PhoneOff,
   Radio,
@@ -38,6 +41,10 @@ import {
   type GeminiLiveConnectionState,
 } from '../lib/geminiLive';
 import type { AccountingSettings } from '../types/accounting';
+import type {
+  GeminiLiveHistorySession,
+  GeminiLiveTurn,
+} from '../types/geminiHistory';
 import type { TodoAssignee, TodoPriority } from '../types/todo';
 import type { WishlistCategory } from '../types/wishlist';
 
@@ -159,6 +166,7 @@ interface GeminiAssistantModalProps {
   onExecuteTask: (draft: GeminiTaskDraft) => Promise<void>;
   onSaveToAlbum: (file: File, caption: string) => Promise<void>;
   onShareToMessage: (text: string, file: File) => Promise<void>;
+  onSaveLiveHistory?: (session: GeminiLiveHistorySession) => Promise<void>;
 }
 
 const ACTION_META: Record<
@@ -195,6 +203,7 @@ export function GeminiAssistantModal({
   onExecuteTask,
   onSaveToAlbum,
   onShareToMessage,
+  onSaveLiveHistory,
 }: GeminiAssistantModalProps) {
   const [activeTab, setActiveTab] = useState<AssistantTab>('voice');
   const [mediaSubMode, setMediaSubMode] = useState<MediaSubMode>('capture');
@@ -236,16 +245,78 @@ export function GeminiAssistantModal({
 
   // Live 会話 State
   const liveVideoRef = useRef<HTMLVideoElement>(null);
+  const fullscreenVideoRef = useRef<HTMLVideoElement>(null);
   const liveStreamRef = useRef<MediaStream | null>(null);
   const liveSessionRef = useRef<GeminiLiveSession | null>(null);
   const liveCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const liveTurnsRef = useRef<GeminiLiveTurn[]>([]);
+  const liveStartedAtRef = useRef<number>(0);
   const [liveCameraOn, setLiveCameraOn] = useState(false);
+  const [liveFullscreen, setLiveFullscreen] = useState(false);
   const [liveState, setLiveState] = useState<GeminiLiveConnectionState>('idle');
-  const [liveInputCaption, setLiveInputCaption] = useState('');
-  const [liveOutputCaption, setLiveOutputCaption] = useState('');
+  const [liveTurns, setLiveTurns] = useState<GeminiLiveTurn[]>([]);
   const [liveNotice, setLiveNotice] = useState<string | null>(null);
 
   const liveCallActive = liveState === 'connecting' || liveState === 'connected';
+
+  const appendLiveTurn = (role: 'user' | 'gemini', chunk: string) => {
+    const clean = chunk;
+    if (!clean) return;
+    const prev = liveTurnsRef.current;
+    const last = prev[prev.length - 1];
+    let next: GeminiLiveTurn[];
+    if (last && last.role === role) {
+      next = [
+        ...prev.slice(0, -1),
+        { ...last, text: `${last.text}${clean}` },
+      ];
+    } else {
+      next = [
+        ...prev,
+        {
+          id: crypto.randomUUID(),
+          role,
+          text: clean,
+          createdAt: Date.now(),
+        },
+      ];
+    }
+    liveTurnsRef.current = next;
+    setLiveTurns(next);
+  };
+
+  const flushAndSaveLiveHistory = () => {
+    const turns = liveTurnsRef.current
+      .map((t) => ({ ...t, text: t.text.trim() }))
+      .filter((t) => t.text.length > 0);
+    if (turns.length === 0 || !onSaveLiveHistory) {
+      return;
+    }
+    const startedAt = liveStartedAtRef.current || turns[0].createdAt;
+    const endedAt = Date.now();
+    const firstUserText = turns.find((t) => t.role === 'user')?.text;
+    const title = firstUserText
+      ? firstUserText.slice(0, 32)
+      : `Live会話 (${new Intl.DateTimeFormat('ja-JP', {
+          month: 'numeric',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        }).format(startedAt)})`;
+
+    liveTurnsRef.current = [];
+    liveStartedAtRef.current = 0;
+
+    void onSaveLiveHistory({
+      id: crypto.randomUUID(),
+      title,
+      speakerRole: currentRole,
+      speakerName: currentRole === 'yu' ? 'ゆう' : 'かずひろ',
+      turns,
+      startedAt,
+      endedAt,
+    }).catch(() => undefined);
+  };
 
   const stopLiveCamera = () => {
     if (liveStreamRef.current) {
@@ -255,7 +326,11 @@ export function GeminiAssistantModal({
     if (liveVideoRef.current) {
       liveVideoRef.current.srcObject = null;
     }
+    if (fullscreenVideoRef.current) {
+      fullscreenVideoRef.current.srcObject = null;
+    }
     setLiveCameraOn(false);
+    setLiveFullscreen(false);
   };
 
   const stopLiveSession = () => {
@@ -263,6 +338,7 @@ export function GeminiAssistantModal({
       liveSessionRef.current.disconnect();
       liveSessionRef.current = null;
     }
+    flushAndSaveLiveHistory();
     setLiveState('idle');
   };
 
@@ -300,6 +376,18 @@ export function GeminiAssistantModal({
     return () => window.clearInterval(timer);
   }, [liveCameraOn, liveState]);
 
+  // 全画面切り替え時に fullscreenVideoRef へストリームを紐付け
+  useEffect(() => {
+    if (!liveFullscreen || !liveCameraOn) return;
+    const video = fullscreenVideoRef.current;
+    const stream = liveStreamRef.current;
+    if (!video || !stream) return;
+    if (video.srcObject !== stream) {
+      video.srcObject = stream;
+    }
+    void video.play().catch(() => undefined);
+  }, [liveFullscreen, liveCameraOn]);
+
   // 開くたびにデフォルト状態（音声タスク指示）にリセット
   useEffect(() => {
     if (!open) {
@@ -320,8 +408,8 @@ export function GeminiAssistantModal({
     setMediaError(null);
     setMediaActionDone(null);
     setLiveNotice(null);
-    setLiveInputCaption('');
-    setLiveOutputCaption('');
+    liveTurnsRef.current = [];
+    setLiveTurns([]);
   }, [open]);
 
   // プレビューObjectURLのクリーンアップ
@@ -612,8 +700,9 @@ export function GeminiAssistantModal({
     }
 
     setLiveNotice(null);
-    setLiveInputCaption('');
-    setLiveOutputCaption('');
+    liveTurnsRef.current = [];
+    liveStartedAtRef.current = Date.now();
+    setLiveTurns([]);
 
     let audioOnlyStream: MediaStream | undefined;
 
@@ -651,14 +740,15 @@ export function GeminiAssistantModal({
       onStateChange: (next) => {
         setLiveState(next);
         if (next === 'closed' || next === 'error') {
+          flushAndSaveLiveHistory();
           stopLiveCamera();
         }
       },
       onInputTranscript: (text) => {
-        setLiveInputCaption((prev) => `${prev}${text}`.slice(-180));
+        appendLiveTurn('user', text);
       },
       onOutputTranscript: (text) => {
-        setLiveOutputCaption((prev) => `${prev}${text}`.slice(-240));
+        appendLiveTurn('gemini', text);
       },
       onError: (err) => {
         setLiveNotice(err.message);
@@ -1140,23 +1230,43 @@ export function GeminiAssistantModal({
                           : 'スタンバイ'}
                     </span>
                   </div>
+
+                  {/* 右上全画面ボタン（カメラON時） */}
+                  {liveCameraOn && (
+                    <button
+                      type="button"
+                      onClick={() => setLiveFullscreen(true)}
+                      aria-label="カメラを全画面にする"
+                      className="absolute right-3 top-3 flex items-center gap-1 rounded-full bg-black/55 px-3 py-1.5 text-xs font-extrabold text-white backdrop-blur-md transition active:scale-95"
+                    >
+                      <Maximize2 className="h-3.5 w-3.5" />
+                      <span>全画面</span>
+                    </button>
+                  )}
                 </div>
 
-                {/* リアルタイム字幕 */}
-                {(liveInputCaption || liveOutputCaption) && (
-                  <div className="space-y-2 rounded-2xl border border-white/80 bg-white/85 p-3.5 text-xs shadow-xs">
-                    {liveInputCaption && (
-                      <div className="font-semibold text-slate-600">
-                        <span className="mr-1.5 font-extrabold text-indigo-700">あなた:</span>
-                        {liveInputCaption}
+                {/* 縮小時の会話テキスト表示 */}
+                {!liveFullscreen && liveTurns.length > 0 && (
+                  <div className="max-h-48 space-y-2 overflow-y-auto rounded-2xl border border-white/80 bg-white/85 p-3.5 text-xs shadow-xs">
+                    {liveTurns.map((turn) => (
+                      <div
+                        key={turn.id}
+                        className={
+                          turn.role === 'user'
+                            ? 'font-semibold text-slate-600'
+                            : 'font-bold text-slate-900'
+                        }
+                      >
+                        <span
+                          className={`mr-1.5 font-extrabold ${
+                            turn.role === 'user' ? 'text-indigo-700' : 'text-emerald-700'
+                          }`}
+                        >
+                          {turn.role === 'user' ? 'あなた:' : 'Gemini:'}
+                        </span>
+                        {turn.text}
                       </div>
-                    )}
-                    {liveOutputCaption && (
-                      <div className="font-bold text-slate-900">
-                        <span className="mr-1.5 font-extrabold text-emerald-700">Gemini:</span>
-                        {liveOutputCaption}
-                      </div>
-                    )}
+                    ))}
                   </div>
                 )}
 
@@ -1197,6 +1307,57 @@ export function GeminiAssistantModal({
                     )}
                   </button>
                 </div>
+
+                {/* 全画面カメラオーバーレイ */}
+                {liveFullscreen &&
+                  liveCameraOn &&
+                  typeof document !== 'undefined' &&
+                  createPortal(
+                    <div className="fixed inset-0 z-[70] flex flex-col bg-black">
+                      <video
+                        ref={fullscreenVideoRef}
+                        autoPlay
+                        playsInline
+                        muted
+                        className="h-full w-full object-cover"
+                      />
+
+                      <div className="absolute inset-x-0 top-0 flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))]">
+                        <div className="flex items-center gap-1.5 rounded-full bg-black/55 px-3.5 py-1.5 text-xs font-extrabold text-white backdrop-blur-md">
+                          <span
+                            className={`h-2 w-2 rounded-full ${
+                              liveState === 'connected'
+                                ? 'bg-emerald-400 animate-pulse'
+                                : 'bg-amber-400 animate-pulse'
+                            }`}
+                          />
+                          <span>{liveState === 'connected' ? 'LIVE 会話中' : '接続中'}</span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setLiveFullscreen(false)}
+                          aria-label="カメラを縮小してテキストを表示"
+                          className="flex items-center gap-1.5 rounded-full bg-black/60 px-4 py-2 text-xs font-extrabold text-white backdrop-blur-md transition active:scale-95"
+                        >
+                          <Minimize2 className="h-4 w-4" />
+                          <span>縮小（テキスト）</span>
+                        </button>
+                      </div>
+
+                      <div className="absolute inset-x-0 bottom-0 flex justify-center pb-[max(2rem,env(safe-area-inset-bottom))]">
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleLiveCall()}
+                          className="flex h-14 w-44 items-center justify-center gap-2 rounded-full bg-rose-600 font-extrabold text-white shadow-xl transition active:scale-95"
+                        >
+                          <PhoneOff className="h-5 w-5" />
+                          <span className="text-sm">終了</span>
+                        </button>
+                      </div>
+                    </div>,
+                    document.body
+                  )}
               </div>
             )}
           </div>
