@@ -1,6 +1,7 @@
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   onSnapshot,
@@ -229,6 +230,18 @@ export async function updateInvoicePdfFilename(
 ): Promise<void> {
   if (!isFirebaseConfigured || !db) return;
   await setDoc(doc(db, HISTORY_COLLECTION, id), { filename }, { merge: true });
+}
+
+export async function setInvoicePdfHidden(
+  id: string,
+  hidden: boolean
+): Promise<void> {
+  if (!isFirebaseConfigured || !db) return;
+  await setDoc(
+    doc(db, HISTORY_COLLECTION, id),
+    { hiddenAt: hidden ? Date.now() : deleteField() },
+    { merge: true }
+  );
 }
 
 export async function deleteInvoicePdfRecord(

@@ -155,6 +155,7 @@ import {
   saveInvoiceParty,
   saveInvoicePdfRecord,
   seedInvoicePartiesIfNeeded,
+  setInvoicePdfHidden,
   subscribeInvoiceHistory,
   subscribeInvoiceItemPresets,
   subscribeInvoiceParties,
@@ -1556,6 +1557,23 @@ export function App() {
     );
   };
 
+  const handleToggleInvoiceHistoryHidden = async (
+    record: InvoicePdfRecord,
+    hidden: boolean
+  ) => {
+    if (isFirebaseConfigured && authUser) {
+      await setInvoicePdfHidden(record.id, hidden);
+      return;
+    }
+    setInvoiceHistory((prev) =>
+      prev.map((item) =>
+        item.id === record.id
+          ? { ...item, hiddenAt: hidden ? Date.now() : undefined }
+          : item
+      )
+    );
+  };
+
   const handleDeleteInvoiceHistory = async (record: InvoicePdfRecord) => {
     if (isFirebaseConfigured && authUser) {
       await deleteInvoicePdfRecord(record);
@@ -1850,6 +1868,7 @@ export function App() {
             onSaveItemPreset={saveInvoiceItemPreset}
             onDeleteItemPreset={deleteInvoiceItemPreset}
             onRenameHistoryItem={handleRenameInvoiceHistory}
+            onToggleHistoryHidden={handleToggleInvoiceHistoryHidden}
             onDeleteHistoryItem={handleDeleteInvoiceHistory}
             onPrintPdf={() => void handleDownloadInvoicePdf()}
             exportingPdf={exportingInvoicePdf}
@@ -1903,7 +1922,7 @@ export function App() {
         <InvoiceBottomNav
           tab={invoiceTab}
           onChangeTab={setInvoiceTab}
-          historyCount={invoiceHistory.length}
+          historyCount={invoiceHistory.filter((item) => !item.hiddenAt).length}
         />
       )}
 

@@ -48,4 +48,5 @@ export interface InvoicePdfRecord {
   storagePath: string;
   createdAt: number;
   createdBy: string;
+  hiddenAt?: number;
 }

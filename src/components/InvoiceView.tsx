@@ -5,10 +5,12 @@ import {
   Check,
   Download,
   ExternalLink,
+  EyeOff,
   History,
   Loader2,
   Pencil,
   Plus,
+  RotateCcw,
   Trash2,
 } from 'lucide-react';
 import { FloatingModal } from './FloatingModal';
@@ -32,6 +34,7 @@ interface InvoiceViewProps {
   onSaveItemPreset: (preset: InvoiceItemPreset) => Promise<void>;
   onDeleteItemPreset: (id: string) => Promise<void>;
   onRenameHistoryItem: (record: InvoicePdfRecord, nextFilename: string) => Promise<void>;
+  onToggleHistoryHidden: (record: InvoicePdfRecord, hidden: boolean) => Promise<void>;
   onDeleteHistoryItem: (record: InvoicePdfRecord) => Promise<void>;
   onPrintPdf: () => void;
   exportingPdf?: boolean;
@@ -82,6 +85,7 @@ export function InvoiceView({
   onSaveItemPreset,
   onDeleteItemPreset,
   onRenameHistoryItem,
+  onToggleHistoryHidden,
   onDeleteHistoryItem,
   onPrintPdf,
   exportingPdf = false,
@@ -95,6 +99,11 @@ export function InvoiceView({
   const [remarks, setRemarks] = useState('');
 
   const [savedLineIds, setSavedLineIds] = useState<Record<string, boolean>>({});
+  const [historySubView, setHistorySubView] = useState<'visible' | 'hidden'>('visible');
+  const [hideTargetHistory, setHideTargetHistory] =
+    useState<InvoicePdfRecord | null>(null);
+  const [hidingHistory, setHidingHistory] = useState(false);
+  const [restoringHistoryId, setRestoringHistoryId] = useState<string | null>(null);
   const [deleteTargetHistory, setDeleteTargetHistory] =
     useState<InvoicePdfRecord | null>(null);
   const [deletingHistory, setDeletingHistory] = useState(false);
@@ -103,6 +112,15 @@ export function InvoiceView({
   const [renameValue, setRenameValue] = useState('');
   const [renamingHistory, setRenamingHistory] = useState(false);
   const [downloadingHistoryId, setDownloadingHistoryId] = useState<string | null>(null);
+
+  const visibleHistoryItems = useMemo(
+    () => historyItems.filter((item) => !item.hiddenAt),
+    [historyItems]
+  );
+  const hiddenHistoryItems = useMemo(
+    () => historyItems.filter((item) => Boolean(item.hiddenAt)),
+    [historyItems]
+  );
 
   // 宛先・請求元（振込先含む）登録・編集モーダル
   const [partyModalOpen, setPartyModalOpen] = useState(false);
@@ -786,33 +804,70 @@ export function InvoiceView({
           </div>
         </>
       ) : tab === 'history' ? (
-        /* 出力履歴タブ：過去に作成したPDFの確認・ダウンロード・削除 */
+        /* 出力履歴タブ：過去に作成したPDFの確認・ダウンロード・非表示・完全削除 */
         <div className="space-y-4">
           <section className="liquid-glass rounded-3xl p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <History className="h-4 w-4 text-slate-700" />
+                {historySubView === 'hidden' ? (
+                  <EyeOff className="h-4 w-4 text-slate-700" />
+                ) : (
+                  <History className="h-4 w-4 text-slate-700" />
+                )}
                 <h2 className="text-base font-extrabold text-slate-900">
-                  出力したPDF履歴（{historyItems.length}）
+                  {historySubView === 'hidden'
+                    ? `非表示のPDF（${hiddenHistoryItems.length}）`
+                    : `出力したPDF履歴（${visibleHistoryItems.length}）`}
                 </h2>
               </div>
-              <span className="rounded-full bg-slate-900/5 px-2.5 py-1 text-[11px] font-bold text-slate-500">
-                自動保存
-              </span>
+              <div className="inline-flex rounded-full bg-slate-900/10 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setHistorySubView('visible')}
+                  className={`rounded-full px-3 py-1 text-[11px] font-extrabold transition ${
+                    historySubView === 'visible'
+                      ? 'bg-slate-900 text-white shadow-xs'
+                      : 'text-slate-600'
+                  }`}
+                >
+                  表示中（{visibleHistoryItems.length}）
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHistorySubView('hidden')}
+                  className={`rounded-full px-3 py-1 text-[11px] font-extrabold transition ${
+                    historySubView === 'hidden'
+                      ? 'bg-slate-900 text-white shadow-xs'
+                      : 'text-slate-600'
+                  }`}
+                >
+                  非表示（{hiddenHistoryItems.length}）
+                </button>
+              </div>
             </div>
 
-            {historyItems.length === 0 ? (
+            {(historySubView === 'hidden'
+              ? hiddenHistoryItems
+              : visibleHistoryItems
+            ).length === 0 ? (
               <div className="py-8 text-center">
                 <p className="text-sm font-bold text-slate-500">
-                  まだ保存されたPDFはありません
+                  {historySubView === 'hidden'
+                    ? '非表示にしたPDFはありません'
+                    : 'まだ保存されたPDFはありません'}
                 </p>
                 <p className="mt-1 text-xs font-semibold text-slate-400">
-                  「作成」タブで「PDFダウンロード」を押すと、ここに自動で格納されます。
+                  {historySubView === 'hidden'
+                    ? '表示中の一覧で「削除」を押すと、まずここに移動します。'
+                    : '「作成」タブで「PDFダウンロード」を押すと、ここに自動で格納されます。'}
                 </p>
               </div>
             ) : (
               <ul className="space-y-2.5">
-                {historyItems.map((item) => {
+                {(historySubView === 'hidden'
+                  ? hiddenHistoryItems
+                  : visibleHistoryItems
+                ).map((item) => {
                   const created = new Date(item.createdAt);
                   const createdLabel = `${created.getFullYear()}/${String(
                     created.getMonth() + 1
@@ -870,50 +925,81 @@ export function InvoiceView({
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-1.5">
-                        <a
-                          href={item.pdfUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex items-center justify-center gap-1 rounded-xl bg-slate-900 px-2 py-2 text-xs font-extrabold text-white transition active:scale-95"
-                        >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                          <span>見る</span>
-                        </a>
-                        <button
-                          type="button"
-                          disabled={downloadingHistoryId === item.id}
-                          onClick={async () => {
-                            setDownloadingHistoryId(item.id);
-                            try {
-                              const res = await fetch(item.pdfUrl);
-                              if (!res.ok) throw new Error('fetch failed');
-                              const blob = await res.blob();
-                              triggerBlobDownload(blob, item.filename);
-                            } catch {
-                              window.open(item.pdfUrl, '_blank', 'noopener,noreferrer');
-                            } finally {
-                              setDownloadingHistoryId(null);
-                            }
-                          }}
-                          className="flex items-center justify-center gap-1 rounded-xl bg-sky-500/15 px-2 py-2 text-xs font-extrabold text-sky-900 transition active:scale-95 disabled:opacity-60"
-                        >
-                          {downloadingHistoryId === item.id ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <Download className="h-3.5 w-3.5" />
-                          )}
-                          <span>保存</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTargetHistory(item)}
-                          className="flex items-center justify-center gap-1 rounded-xl bg-rose-500/10 px-2 py-2 text-xs font-extrabold text-rose-700 transition active:scale-95"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          <span>削除</span>
-                        </button>
-                      </div>
+                      {historySubView === 'hidden' ? (
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <button
+                            type="button"
+                            disabled={restoringHistoryId === item.id}
+                            onClick={() => {
+                              setRestoringHistoryId(item.id);
+                              void onToggleHistoryHidden(item, false).finally(() =>
+                                setRestoringHistoryId(null)
+                              );
+                            }}
+                            className="flex items-center justify-center gap-1 rounded-xl bg-slate-900/10 px-2 py-2 text-xs font-extrabold text-slate-800 transition active:scale-95 disabled:opacity-60"
+                          >
+                            {restoringHistoryId === item.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <RotateCcw className="h-3.5 w-3.5" />
+                            )}
+                            <span>元に戻す</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTargetHistory(item)}
+                            className="flex items-center justify-center gap-1 rounded-xl bg-rose-600 px-2 py-2 text-xs font-extrabold text-white transition active:scale-95"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>完全に削除</span>
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-3 gap-1.5">
+                          <a
+                            href={item.pdfUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center justify-center gap-1 rounded-xl bg-slate-900 px-2 py-2 text-xs font-extrabold text-white transition active:scale-95"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            <span>見る</span>
+                          </a>
+                          <button
+                            type="button"
+                            disabled={downloadingHistoryId === item.id}
+                            onClick={async () => {
+                              setDownloadingHistoryId(item.id);
+                              try {
+                                const res = await fetch(item.pdfUrl);
+                                if (!res.ok) throw new Error('fetch failed');
+                                const blob = await res.blob();
+                                triggerBlobDownload(blob, item.filename);
+                              } catch {
+                                window.open(item.pdfUrl, '_blank', 'noopener,noreferrer');
+                              } finally {
+                                setDownloadingHistoryId(null);
+                              }
+                            }}
+                            className="flex items-center justify-center gap-1 rounded-xl bg-sky-500/15 px-2 py-2 text-xs font-extrabold text-sky-900 transition active:scale-95 disabled:opacity-60"
+                          >
+                            {downloadingHistoryId === item.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Download className="h-3.5 w-3.5" />
+                            )}
+                            <span>保存</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setHideTargetHistory(item)}
+                            className="flex items-center justify-center gap-1 rounded-xl bg-rose-500/10 px-2 py-2 text-xs font-extrabold text-rose-700 transition active:scale-95"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>削除</span>
+                          </button>
+                        </div>
+                      )}
                     </li>
                   );
                 })}
@@ -1309,19 +1395,70 @@ export function InvoiceView({
         )}
       </FloatingModal>
 
-      {/* PDF履歴削除確認モーダル */}
+      {/* PDF非表示（1段階目の削除）確認モーダル */}
+      <FloatingModal
+        open={Boolean(hideTargetHistory)}
+        onClose={() => {
+          if (!hidingHistory) setHideTargetHistory(null);
+        }}
+        title="PDFを非表示にする"
+        variant="center"
+      >
+        {hideTargetHistory && (
+          <div className="space-y-4">
+            <p className="text-sm font-bold leading-relaxed text-slate-700">
+              このPDFを履歴一覧から非表示にしますか？「非表示」タブから元に戻したり、完全に削除したりできます。
+            </p>
+            <div className="rounded-2xl bg-slate-900/5 px-3.5 py-2.5 text-xs font-semibold text-slate-600">
+              <div className="font-extrabold text-slate-900">
+                {hideTargetHistory.recipientName || '（宛名未指定）'}
+              </div>
+              <div className="mt-0.5">
+                {formatJapaneseDate(hideTargetHistory.issueDate)} ／{' '}
+                {formatYen(hideTargetHistory.total)}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={hidingHistory}
+                onClick={() => setHideTargetHistory(null)}
+                className="rounded-2xl bg-slate-900/10 px-4 py-3 text-sm font-extrabold text-slate-800 transition active:scale-[0.98] disabled:opacity-50"
+              >
+                キャンセル
+              </button>
+              <button
+                type="button"
+                disabled={hidingHistory}
+                onClick={() => {
+                  const target = hideTargetHistory;
+                  setHidingHistory(true);
+                  void onToggleHistoryHidden(target, true)
+                    .then(() => setHideTargetHistory(null))
+                    .finally(() => setHidingHistory(false));
+                }}
+                className="rounded-2xl bg-slate-900 px-4 py-3 text-sm font-extrabold text-white shadow-sm transition active:scale-[0.98] disabled:opacity-50"
+              >
+                {hidingHistory ? '処理中...' : '非表示にする'}
+              </button>
+            </div>
+          </div>
+        )}
+      </FloatingModal>
+
+      {/* PDF完全削除（2段階目の削除）確認モーダル */}
       <FloatingModal
         open={Boolean(deleteTargetHistory)}
         onClose={() => {
           if (!deletingHistory) setDeleteTargetHistory(null);
         }}
-        title="PDF履歴を削除"
+        title="PDFを完全に削除"
         variant="center"
       >
         {deleteTargetHistory && (
           <div className="space-y-4">
             <p className="text-sm font-bold leading-relaxed text-slate-700">
-              この保存済みPDFを削除しますか？削除すると元に戻せません。
+              この保存済みPDFを完全に削除しますか？削除すると元に戻せません。
             </p>
             <div className="rounded-2xl bg-slate-900/5 px-3.5 py-2.5 text-xs font-semibold text-slate-600">
               <div className="font-extrabold text-slate-900">
@@ -1353,7 +1490,7 @@ export function InvoiceView({
                 }}
                 className="rounded-2xl bg-rose-600 px-4 py-3 text-sm font-extrabold text-white shadow-sm transition active:scale-[0.98] disabled:opacity-50"
               >
-                {deletingHistory ? '削除中...' : '削除する'}
+                {deletingHistory ? '削除中...' : '完全に削除する'}
               </button>
             </div>
           </div>
