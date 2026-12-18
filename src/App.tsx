@@ -408,6 +408,16 @@ export function App() {
   const [invoiceHistory, setInvoiceHistory] = useState<InvoicePdfRecord[]>([]);
   const [exportingInvoicePdf, setExportingInvoicePdf] = useState(false);
   const [invoicePdfStatus, setInvoicePdfStatus] = useState<string | null>(null);
+  const [invoiceInitialDraft, setInvoiceInitialDraft] = useState<{
+    issueDate?: string;
+    subject?: string;
+    recipientId?: string;
+    senderId?: string;
+    itemName?: string;
+    unit?: number;
+    amount?: number;
+    remarks?: string;
+  } | null>(null);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [messagesTab, setMessagesTab] = useState<MessagesTab>('chat');
@@ -1434,6 +1444,49 @@ export function App() {
         updatedAt: now,
       };
       await handleSaveRecord(txRecord);
+      return;
+    }
+
+    if (draft.action === 'create_invoice') {
+      const findOrCreateParty = async (rawName?: string): Promise<string | undefined> => {
+        const cleaned = rawName?.replace(/[様さん]$/u, '').trim();
+        if (!cleaned) return undefined;
+        const norm = cleaned.toLowerCase().replace(/\s+/g, '');
+        const existing = invoiceParties.find((p) => {
+          const pn = p.name.toLowerCase().replace(/\s+/g, '');
+          return pn === norm || pn.includes(norm) || norm.includes(pn);
+        });
+        if (existing) return existing.id;
+
+        const created: InvoiceParty = {
+          id: `inv_party_${now}_${crypto.randomUUID().slice(0, 6)}`,
+          name: cleaned,
+          honorific: '様',
+          createdAt: now,
+          updatedAt: now,
+        };
+        await saveInvoiceParty(created);
+        return created.id;
+      };
+
+      const [senderId, recipientId] = await Promise.all([
+        findOrCreateParty(draft.senderName),
+        findOrCreateParty(draft.recipientName),
+      ]);
+
+      setInvoiceInitialDraft({
+        issueDate: draft.issueDate,
+        subject: draft.subject,
+        senderId,
+        recipientId,
+        itemName: draft.itemName,
+        unit: draft.unit,
+        amount: draft.amount,
+        remarks: draft.remarks,
+      });
+      setInvoiceTab('editor');
+      setGeminiOpen(false);
+      navigateModule('invoice');
     }
   };
 
@@ -1913,6 +1966,8 @@ export function App() {
             onPrintPdf={() => void handleDownloadInvoicePdf()}
             exportingPdf={exportingInvoicePdf}
             pdfStatusMessage={invoicePdfStatus}
+            initialDraft={invoiceInitialDraft}
+            onConsumeInitialDraft={() => setInvoiceInitialDraft(null)}
           />
         ) : activeModule === 'guide' ? (
           <GuideView

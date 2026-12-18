@@ -47,11 +47,24 @@ export interface GeminiTransactionDraft {
   memo?: string;
 }
 
+export interface GeminiInvoiceDraft {
+  action: 'create_invoice';
+  senderName?: string;
+  recipientName?: string;
+  subject: string;
+  itemName: string;
+  amount: number;
+  unit: number;
+  issueDate: string;
+  remarks?: string;
+}
+
 export type GeminiTaskDraft =
   | GeminiTodoDraft
   | GeminiCalendarDraft
   | GeminiWishlistDraft
-  | GeminiTransactionDraft;
+  | GeminiTransactionDraft
+  | GeminiInvoiceDraft;
 
 export interface GeminiDeleteDraft {
   action:
@@ -179,7 +192,9 @@ export function parseAddDraftFromToolCall(params: {
       categories[0]?.id ||
       'cat-supplies';
     const requestedCat = String(args.categoryId || '');
-    const categoryId = categories.some((c) => c.id === requestedCat)
+    const categoryId = categories.some(
+      (c) => c.id === requestedCat && c.type === txType
+    )
       ? requestedCat
       : fallbackCat;
 
@@ -194,6 +209,37 @@ export function parseAddDraftFromToolCall(params: {
       paymentSource,
       taxRate: taxNum === 8 || taxNum === 0 ? taxNum : 10,
       memo: typeof args.memo === 'string' && args.memo ? args.memo : undefined,
+    };
+  }
+
+  if (name === 'create_invoice') {
+    const itemName = String(args.itemName || '').trim();
+    const subject = String(args.subject || '').trim() || itemName || '活動行動費';
+    const amountNum = Number(args.amount);
+    const unitNum = Number(args.unit);
+    const unit = Number.isFinite(unitNum) && unitNum > 0 ? unitNum : 1;
+    return {
+      action: 'create_invoice',
+      senderName:
+        typeof args.senderName === 'string' && args.senderName.trim()
+          ? args.senderName.trim()
+          : undefined,
+      recipientName:
+        typeof args.recipientName === 'string' && args.recipientName.trim()
+          ? args.recipientName.trim()
+          : undefined,
+      subject,
+      itemName: itemName || subject,
+      amount: Number.isFinite(amountNum) && amountNum > 0 ? Math.round(amountNum) : 0,
+      unit,
+      issueDate:
+        typeof args.issueDate === 'string' && args.issueDate
+          ? args.issueDate
+          : todayDate,
+      remarks:
+        typeof args.remarks === 'string' && args.remarks.trim()
+          ? args.remarks.trim()
+          : undefined,
     };
   }
 

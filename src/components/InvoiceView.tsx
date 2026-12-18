@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   BookmarkPlus,
   Building2,
@@ -25,6 +25,17 @@ import type {
   InvoicePdfRecord,
 } from '../types/invoice';
 
+export interface InvoiceInitialDraft {
+  issueDate?: string;
+  subject?: string;
+  recipientId?: string;
+  senderId?: string;
+  itemName?: string;
+  unit?: number;
+  amount?: number;
+  remarks?: string;
+}
+
 interface InvoiceViewProps {
   tab: InvoiceTab;
   parties: InvoiceParty[];
@@ -40,6 +51,8 @@ interface InvoiceViewProps {
   onPrintPdf: () => void;
   exportingPdf?: boolean;
   pdfStatusMessage?: string | null;
+  initialDraft?: InvoiceInitialDraft | null;
+  onConsumeInitialDraft?: () => void;
 }
 
 function getTodayYmd(): string {
@@ -91,6 +104,8 @@ export function InvoiceView({
   onPrintPdf,
   exportingPdf = false,
   pdfStatusMessage = null,
+  initialDraft,
+  onConsumeInitialDraft,
 }: InvoiceViewProps) {
   const [issueDate, setIssueDate] = useState(getTodayYmd);
   const [subject, setSubject] = useState('活動行動費');
@@ -98,6 +113,30 @@ export function InvoiceView({
   const [senderId, setSenderId] = useState('');
   const [lines, setLines] = useState<InvoiceLineItem[]>(() => [createEmptyLine()]);
   const [remarks, setRemarks] = useState('');
+
+  useEffect(() => {
+    if (!initialDraft) return;
+    if (initialDraft.issueDate) setIssueDate(initialDraft.issueDate);
+    if (initialDraft.subject) setSubject(initialDraft.subject);
+    if (initialDraft.recipientId) setRecipientId(initialDraft.recipientId);
+    if (initialDraft.senderId) setSenderId(initialDraft.senderId);
+    if (initialDraft.remarks !== undefined) setRemarks(initialDraft.remarks);
+    if (initialDraft.itemName || initialDraft.amount) {
+      const unit = initialDraft.unit && initialDraft.unit > 0 ? initialDraft.unit : 1;
+      const amount = Math.round(initialDraft.amount || 0);
+      const unitPrice = unit > 0 ? Math.round(amount / unit) : amount;
+      setLines([
+        {
+          id: `line_${Date.now()}_${crypto.randomUUID().slice(0, 6)}`,
+          name: initialDraft.itemName || initialDraft.subject || '',
+          unit,
+          unitPrice,
+          amount,
+        },
+      ]);
+    }
+    onConsumeInitialDraft?.();
+  }, [initialDraft, onConsumeInitialDraft]);
 
   const [savedLineIds, setSavedLineIds] = useState<Record<string, boolean>>({});
   const [historySubView, setHistorySubView] = useState<'visible' | 'hidden'>('visible');

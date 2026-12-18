@@ -135,7 +135,7 @@ export function HomeView({
         className="flex min-h-[68px] w-full items-center justify-center gap-3 rounded-3xl bg-slate-900 px-6 py-4 text-xl font-extrabold text-white shadow-xl shadow-slate-900/15 transition active:scale-[0.98]"
       >
         <Camera className="h-7 w-7" />
-        レシートをスキャン
+        明細を追加
       </button>
 
       {/* 帰属別サマリー */}

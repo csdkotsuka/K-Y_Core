@@ -5,6 +5,7 @@ import {
   Check,
   CheckSquare,
   Edit3,
+  FileText,
   Heart,
   Loader2,
   MapPin,
@@ -26,6 +27,7 @@ import {
   type GeminiAppActionDraft,
   type GeminiCalendarDraft,
   type GeminiDeleteDraft,
+  type GeminiInvoiceDraft,
   type GeminiTaskDraft,
   type GeminiTodoDraft,
   type GeminiTransactionDraft,
@@ -182,6 +184,11 @@ const ACTION_META: Record<
     colorClass: 'bg-rose-500/15 text-rose-800 border-rose-200',
     icon: Trash2,
     isDelete: true,
+  },
+  create_invoice: {
+    label: '請求書を作成',
+    colorClass: 'bg-sky-500/15 text-sky-800 border-sky-200',
+    icon: FileText,
   },
 };
 
@@ -711,14 +718,20 @@ export function GeminiAssistantModal({
   const handleConfirmDraft = async () => {
     if (!draft) return;
     if (
-      draft.action === 'add_transaction' &&
+      (draft.action === 'add_transaction' || draft.action === 'create_invoice') &&
       (!Number.isFinite(draft.amount) || draft.amount <= 0)
     ) {
       setVoiceError('金額を1円以上で入力してください（「修正」から変更できます）。');
       setEditingDraft(true);
       return;
     }
-    if (!draft.title.trim()) {
+    if (draft.action === 'create_invoice') {
+      if (!draft.itemName.trim()) {
+        setVoiceError('請求項目を入力してください。');
+        setEditingDraft(true);
+        return;
+      }
+    } else if (!draft.title.trim()) {
       setVoiceError('タイトルを入力してください。');
       setEditingDraft(true);
       return;
@@ -729,10 +742,14 @@ export function GeminiAssistantModal({
     try {
       await onExecuteTask(draft);
       const meta = ACTION_META[draft.action];
+      const displayTitle =
+        draft.action === 'create_invoice' ? draft.itemName : draft.title;
       setVoiceNotice(
         meta.isDelete
-          ? `「${draft.title}」を削除しました！`
-          : `「${draft.title}」を ${meta.label} に登録しました！`
+          ? `「${displayTitle}」を削除しました！`
+          : draft.action === 'create_invoice'
+            ? `「${displayTitle}」の請求書を開きました！`
+            : `「${displayTitle}」を ${meta.label} に登録しました！`
       );
       setDraft(null);
       setEditingDraft(false);
@@ -1419,6 +1436,40 @@ function DraftPreviewCard({
     );
   }
 
+  if (draft.action === 'create_invoice') {
+    return (
+      <div className="space-y-2 text-sm">
+        <div className="flex items-baseline justify-between gap-2">
+          <div className="text-lg font-black text-slate-900">{draft.itemName}</div>
+          <div className="text-xl font-black text-sky-700">
+            ¥{draft.amount.toLocaleString()}
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2 text-xs font-bold text-slate-600">
+          {draft.senderName && (
+            <span className="rounded-xl bg-slate-100 px-2.5 py-1">
+              請求元: {draft.senderName}
+            </span>
+          )}
+          {draft.recipientName && (
+            <span className="rounded-xl bg-slate-100 px-2.5 py-1">
+              宛名: {draft.recipientName}
+            </span>
+          )}
+          <span className="rounded-xl bg-slate-100 px-2.5 py-1">
+            件名: {draft.subject}
+          </span>
+          <span className="rounded-xl bg-slate-100 px-2.5 py-1">
+            発行日: {draft.issueDate}
+          </span>
+        </div>
+        {draft.remarks && (
+          <div className="text-xs font-semibold text-slate-500">備考: {draft.remarks}</div>
+        )}
+      </div>
+    );
+  }
+
   const catName =
     settings.categories.find((c) => c.id === draft.categoryId)?.name ||
     draft.categoryId;
@@ -1592,6 +1643,57 @@ function DraftEditForm({
               });
             }}
             placeholder="予算目安（円）"
+            className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-900"
+          />
+        </div>
+      </div>
+    );
+  }
+
+  if (draft.action === 'create_invoice') {
+    const inv: GeminiInvoiceDraft = draft;
+    return (
+      <div className="space-y-2.5 text-sm">
+        <div className="grid grid-cols-2 gap-2">
+          <input
+            type="text"
+            value={inv.senderName || ''}
+            onChange={(e) => onChange({ ...inv, senderName: e.target.value })}
+            placeholder="請求元（から）"
+            className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-900"
+          />
+          <input
+            type="text"
+            value={inv.recipientName || ''}
+            onChange={(e) => onChange({ ...inv, recipientName: e.target.value })}
+            placeholder="宛名（へ）"
+            className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-900"
+          />
+        </div>
+        <input
+          type="text"
+          value={inv.itemName}
+          onChange={(e) => onChange({ ...inv, itemName: e.target.value })}
+          placeholder="請求項目"
+          className="w-full rounded-xl border border-slate-200 px-3 py-2 font-bold text-slate-900"
+        />
+        <div className="grid grid-cols-2 gap-2">
+          <input
+            type="number"
+            value={inv.amount || ''}
+            onChange={(e) =>
+              onChange({
+                ...inv,
+                amount: Math.max(0, Math.round(Number(e.target.value) || 0)),
+              })
+            }
+            placeholder="金額（円）"
+            className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-900"
+          />
+          <input
+            type="date"
+            value={inv.issueDate}
+            onChange={(e) => onChange({ ...inv, issueDate: e.target.value })}
             className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-900"
           />
         </div>

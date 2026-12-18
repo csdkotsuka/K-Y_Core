@@ -535,11 +535,15 @@ export async function handleGeminiLiveToken(
 - カレンダー予定の追加・削除 (add_calendar_event / delete_calendar_event)
 - ウィッシュリストの追加・削除 (add_wishlist_item / delete_wishlist_item)
 - 収支の記録・削除 (add_transaction / delete_transaction)
+- 請求書の作成 (create_invoice)：「〇〇から△△へ□□という項目で〇万円の請求書作って」などと言われたら呼び出す
 - P・SPO24の店舗・施設検索 (search_pspo_stores)
 
 日付の解釈:
 - 「今日」=${todayDate}、「明日」「明後日」「来週〇曜」などは ${todayDate} を基準に YYYY-MM-DD に変換してください。
 - 時刻が指定されていないカレンダー予定は allDay=true、時刻指定ありなら allDay=false（終了時刻未指定なら開始の1時間後）にしてください。
+
+収支の注意:
+- 「収入」「売上」「報酬」「入金」などの場合は必ず type="income" と (income) カテゴリの categoryId を選んでください。
 
 収支カテゴリID一覧:
 ${categoryGuide || '- cat-supplies: 消耗品・機材 (expense)\n- cat-sales: 売上・報酬 (income)'}
@@ -664,6 +668,24 @@ ${categoryGuide || '- cat-supplies: 消耗品・機材 (expense)\n- cat-sales: �
                       amount: { type: 'NUMBER', description: '金額がわかれば数値' },
                     },
                     required: ['titleKeyword'],
+                  },
+                },
+                {
+                  name: 'create_invoice',
+                  description: '請求書を作成する（請求元・宛名・項目・金額を指定して請求書画面へ入力する）',
+                  parameters: {
+                    type: 'OBJECT',
+                    properties: {
+                      senderName: { type: 'STRING', description: '請求元（だれだれから）の名前' },
+                      recipientName: { type: 'STRING', description: '宛名・請求先（だれだれへ）の名前' },
+                      itemName: { type: 'STRING', description: '請求項目・明細の内容' },
+                      amount: { type: 'NUMBER', description: '金額（円、整数。例：5万円なら50000）' },
+                      subject: { type: 'STRING', description: '請求書の件名（省略可）' },
+                      issueDate: { type: 'STRING', description: '発行日 YYYY-MM-DD（省略時は今日）' },
+                      unit: { type: 'NUMBER', description: '数量・単位（省略時は1）' },
+                      remarks: { type: 'STRING', description: '備考' },
+                    },
+                    required: ['itemName', 'amount'],
                   },
                 },
                 {
