@@ -2248,9 +2248,9 @@ export function App() {
               type="button"
               onClick={() => setGeminiOpen(true)}
               aria-label="Gemini アシスタントを開く"
-              className="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full border border-white/80 bg-gradient-to-br from-indigo-500 via-violet-500 to-sky-500 text-white shadow-[0_12px_30px_-6px_rgba(79,70,229,0.55)] transition-transform hover:scale-105 active:scale-95 sm:right-6 print:hidden"
+              className="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full border border-white/95 bg-white/92 shadow-[0_12px_30px_-6px_rgba(15,23,42,0.22),0_0_0_1px_rgba(148,163,184,0.16)] backdrop-blur-xl transition-transform hover:scale-105 active:scale-95 sm:right-6 print:hidden"
             >
-              <GeminiSparkleIcon className="h-7 w-7" />
+              <GeminiSparkleIcon className="h-8 w-8" variant="color" />
             </button>,
             document.body
           )

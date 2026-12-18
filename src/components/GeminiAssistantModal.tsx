@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   BookOpen,
   Calendar,
@@ -79,20 +79,54 @@ function getSpeechRecognitionCtor(): SpeechRecognitionConstructorLike | null {
 }
 
 /**
- * Gemini ブランドを想起させる 4点星アイコン
+ * Google Gemini 公式シルエット風の4点星アイコン（先端丸み＋4色グラデーション対応）
  */
-export function GeminiSparkleIcon({ className = 'h-6 w-6' }: { className?: string }) {
+export function GeminiSparkleIcon({
+  className = 'h-6 w-6',
+  variant = 'color',
+}: {
+  className?: string;
+  variant?: 'color' | 'mono';
+}) {
+  const uid = useId().replace(/:/g, '');
+  const baseGradId = `gemini-base-${uid}`;
+  const warmGradId = `gemini-warm-${uid}`;
+  const greenGradId = `gemini-green-${uid}`;
+
+  // 公式Geminiに近い、内側が深く先端にほんのり丸みのある4点星パス
+  const starPath =
+    'M12 1.2C12.55 1.2 13.02 1.58 13.18 2.12C14.32 6.08 17.92 9.68 21.88 10.82C22.42 10.98 22.8 11.45 22.8 12C22.8 12.55 22.42 13.02 21.88 13.18C17.92 14.32 14.32 17.92 13.18 21.88C13.02 22.42 12.55 22.8 12 22.8C11.45 22.8 10.98 22.42 10.82 21.88C9.68 17.92 6.08 14.32 2.12 13.18C1.58 13.02 1.2 12.55 1.2 12C1.2 11.45 1.58 10.98 2.12 10.82C6.08 9.68 9.68 6.08 10.82 2.12C10.98 1.58 11.45 1.2 12 1.2Z';
+
+  if (variant === 'mono') {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+        <path d={starPath} fill="currentColor" />
+      </svg>
+    );
+  }
+
   return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      className={className}
-      aria-hidden="true"
-    >
-      <path
-        d="M12 2C12.6 7.4 16.6 11.4 22 12C16.6 12.6 12.6 16.6 12 22C11.4 16.6 7.4 12.6 2 12C7.4 11.4 11.4 7.4 12 2Z"
-        fill="currentColor"
-      />
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id={baseGradId} x1="15%" y1="10%" x2="85%" y2="90%">
+          <stop offset="0%" stopColor="#4285F4" />
+          <stop offset="52%" stopColor="#9B72CB" />
+          <stop offset="100%" stopColor="#EA4335" />
+        </linearGradient>
+        <radialGradient id={warmGradId} cx="18%" cy="82%" r="62%">
+          <stop offset="0%" stopColor="#FBBC05" stopOpacity="1" />
+          <stop offset="55%" stopColor="#FBBC05" stopOpacity="0.45" />
+          <stop offset="100%" stopColor="#FBBC05" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={greenGradId} cx="82%" cy="82%" r="55%">
+          <stop offset="0%" stopColor="#34A853" stopOpacity="0.95" />
+          <stop offset="55%" stopColor="#34A853" stopOpacity="0.35" />
+          <stop offset="100%" stopColor="#34A853" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <path d={starPath} fill={`url(#${baseGradId})`} />
+      <path d={starPath} fill={`url(#${warmGradId})`} />
+      <path d={starPath} fill={`url(#${greenGradId})`} />
     </svg>
   );
 }
@@ -759,7 +793,7 @@ export function GeminiAssistantModal({
                   </>
                 ) : (
                   <>
-                    <GeminiSparkleIcon className="h-5 w-5" />
+                    <GeminiSparkleIcon className="h-5 w-5" variant="mono" />
                     <span>
                       {mediaMode === 'deep_dive'
                         ? '深掘り解説をみる'
