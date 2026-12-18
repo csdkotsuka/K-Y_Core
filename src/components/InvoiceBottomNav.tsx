@@ -1,38 +1,28 @@
-import { Download, FileText, FolderKanban, History, Loader2 } from 'lucide-react';
+import { Building2, FileText, History, ListChecks } from 'lucide-react';
 import { GlassBottomBar, type GlassBottomBarItem } from './BottomGlassNav';
 
-export type InvoiceTab = 'editor' | 'masters' | 'history';
+export type InvoiceTab = 'editor' | 'parties' | 'items' | 'history';
 
 interface InvoiceBottomNavProps {
   tab: InvoiceTab;
   onChangeTab: (tab: InvoiceTab) => void;
-  onPrintPdf: () => void;
-  exportingPdf?: boolean;
   historyCount?: number;
 }
 
 export function InvoiceBottomNav({
   tab,
   onChangeTab,
-  onPrintPdf,
-  exportingPdf = false,
   historyCount = 0,
 }: InvoiceBottomNavProps) {
   const items: GlassBottomBarItem[] = [
     { id: 'editor', label: '作成', icon: FileText },
-    { id: 'masters', label: '登録', icon: FolderKanban },
+    { id: 'parties', label: '振込元･先', icon: Building2 },
+    { id: 'items', label: '明細', icon: ListChecks },
     {
       id: 'history',
       label: '履歴',
       icon: History,
       badge: historyCount > 0 ? historyCount : undefined,
-    },
-    {
-      id: 'pdf',
-      label: exportingPdf ? '作成中...' : 'PDF保存',
-      icon: exportingPdf ? Loader2 : Download,
-      spinning: exportingPdf,
-      disabled: exportingPdf,
     },
   ];
 
@@ -41,13 +31,7 @@ export function InvoiceBottomNav({
       ariaLabel="請求書ナビゲーション"
       items={items}
       activeId={tab}
-      onSelect={(id) => {
-        if (id === 'pdf') {
-          onPrintPdf();
-        } else {
-          onChangeTab(id as InvoiceTab);
-        }
-      }}
+      onSelect={(id) => onChangeTab(id as InvoiceTab)}
     />
   );
 }

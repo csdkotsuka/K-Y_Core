@@ -12,6 +12,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { FloatingModal } from './FloatingModal';
+import { triggerBlobDownload } from '../lib/invoicePdf';
 import type { InvoiceTab } from './InvoiceBottomNav';
 import type {
   InvoiceHonorific,
@@ -30,6 +31,7 @@ interface InvoiceViewProps {
   onDeleteParty: (id: string) => Promise<void>;
   onSaveItemPreset: (preset: InvoiceItemPreset) => Promise<void>;
   onDeleteItemPreset: (id: string) => Promise<void>;
+  onRenameHistoryItem: (record: InvoicePdfRecord, nextFilename: string) => Promise<void>;
   onDeleteHistoryItem: (record: InvoicePdfRecord) => Promise<void>;
   onPrintPdf: () => void;
   exportingPdf?: boolean;
@@ -79,6 +81,7 @@ export function InvoiceView({
   onDeleteParty,
   onSaveItemPreset,
   onDeleteItemPreset,
+  onRenameHistoryItem,
   onDeleteHistoryItem,
   onPrintPdf,
   exportingPdf = false,
@@ -95,6 +98,11 @@ export function InvoiceView({
   const [deleteTargetHistory, setDeleteTargetHistory] =
     useState<InvoicePdfRecord | null>(null);
   const [deletingHistory, setDeletingHistory] = useState(false);
+  const [renameTargetHistory, setRenameTargetHistory] =
+    useState<InvoicePdfRecord | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+  const [renamingHistory, setRenamingHistory] = useState(false);
+  const [downloadingHistoryId, setDownloadingHistoryId] = useState<string | null>(null);
 
   // 宛先・請求元（振込先含む）登録・編集モーダル
   const [partyModalOpen, setPartyModalOpen] = useState(false);
@@ -601,35 +609,6 @@ export function InvoiceView({
                 />
               </section>
             </div>
-
-            <button
-              type="button"
-              onClick={onPrintPdf}
-              disabled={exportingPdf}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 px-5 py-4 text-base font-extrabold text-white shadow-lg transition active:scale-[0.99] disabled:opacity-70"
-            >
-              {exportingPdf ? (
-                <>
-                  <Loader2 className="h-5 w-5 animate-spin" />
-                  <span>PDFを作成中...</span>
-                </>
-              ) : (
-                <>
-                  <Download className="h-5 w-5" />
-                  <span>PDFダウンロード</span>
-                </>
-              )}
-            </button>
-
-            {pdfStatusMessage && (
-              <div
-                role="status"
-                className="flex items-center justify-center gap-2 rounded-2xl bg-sky-500/15 px-4 py-2.5 text-xs font-extrabold text-sky-900"
-              >
-                {exportingPdf && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                <span>{pdfStatusMessage}</span>
-              </div>
-            )}
           </div>
 
           {/* 請求書プレビュー兼PDF印刷シート */}
@@ -644,7 +623,7 @@ export function InvoiceView({
               data-recipient-name={recipient?.name || ''}
               data-sender-name={sender?.name || ''}
               data-total={String(total)}
-              className="rounded-2xl border border-slate-300 bg-white p-5 text-black shadow-sm sm:px-10 sm:py-12 print:rounded-none print:border-0 print:p-0 print:shadow-none"
+              className="rounded-2xl border border-slate-300 bg-white px-7 py-6 text-black shadow-sm sm:px-16 sm:py-14 print:rounded-none print:border-0 print:p-0 print:shadow-none"
             >
               <div className="invoice-pdf-date text-right text-xs font-normal text-black sm:text-[15px]">
                 {formatJapaneseDate(issueDate)}
@@ -774,6 +753,37 @@ export function InvoiceView({
               )}
             </div>
           </section>
+
+          <div className="space-y-2.5 print:hidden">
+            <button
+              type="button"
+              onClick={onPrintPdf}
+              disabled={exportingPdf}
+              className="flex min-h-[60px] w-full items-center justify-center gap-2.5 rounded-2xl bg-slate-900 px-5 py-5 text-base font-extrabold text-white shadow-lg transition active:scale-[0.99] disabled:opacity-70"
+            >
+              {exportingPdf ? (
+                <>
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                  <span>PDFを作成中...</span>
+                </>
+              ) : (
+                <>
+                  <Download className="h-5 w-5" />
+                  <span>PDFダウンロード</span>
+                </>
+              )}
+            </button>
+
+            {pdfStatusMessage && (
+              <div
+                role="status"
+                className="flex items-center justify-center gap-2 rounded-2xl bg-sky-500/15 px-4 py-2.5 text-xs font-extrabold text-sky-900"
+              >
+                {exportingPdf && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>{pdfStatusMessage}</span>
+              </div>
+            )}
+          </div>
         </>
       ) : tab === 'history' ? (
         /* 出力履歴タブ：過去に作成したPDFの確認・ダウンロード・削除 */
@@ -835,6 +845,23 @@ export function InvoiceView({
                             {item.subject || '請求書'}
                             {item.senderName ? ` ／ ${item.senderName}` : ''}
                           </div>
+                          <div className="mt-1.5 flex items-center gap-1.5">
+                            <span className="min-w-0 truncate rounded-lg bg-slate-900/5 px-2 py-0.5 text-[11px] font-bold text-slate-700">
+                              {item.filename}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRenameTargetHistory(item);
+                                setRenameValue(item.filename.replace(/\.pdf$/i, ''));
+                              }}
+                              aria-label="ファイル名を変更"
+                              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-slate-900/10 px-2 py-0.5 text-[11px] font-extrabold text-slate-700 transition hover:bg-slate-900/15"
+                            >
+                              <Pencil className="h-3 w-3" />
+                              <span>名前変更</span>
+                            </button>
+                          </div>
                         </div>
                         <div className="shrink-0 text-right">
                           <div className="text-base font-black tabular-nums text-slate-900">
@@ -853,16 +880,31 @@ export function InvoiceView({
                           <ExternalLink className="h-3.5 w-3.5" />
                           <span>見る</span>
                         </a>
-                        <a
-                          href={item.pdfUrl}
-                          download={item.filename}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex items-center justify-center gap-1 rounded-xl bg-sky-500/15 px-2 py-2 text-xs font-extrabold text-sky-900 transition active:scale-95"
+                        <button
+                          type="button"
+                          disabled={downloadingHistoryId === item.id}
+                          onClick={async () => {
+                            setDownloadingHistoryId(item.id);
+                            try {
+                              const res = await fetch(item.pdfUrl);
+                              if (!res.ok) throw new Error('fetch failed');
+                              const blob = await res.blob();
+                              triggerBlobDownload(blob, item.filename);
+                            } catch {
+                              window.open(item.pdfUrl, '_blank', 'noopener,noreferrer');
+                            } finally {
+                              setDownloadingHistoryId(null);
+                            }
+                          }}
+                          className="flex items-center justify-center gap-1 rounded-xl bg-sky-500/15 px-2 py-2 text-xs font-extrabold text-sky-900 transition active:scale-95 disabled:opacity-60"
                         >
-                          <Download className="h-3.5 w-3.5" />
+                          {downloadingHistoryId === item.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Download className="h-3.5 w-3.5" />
+                          )}
                           <span>保存</span>
-                        </a>
+                        </button>
                         <button
                           type="button"
                           onClick={() => setDeleteTargetHistory(item)}
@@ -879,8 +921,8 @@ export function InvoiceView({
             )}
           </section>
         </div>
-      ) : (
-        /* 登録リストタブ：宛先・請求元・振込先 と 明細プリセットの管理 */
+      ) : tab === 'parties' ? (
+        /* 振込元･先タブ：宛先・請求元・振込先の管理 */
         <div className="space-y-4">
           <section className="liquid-glass rounded-3xl p-4 space-y-3">
             <div className="flex items-center justify-between">
@@ -954,7 +996,10 @@ export function InvoiceView({
               </ul>
             )}
           </section>
-
+        </div>
+      ) : (
+        /* 明細タブ：明細プリセットの管理 */
+        <div className="space-y-4">
           <section className="liquid-glass rounded-3xl p-4 space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-extrabold text-slate-900">
@@ -1201,6 +1246,67 @@ export function InvoiceView({
             {savingPreset ? '保存中...' : '保存する'}
           </button>
         </form>
+      </FloatingModal>
+
+      {/* PDFファイル名変更モーダル */}
+      <FloatingModal
+        open={Boolean(renameTargetHistory)}
+        onClose={() => {
+          if (!renamingHistory) setRenameTargetHistory(null);
+        }}
+        title="PDFファイル名を変更"
+        variant="center"
+      >
+        {renameTargetHistory && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!renameValue.trim() || renamingHistory) return;
+              const target = renameTargetHistory;
+              setRenamingHistory(true);
+              void onRenameHistoryItem(target, renameValue)
+                .then(() => setRenameTargetHistory(null))
+                .finally(() => setRenamingHistory(false));
+            }}
+            className="space-y-4"
+          >
+            <div>
+              <label className="mb-1 block text-xs font-extrabold text-slate-600">
+                ファイル名
+              </label>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  required
+                  value={renameValue}
+                  onChange={(e) => setRenameValue(e.target.value)}
+                  placeholder="例：請求書 望月真実（RAYTUS合同会社）20261219"
+                  className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
+                />
+                <span className="shrink-0 text-xs font-extrabold text-slate-500">
+                  .pdf
+                </span>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={renamingHistory}
+                onClick={() => setRenameTargetHistory(null)}
+                className="rounded-2xl bg-slate-900/10 px-4 py-3 text-sm font-extrabold text-slate-800 transition active:scale-[0.98] disabled:opacity-50"
+              >
+                キャンセル
+              </button>
+              <button
+                type="submit"
+                disabled={renamingHistory || !renameValue.trim()}
+                className="rounded-2xl bg-slate-900 px-4 py-3 text-sm font-extrabold text-white shadow-sm transition active:scale-[0.98] disabled:opacity-50"
+              >
+                {renamingHistory ? '保存中...' : '保存する'}
+              </button>
+            </div>
+          </form>
+        )}
       </FloatingModal>
 
       {/* PDF履歴削除確認モーダル */}

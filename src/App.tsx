@@ -158,6 +158,7 @@ import {
   subscribeInvoiceHistory,
   subscribeInvoiceItemPresets,
   subscribeInvoiceParties,
+  updateInvoicePdfFilename,
 } from './lib/invoiceService';
 import { downloadInvoicePdf } from './lib/invoicePdf';
 import { savePspoFavorites, subscribePspoFavorites } from './lib/pspoService';
@@ -1490,7 +1491,12 @@ export function App() {
       const recipientName = sheetEl.dataset.recipientName || '';
       const senderName = sheetEl.dataset.senderName || '';
       const total = Number(sheetEl.dataset.total || '0') || 0;
-      const filename = `請求書_${issueDate}${recipientName ? `_${recipientName}` : ''}.pdf`;
+      const dateCompact = issueDate.replace(/-/g, '');
+      const isMochizuki =
+        senderName.includes('望月真美') || senderName.includes('望月真実');
+      const filename = isMochizuki
+        ? `請求書 ${senderName}${recipientName ? `（${recipientName}）` : ''}${dateCompact}.pdf`
+        : `請求書 ${senderName}${dateCompact}.pdf`;
 
       const blob = await downloadInvoicePdf(sheetEl, filename);
 
@@ -1528,6 +1534,26 @@ export function App() {
     } finally {
       setExportingInvoicePdf(false);
     }
+  };
+
+  const handleRenameInvoiceHistory = async (
+    record: InvoicePdfRecord,
+    nextFilename: string
+  ) => {
+    const trimmed = nextFilename.trim();
+    if (!trimmed) return;
+    const normalized = trimmed.toLowerCase().endsWith('.pdf')
+      ? trimmed
+      : `${trimmed}.pdf`;
+    if (isFirebaseConfigured && authUser) {
+      await updateInvoicePdfFilename(record.id, normalized);
+      return;
+    }
+    setInvoiceHistory((prev) =>
+      prev.map((item) =>
+        item.id === record.id ? { ...item, filename: normalized } : item
+      )
+    );
   };
 
   const handleDeleteInvoiceHistory = async (record: InvoicePdfRecord) => {
@@ -1823,6 +1849,7 @@ export function App() {
             onDeleteParty={deleteInvoiceParty}
             onSaveItemPreset={saveInvoiceItemPreset}
             onDeleteItemPreset={deleteInvoiceItemPreset}
+            onRenameHistoryItem={handleRenameInvoiceHistory}
             onDeleteHistoryItem={handleDeleteInvoiceHistory}
             onPrintPdf={() => void handleDownloadInvoicePdf()}
             exportingPdf={exportingInvoicePdf}
@@ -1876,8 +1903,6 @@ export function App() {
         <InvoiceBottomNav
           tab={invoiceTab}
           onChangeTab={setInvoiceTab}
-          onPrintPdf={() => void handleDownloadInvoicePdf()}
-          exportingPdf={exportingInvoicePdf}
           historyCount={invoiceHistory.length}
         />
       )}

@@ -223,6 +223,14 @@ export async function saveInvoicePdfRecord(params: {
   return record;
 }
 
+export async function updateInvoicePdfFilename(
+  id: string,
+  filename: string
+): Promise<void> {
+  if (!isFirebaseConfigured || !db) return;
+  await setDoc(doc(db, HISTORY_COLLECTION, id), { filename }, { merge: true });
+}
+
 export async function deleteInvoicePdfRecord(
   record: InvoicePdfRecord
 ): Promise<void> {
