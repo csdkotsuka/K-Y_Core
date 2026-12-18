@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, Radio, Trash2 } from 'lucide-react';
+import { DeleteConfirmModal } from './DeleteConfirmModal';
 import { FloatingModal } from './FloatingModal';
 import type { GeminiLiveHistorySession } from '../types/geminiHistory';
 
@@ -21,16 +22,20 @@ function formatSessionDate(ms: number): string {
 export function GeminiHistoryView({ sessions, onDelete }: GeminiHistoryViewProps) {
   // 初期状態はすべて折りたたみ（見出しと日時のみ表示し、タップで詳細を開く）
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<GeminiLiveHistorySession | null>(
+    null
+  );
+  const [deleting, setDeleting] = useState(false);
   const [previewImg, setPreviewImg] = useState<string | null>(null);
 
-  const handleDelete = async (id: string) => {
-    if (deletingId) return;
-    setDeletingId(id);
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
     try {
-      await onDelete(id);
+      await onDelete(deleteTarget.id);
+      setDeleteTarget(null);
     } finally {
-      setDeletingId(null);
+      setDeleting(false);
     }
   };
 
@@ -138,12 +143,11 @@ export function GeminiHistoryView({ sessions, onDelete }: GeminiHistoryViewProps
                   <div className="flex justify-end pt-1">
                     <button
                       type="button"
-                      disabled={deletingId === session.id}
-                      onClick={() => void handleDelete(session.id)}
-                      className="flex items-center gap-1.5 rounded-xl bg-rose-500/12 px-3 py-2 text-xs font-extrabold text-rose-700 transition active:scale-95 disabled:opacity-50"
+                      onClick={() => setDeleteTarget(session)}
+                      className="flex items-center gap-1.5 rounded-xl bg-rose-500/12 px-3 py-2 text-xs font-extrabold text-rose-700 transition active:scale-95"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                      <span>{deletingId === session.id ? '削除中...' : '履歴を削除'}</span>
+                      <span>履歴を削除</span>
                     </button>
                   </div>
                 </div>
@@ -152,6 +156,16 @@ export function GeminiHistoryView({ sessions, onDelete }: GeminiHistoryViewProps
           );
         })
       )}
+
+      <DeleteConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Gemini履歴の削除"
+        description="この会話履歴を削除しますか？削除すると元に戻せません。"
+        itemName={deleteTarget?.title}
+        deleting={deleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
+      />
 
       <FloatingModal
         open={Boolean(previewImg)}

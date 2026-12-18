@@ -9,6 +9,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { FloatingModal } from './FloatingModal';
+import { DeleteConfirmModal } from './DeleteConfirmModal';
 import type {
   SharedAuthor,
   SharedGroup,
@@ -89,6 +90,8 @@ export function SharedSpaceView({
   const [creatingGroup, setCreatingGroup] = useState(false);
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [deleteTargetGroup, setDeleteTargetGroup] = useState<SharedGroup | null>(null);
+  const [deletingGroup, setDeletingGroup] = useState(false);
 
   const groupMap = useMemo(() => {
     const map = new Map<string, SharedGroup>();
@@ -409,7 +412,7 @@ export function SharedSpaceView({
                   </span>
                   <button
                     type="button"
-                    onClick={() => void onDeleteGroup(g.id)}
+                    onClick={() => setDeleteTargetGroup(g)}
                     aria-label={`${g.name} を削除`}
                     className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-rose-600 hover:bg-rose-500/10"
                   >
@@ -436,6 +439,25 @@ export function SharedSpaceView({
           />
         )}
       </FloatingModal>
+
+      <DeleteConfirmModal
+        open={Boolean(deleteTargetGroup)}
+        title="グループの削除"
+        description="このグループを削除しますか？グループ内の共有アイテムは未分類になります。"
+        itemName={deleteTargetGroup?.name}
+        deleting={deletingGroup}
+        onCancel={() => {
+          if (!deletingGroup) setDeleteTargetGroup(null);
+        }}
+        onConfirm={() => {
+          if (!deleteTargetGroup || deletingGroup) return;
+          const target = deleteTargetGroup;
+          setDeletingGroup(true);
+          void onDeleteGroup(target.id)
+            .then(() => setDeleteTargetGroup(null))
+            .finally(() => setDeletingGroup(false));
+        }}
+      />
     </div>
   );
 }

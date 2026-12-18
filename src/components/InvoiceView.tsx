@@ -14,6 +14,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { FloatingModal } from './FloatingModal';
+import { DeleteConfirmModal } from './DeleteConfirmModal';
 import { triggerBlobDownload } from '../lib/invoicePdf';
 import type { InvoiceTab } from './InvoiceBottomNav';
 import type {
@@ -148,6 +149,10 @@ export function InvoiceView({
   const [prUnit, setPrUnit] = useState('1');
   const [prUnitPrice, setPrUnitPrice] = useState('0');
   const [savingPreset, setSavingPreset] = useState(false);
+  const [deleteTargetParty, setDeleteTargetParty] = useState<InvoiceParty | null>(null);
+  const [deletingParty, setDeletingParty] = useState(false);
+  const [deleteTargetPreset, setDeleteTargetPreset] = useState<InvoiceItemPreset | null>(null);
+  const [deletingPreset, setDeletingPreset] = useState(false);
 
   const recipient = useMemo(
     () => parties.find((p) => p.id === recipientId) || null,
@@ -1070,7 +1075,7 @@ export function InvoiceView({
                       </button>
                       <button
                         type="button"
-                        onClick={() => void onDeleteParty(p.id)}
+                        onClick={() => setDeleteTargetParty(p)}
                         aria-label="削除"
                         className="rounded-xl p-2 text-rose-600 hover:bg-rose-50"
                       >
@@ -1134,7 +1139,7 @@ export function InvoiceView({
                       </button>
                       <button
                         type="button"
-                        onClick={() => void onDeleteItemPreset(pr.id)}
+                        onClick={() => setDeleteTargetPreset(pr)}
                         aria-label="削除"
                         className="rounded-xl p-2 text-rose-600 hover:bg-rose-50"
                       >
@@ -1496,6 +1501,44 @@ export function InvoiceView({
           </div>
         )}
       </FloatingModal>
+
+      <DeleteConfirmModal
+        open={Boolean(deleteTargetParty)}
+        title="宛名・請求元の削除"
+        description="この登録情報を削除しますか？削除すると元に戻せません。"
+        itemName={deleteTargetParty?.name}
+        deleting={deletingParty}
+        onCancel={() => {
+          if (!deletingParty) setDeleteTargetParty(null);
+        }}
+        onConfirm={() => {
+          if (!deleteTargetParty || deletingParty) return;
+          const target = deleteTargetParty;
+          setDeletingParty(true);
+          void onDeleteParty(target.id)
+            .then(() => setDeleteTargetParty(null))
+            .finally(() => setDeletingParty(false));
+        }}
+      />
+
+      <DeleteConfirmModal
+        open={Boolean(deleteTargetPreset)}
+        title="明細プリセットの削除"
+        description="この明細プリセットを削除しますか？削除すると元に戻せません。"
+        itemName={deleteTargetPreset?.name}
+        deleting={deletingPreset}
+        onCancel={() => {
+          if (!deletingPreset) setDeleteTargetPreset(null);
+        }}
+        onConfirm={() => {
+          if (!deleteTargetPreset || deletingPreset) return;
+          const target = deleteTargetPreset;
+          setDeletingPreset(true);
+          void onDeleteItemPreset(target.id)
+            .then(() => setDeleteTargetPreset(null))
+            .finally(() => setDeletingPreset(false));
+        }}
+      />
     </div>
   );
 }

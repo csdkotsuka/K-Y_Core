@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Trash2 } from 'lucide-react';
 import { FloatingModal } from './FloatingModal';
+import { DeleteConfirmModal } from './DeleteConfirmModal';
 import { TODO_ASSIGNEE_LABELS, TODO_PRIORITY_LABELS } from '../lib/defaults';
 import type { TodoAssignee, TodoItem, TodoPriority } from '../types/todo';
 
@@ -31,9 +32,11 @@ export function TodoModal({
   const [dueDate, setDueDate] = useState('');
   const [memo, setMemo] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   useEffect(() => {
     if (!open) return;
+    setConfirmDeleteOpen(false);
     if (initialItem) {
       setTitle(initialItem.title);
       setAssignee(initialItem.assignee);
@@ -207,7 +210,7 @@ export function TodoModal({
           {initialItem && onDelete && (
             <button
               type="button"
-              onClick={handleDelete}
+              onClick={() => setConfirmDeleteOpen(true)}
               disabled={submitting}
               aria-label="タスクを削除"
               className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-rose-500/10 text-rose-600 transition active:scale-95 disabled:opacity-50"
@@ -224,6 +227,19 @@ export function TodoModal({
           </button>
         </div>
       </form>
+
+      <DeleteConfirmModal
+        open={confirmDeleteOpen}
+        title="タスクの削除"
+        description="このタスクを削除しますか？削除すると元に戻せません。"
+        itemName={initialItem?.title}
+        deleting={submitting}
+        onCancel={() => setConfirmDeleteOpen(false)}
+        onConfirm={async () => {
+          setConfirmDeleteOpen(false);
+          await handleDelete();
+        }}
+      />
     </FloatingModal>
   );
 }

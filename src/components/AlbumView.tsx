@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Calendar, Clock, Images, Trash2 } from 'lucide-react';
 import { FloatingModal } from './FloatingModal';
+import { DeleteConfirmModal } from './DeleteConfirmModal';
 import type { AlbumFilter } from './AlbumBottomNav';
 import { sortAlbumPhotos } from '../lib/albumService';
 import type { PhotoItem } from '../types/album';
@@ -44,6 +45,7 @@ export function AlbumView({
   const [saving, setSaving] = useState(false);
   const [savingExpires, setSavingExpires] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   const filteredPhotos = useMemo(() => {
     const base =
@@ -54,6 +56,7 @@ export function AlbumView({
   }, [photos, filter]);
 
   const openDetail = (item: PhotoItem) => {
+    setConfirmDeleteOpen(false);
     setSelectedPhoto(item);
     setCaptionDraft(item.caption || '');
     setExpiresDraft(toDatetimeLocalValue(item.expiresAt));
@@ -250,7 +253,7 @@ export function AlbumView({
 
             <button
               type="button"
-              onClick={handleDelete}
+              onClick={() => setConfirmDeleteOpen(true)}
               disabled={deleting}
               className="flex w-full items-center justify-center gap-2 rounded-2xl bg-rose-500/10 px-4 py-3 text-base font-extrabold text-rose-700 transition active:scale-[0.99] disabled:opacity-50"
             >
@@ -260,6 +263,21 @@ export function AlbumView({
           </div>
         )}
       </FloatingModal>
+
+      <DeleteConfirmModal
+        open={confirmDeleteOpen && Boolean(selectedPhoto)}
+        title="写真の削除"
+        description="この写真をアルバムから削除しますか？削除すると元に戻せません。"
+        itemName={selectedPhoto?.caption || selectedPhoto?.takenDate}
+        deleting={deleting}
+        onCancel={() => {
+          if (!deleting) setConfirmDeleteOpen(false);
+        }}
+        onConfirm={() => {
+          setConfirmDeleteOpen(false);
+          void handleDelete();
+        }}
+      />
     </div>
   );
 }

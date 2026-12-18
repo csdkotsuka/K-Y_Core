@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { FileText, FolderPlus, Paperclip, Trash2, X } from 'lucide-react';
 import { FloatingModal } from './FloatingModal';
+import { DeleteConfirmModal } from './DeleteConfirmModal';
 import {
   deleteSharedAttachmentFile,
   uploadSharedAttachment,
@@ -53,11 +54,13 @@ export function SharedSpaceModal({
   );
   const [removeExistingAttachment, setRemoveExistingAttachment] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
+    setConfirmDeleteOpen(false);
     if (initialItem) {
       setTitle(initialItem.title);
       setAddedBy(initialItem.addedBy);
@@ -369,7 +372,7 @@ export function SharedSpaceModal({
           {initialItem && onDelete && (
             <button
               type="button"
-              onClick={() => void handleDelete()}
+              onClick={() => setConfirmDeleteOpen(true)}
               disabled={submitting}
               className="flex w-full items-center justify-center gap-2 rounded-2xl bg-rose-500/10 py-3.5 text-base font-extrabold text-rose-700 transition active:scale-[0.99]"
             >
@@ -379,6 +382,19 @@ export function SharedSpaceModal({
           )}
         </div>
       </form>
+
+      <DeleteConfirmModal
+        open={confirmDeleteOpen}
+        title="共有スペースの削除"
+        description="このアイテムを削除しますか？削除すると元に戻せません。"
+        itemName={initialItem?.title}
+        deleting={submitting}
+        onCancel={() => setConfirmDeleteOpen(false)}
+        onConfirm={async () => {
+          setConfirmDeleteOpen(false);
+          await handleDelete();
+        }}
+      />
     </FloatingModal>
   );
 }

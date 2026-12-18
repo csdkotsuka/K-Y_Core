@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Gift, Ticket, Trash2 } from 'lucide-react';
 import { FloatingModal } from './FloatingModal';
+import { DeleteConfirmModal } from './DeleteConfirmModal';
 import { WISHLIST_AUTHOR_META, WISHLIST_CATEGORY_LABELS } from './WishlistView';
 import type {
   WishlistAuthor,
@@ -37,9 +38,11 @@ export function WishlistModal({
   const [url, setUrl] = useState('');
   const [memo, setMemo] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   useEffect(() => {
     if (!open) return;
+    setConfirmDeleteOpen(false);
     if (initialItem) {
       setTitle(initialItem.title);
       setAddedBy(initialItem.addedBy);
@@ -288,7 +291,7 @@ export function WishlistModal({
           {initialItem && onDelete && (
             <button
               type="button"
-              onClick={handleDelete}
+              onClick={() => setConfirmDeleteOpen(true)}
               disabled={submitting}
               className="flex w-full items-center justify-center gap-2 rounded-2xl bg-rose-500/10 py-3.5 text-base font-extrabold text-rose-700 transition active:scale-[0.99]"
             >
@@ -298,6 +301,19 @@ export function WishlistModal({
           )}
         </div>
       </form>
+
+      <DeleteConfirmModal
+        open={confirmDeleteOpen}
+        title="ウィッシュリストの削除"
+        description="この項目を削除しますか？削除すると元に戻せません。"
+        itemName={initialItem?.title}
+        deleting={submitting}
+        onCancel={() => setConfirmDeleteOpen(false)}
+        onConfirm={async () => {
+          setConfirmDeleteOpen(false);
+          await handleDelete();
+        }}
+      />
     </FloatingModal>
   );
 }

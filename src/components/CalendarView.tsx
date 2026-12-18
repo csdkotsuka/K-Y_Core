@@ -10,6 +10,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { FloatingModal } from './FloatingModal';
+import { DeleteConfirmModal } from './DeleteConfirmModal';
 import type { PhotoItem } from '../types/album';
 import type { CalendarEvent, ICloudCalendar } from '../types/calendar';
 
@@ -185,6 +186,7 @@ export function CalendarView({
 }: CalendarViewProps) {
   const [detailEvent, setDetailEvent] = useState<CalendarEvent | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [previewPhoto, setPreviewPhoto] = useState<PhotoItem | null>(null);
   const [dragOffsetX, setDragOffsetX] = useState(0);
   const weekScrollRef = useRef<HTMLDivElement | null>(null);
@@ -926,7 +928,7 @@ export function CalendarView({
 
               <button
                 type="button"
-                onClick={handleDelete}
+                onClick={() => setConfirmDeleteOpen(true)}
                 disabled={deleting}
                 className="flex w-full items-center justify-center gap-2 rounded-2xl bg-rose-500/10 px-4 py-3.5 text-base font-extrabold text-rose-700 transition active:scale-[0.99] disabled:opacity-50"
               >
@@ -959,6 +961,21 @@ export function CalendarView({
           </div>
         )}
       </FloatingModal>
+
+      <DeleteConfirmModal
+        open={confirmDeleteOpen && Boolean(detailEvent)}
+        title="予定の削除"
+        description="この予定を iCloud カレンダーから削除しますか？削除すると元に戻せません。"
+        itemName={detailEvent?.title}
+        deleting={deleting}
+        onCancel={() => {
+          if (!deleting) setConfirmDeleteOpen(false);
+        }}
+        onConfirm={() => {
+          setConfirmDeleteOpen(false);
+          void handleDelete();
+        }}
+      />
     </div>
   );
 }
