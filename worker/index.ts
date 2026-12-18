@@ -1,5 +1,9 @@
 import { handleCalendarRequest, type CalendarEnv } from './calendar';
-import { handleGeminiAssistant, handleGeminiMediaAnalyze } from './gemini';
+import {
+  callGeminiGenerateContent,
+  handleGeminiAssistant,
+  handleGeminiMediaAnalyze,
+} from './gemini';
 import { handleNotifyRequest } from './notify';
 import {
   handlePasskeyRequest,
@@ -153,39 +157,34 @@ ${categoryList}
 }
 `;
 
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
-      apiKey
-    )}`;
-
-    const geminiRes = await fetch(geminiUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: prompt },
-              {
-                inlineData: {
-                  mimeType,
-                  data: body.imageBase64,
-                },
+    const result = await callGeminiGenerateContent(apiKey, {
+      contents: [
+        {
+          parts: [
+            { text: prompt },
+            {
+              inlineData: {
+                mimeType,
+                data: body.imageBase64,
               },
-            ],
-          },
-        ],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: 0.1,
+            },
+          ],
         },
-      }),
+      ],
+      generationConfig: {
+        responseMimeType: 'application/json',
+      },
     });
 
-    if (!geminiRes.ok) {
-      return jsonResponse({ error: `AI解析サービスでエラーが発生しました (${geminiRes.status})` }, 502);
+    if (!result.ok) {
+      const detail = result.detail ? `: ${sanitizePromptToken(result.detail, 140)}` : '';
+      return jsonResponse(
+        { error: `AI解析サービスでエラーが発生しました (${result.status})${detail}` },
+        502
+      );
     }
 
-    const geminiData = (await geminiRes.json()) as {
+    const geminiData = result.data as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
     };
     const rawText = geminiData.candidates?.[0]?.content?.parts?.[0]?.text;

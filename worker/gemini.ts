@@ -57,6 +57,55 @@ function sanitizeText(value: unknown, maxLen = 500): string {
   return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ' ').trim().slice(0, maxLen);
 }
 
+const GEMINI_MODEL_CANDIDATES = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.8-flash',
+  'gemini-2.5-flash',
+] as const;
+
+export async function callGeminiGenerateContent(
+  apiKey: string,
+  payload: Record<string, unknown>
+): Promise<
+  | { ok: true; data: unknown; model: string }
+  | { ok: false; status: number; detail: string }
+> {
+  let lastStatus = 502;
+  let lastDetail = '';
+
+  for (const model of GEMINI_MODEL_CANDIDATES) {
+    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+      apiKey
+    )}`;
+
+    const res = await fetch(geminiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      return { ok: true, data, model };
+    }
+
+    lastStatus = res.status;
+    try {
+      const errJson = (await res.json()) as { error?: { message?: string } };
+      lastDetail = errJson?.error?.message || '';
+    } catch {
+      lastDetail = '';
+    }
+
+    // 404 (モデル未対応/廃止) の場合のみ次の候補モデルへフォールバック
+    if (res.status !== 404) {
+      break;
+    }
+  }
+
+  return { ok: false, status: lastStatus, detail: lastDetail };
+}
+
 async function authenticateRequest(request: Request, env: GeminiEnv): Promise<Response | null> {
   try {
     const sa = parseServiceAccount(env);
@@ -230,36 +279,26 @@ ${categoryGuide || '- cat-supplies: 消耗品・機材 (expense)\n- cat-sales: �
       },
     ];
 
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
-      apiKey
-    )}`;
-
-    const geminiRes = await fetch(geminiUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemInstruction }] },
-        contents: [{ role: 'user', parts: [{ text: transcript }] }],
-        tools,
-        toolConfig: {
-          functionCallingConfig: {
-            mode: 'AUTO',
-          },
+    const result = await callGeminiGenerateContent(apiKey, {
+      systemInstruction: { parts: [{ text: systemInstruction }] },
+      contents: [{ role: 'user', parts: [{ text: transcript }] }],
+      tools,
+      toolConfig: {
+        functionCallingConfig: {
+          mode: 'AUTO',
         },
-        generationConfig: {
-          temperature: 0.1,
-        },
-      }),
+      },
     });
 
-    if (!geminiRes.ok) {
+    if (!result.ok) {
+      const detail = result.detail ? `: ${sanitizeText(result.detail, 140)}` : '';
       return jsonResponse(
-        { error: `AI解析サービスでエラーが発生しました (${geminiRes.status})` },
+        { error: `AI解析サービスでエラーが発生しました (${result.status})${detail}` },
         502
       );
     }
 
-    const geminiData = (await geminiRes.json()) as {
+    const geminiData = result.data as {
       candidates?: Array<{
         content?: {
           parts?: Array<{
@@ -364,42 +403,34 @@ ${modeInstruction}${questionPart}
   "analysis": "解説本文（読みやすい改行・箇条書きを含めたプレーンテキスト。Markdownの#や**記号は使わず、「・」「■」などを使って読みやすく整形）"
 }`;
 
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
-      apiKey
-    )}`;
-
-    const geminiRes = await fetch(geminiUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: prompt },
-              {
-                inlineData: {
-                  mimeType,
-                  data: body.mediaBase64,
-                },
+    const result = await callGeminiGenerateContent(apiKey, {
+      contents: [
+        {
+          parts: [
+            { text: prompt },
+            {
+              inlineData: {
+                mimeType,
+                data: body.mediaBase64,
               },
-            ],
-          },
-        ],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: mode === 'deep_dive' ? 0.4 : 0.2,
+            },
+          ],
         },
-      }),
+      ],
+      generationConfig: {
+        responseMimeType: 'application/json',
+      },
     });
 
-    if (!geminiRes.ok) {
+    if (!result.ok) {
+      const detail = result.detail ? `: ${sanitizeText(result.detail, 140)}` : '';
       return jsonResponse(
-        { error: `AI解析サービスでエラーが発生しました (${geminiRes.status})` },
+        { error: `AI解析サービスでエラーが発生しました (${result.status})${detail}` },
         502
       );
     }
 
-    const geminiData = (await geminiRes.json()) as {
+    const geminiData = result.data as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
     };
     const rawText = geminiData.candidates?.[0]?.content?.parts?.[0]?.text;
