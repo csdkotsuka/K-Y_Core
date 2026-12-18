@@ -18,7 +18,6 @@ import {
   Radio,
   RotateCcw,
   Send,
-  Sparkles,
   Video,
   VideoOff,
   Wallet,
@@ -223,7 +222,6 @@ export function GeminiAssistantModal({
   const mediaInputRef = useRef<HTMLInputElement>(null);
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [mediaPreviewUrl, setMediaPreviewUrl] = useState<string | null>(null);
-  const [mediaMode, setMediaMode] = useState<GeminiMediaMode>('summary');
   const [customQuestion, setCustomQuestion] = useState('');
   const [analyzingMedia, setAnalyzingMedia] = useState(false);
   const [mediaError, setMediaError] = useState<string | null>(null);
@@ -455,7 +453,7 @@ export function GeminiAssistantModal({
     setMediaActionDone(null);
   };
 
-  const handleAnalyzeMedia = async () => {
+  const handleAnalyzeMedia = async (targetMode: GeminiMediaMode = 'summary') => {
     if (!mediaFile) {
       setMediaError('先にカメラで撮影するか、写真・動画を選んでください。');
       return;
@@ -467,7 +465,7 @@ export function GeminiAssistantModal({
     try {
       const result = await analyzeMediaWithGemini({
         file: mediaFile,
-        mode: mediaMode,
+        mode: targetMode,
         customQuestion,
       });
       setAnalysisResult(result);
@@ -869,41 +867,7 @@ export function GeminiAssistantModal({
               </div>
             )}
 
-            {/* モード選択（要約 / 深掘り解説） */}
-            <div className="space-y-1.5">
-              <div className="text-xs font-extrabold text-slate-500">
-                分析モード
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setMediaMode('summary')}
-                  className={`flex items-center justify-center gap-2 rounded-2xl border p-3.5 text-sm font-extrabold transition active:scale-[0.98] ${
-                    mediaMode === 'summary'
-                      ? 'border-indigo-500 bg-indigo-50/90 text-indigo-950 shadow-xs'
-                      : 'border-white/80 bg-white/75 text-slate-700'
-                  }`}
-                >
-                  <Sparkles className="h-4 w-4 text-indigo-600" />
-                  <span>要約</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setMediaMode('deep_dive')}
-                  className={`flex items-center justify-center gap-2 rounded-2xl border p-3.5 text-sm font-extrabold transition active:scale-[0.98] ${
-                    mediaMode === 'deep_dive'
-                      ? 'border-violet-500 bg-violet-50/90 text-violet-950 shadow-xs'
-                      : 'border-white/80 bg-white/75 text-slate-700'
-                  }`}
-                >
-                  <BookOpen className="h-4 w-4 text-violet-600" />
-                  <span>深掘り解説</span>
-                </button>
-              </div>
-            </div>
-
-            {/* 任意の追加質問 + 送信ボタン */}
+            {/* 任意の追加質問 + 分析ボタン（まずは要約） */}
             <div className="space-y-2.5">
               <input
                 type="text"
@@ -916,7 +880,7 @@ export function GeminiAssistantModal({
               <button
                 type="button"
                 disabled={!mediaFile || analyzingMedia}
-                onClick={() => void handleAnalyzeMedia()}
+                onClick={() => void handleAnalyzeMedia('summary')}
                 className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-3.5 text-base font-extrabold text-white shadow-md transition active:scale-[0.99] disabled:opacity-45"
               >
                 {analyzingMedia ? (
@@ -927,11 +891,7 @@ export function GeminiAssistantModal({
                 ) : (
                   <>
                     <GeminiSparkleIcon className="h-5 w-5" variant="mono" />
-                    <span>
-                      {mediaMode === 'deep_dive'
-                        ? '深掘り解説をみる'
-                        : '要点を要約する'}
-                    </span>
+                    <span>AIで分析する</span>
                   </>
                 )}
               </button>
@@ -950,7 +910,7 @@ export function GeminiAssistantModal({
               </div>
             )}
 
-            {/* 分析結果表示 + アルバム保存 / メッセージ共有ボタン */}
+            {/* 分析結果表示 + さらに深掘り + アルバム保存 / メッセージ共有ボタン */}
             {analysisResult && (
               <div className="space-y-4 rounded-3xl border border-white/90 bg-white/95 p-5 shadow-md">
                 <div className="flex items-center justify-between gap-2">
@@ -965,6 +925,22 @@ export function GeminiAssistantModal({
                 <div className="whitespace-pre-wrap text-[15px] font-medium leading-relaxed text-slate-800">
                   {analysisResult.analysis}
                 </div>
+
+                {analysisResult.mode === 'summary' && (
+                  <button
+                    type="button"
+                    disabled={analyzingMedia}
+                    onClick={() => void handleAnalyzeMedia('deep_dive')}
+                    className="flex w-full items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-50/85 px-4 py-3 text-sm font-extrabold text-violet-900 transition active:scale-[0.98] disabled:opacity-50"
+                  >
+                    {analyzingMedia ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <BookOpen className="h-4 w-4 text-violet-600" />
+                    )}
+                    <span>さらに深掘り</span>
+                  </button>
+                )}
 
                 <div className="grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-3">
                   <button
