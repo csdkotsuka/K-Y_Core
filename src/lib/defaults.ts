@@ -3,6 +3,11 @@ import type { TodoAssignee, TodoItem, TodoPriority } from '../types/todo';
 
 export const APP_MODULES: AppModuleMeta[] = [
   {
+    id: 'welcome',
+    name: 'ホーム',
+    subtitle: 'ウェルカム・できること一覧',
+  },
+  {
     id: 'accounting',
     name: '収支・会計',
     subtitle: 'プール管理・確定申告・法人対応',

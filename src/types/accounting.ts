@@ -70,6 +70,7 @@ export interface ReceiptScanResult {
 }
 
 export type AppModuleId =
+  | 'welcome'
   | 'accounting'
   | 'invoice'
   | 'todo'

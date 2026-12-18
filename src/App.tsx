@@ -12,6 +12,7 @@ import {
   FileText,
   FolderOpen,
   Heart,
+  Home,
   Images,
   MapPin,
   Menu,
@@ -60,6 +61,7 @@ import { TodoBottomNav } from './components/TodoBottomNav';
 import { TodoModal } from './components/TodoModal';
 import { TodoView, type AssigneeFilter } from './components/TodoView';
 import { TransactionsView, type TransactionFilter } from './components/TransactionsView';
+import { WelcomeView } from './components/WelcomeView';
 import { WishlistBottomNav } from './components/WishlistBottomNav';
 import { WishlistModal } from './components/WishlistModal';
 import { WishlistView, type WishlistAuthorFilter } from './components/WishlistView';
@@ -183,7 +185,8 @@ import type { TodoFilterStatus, TodoItem } from './types/todo';
 import type { WishlistFilterStatus, WishlistItem } from './types/wishlist';
 
 const MODULE_PATHS: Record<AppModuleId, string> = {
-  accounting: '/',
+  welcome: '/',
+  accounting: '/accounting',
   invoice: '/invoice',
   todo: '/todo',
   wishlist: '/wishlist',
@@ -200,6 +203,7 @@ const MODULE_PATHS: Record<AppModuleId, string> = {
 
 function getModuleFromPathname(pathname: string): AppModuleId {
   const clean = pathname.replace(/\/+$/, '') || '/';
+  if (clean === '/accounting') return 'accounting';
   if (clean === '/invoice') return 'invoice';
   if (clean === '/todo') return 'todo';
   if (clean === '/wishlist') return 'wishlist';
@@ -212,7 +216,7 @@ function getModuleFromPathname(pathname: string): AppModuleId {
   if (clean === '/pspo') return 'pspo';
   if (clean === '/gemini-history') return 'gemini_history';
   if (clean === '/passkey') return 'passkey_hub';
-  return 'accounting';
+  return 'welcome';
 }
 
 const PARTNER_CONTACTS: Record<
@@ -1792,7 +1796,13 @@ export function App() {
 
       {/* メインコンテンツ */}
       <main className="relative z-10">
-        {activeModule === 'accounting' ? (
+        {activeModule === 'welcome' ? (
+          <WelcomeView
+            userRole={avatarRole}
+            moduleBadges={moduleBadges}
+            onNavigate={navigateModule}
+          />
+        ) : activeModule === 'accounting' ? (
           <>
             {activeTab === 'home' && (
               <HomeView
@@ -2431,8 +2441,10 @@ export function App() {
           {APP_MODULES.map((mod) => {
             const isSelected = activeModule === mod.id;
             const Icon =
-              mod.id === 'accounting'
-                ? Calculator
+              mod.id === 'welcome'
+                ? Home
+                : mod.id === 'accounting'
+                  ? Calculator
                 : mod.id === 'invoice'
                   ? FileText
                   : mod.id === 'todo'
