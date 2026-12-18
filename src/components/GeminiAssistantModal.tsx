@@ -18,9 +18,8 @@ import {
   Radio,
   RotateCcw,
   Send,
-  Video,
-  VideoOff,
   Wallet,
+  X,
 } from 'lucide-react';
 import { FloatingModal } from './FloatingModal';
 import {
@@ -241,7 +240,6 @@ export function GeminiAssistantModal({
   const liveSessionRef = useRef<GeminiLiveSession | null>(null);
   const liveCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [liveCameraOn, setLiveCameraOn] = useState(false);
-  const [liveMicOn, setLiveMicOn] = useState(true);
   const [liveState, setLiveState] = useState<GeminiLiveConnectionState>('idle');
   const [liveInputCaption, setLiveInputCaption] = useState('');
   const [liveOutputCaption, setLiveOutputCaption] = useState('');
@@ -504,6 +502,18 @@ export function GeminiAssistantModal({
     setMediaActionDone(null);
   };
 
+  const handleResetMedia = () => {
+    if (mediaPreviewUrl) {
+      URL.revokeObjectURL(mediaPreviewUrl);
+    }
+    setMediaFile(null);
+    setMediaPreviewUrl(null);
+    setAnalysisResult(null);
+    setMediaError(null);
+    setMediaActionDone(null);
+    setCustomQuestion('');
+  };
+
   const handleAnalyzeMedia = async (targetMode: GeminiMediaMode = 'summary') => {
     if (!mediaFile) {
       setMediaError('先にカメラで撮影するか、写真・動画を選んでください。');
@@ -593,35 +603,10 @@ export function GeminiAssistantModal({
     void video.play().catch(() => undefined);
   }, [liveCameraOn]);
 
-  const handleToggleLiveCamera = async () => {
-    if (liveCameraOn) {
-      stopLiveCamera();
-      return;
-    }
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setLiveNotice('この端末またはブラウザではカメラプレビューを利用できません。');
-      return;
-    }
-    setLiveNotice(null);
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' } },
-        audio: false,
-      });
-      liveStreamRef.current = stream;
-      setLiveCameraOn(true);
-      if (liveVideoRef.current) {
-        liveVideoRef.current.srcObject = stream;
-        void liveVideoRef.current.play().catch(() => undefined);
-      }
-    } catch {
-      setLiveNotice('カメラの使用が許可されていません。設定をご確認ください。');
-    }
-  };
-
   const handleToggleLiveCall = async () => {
     if (liveCallActive) {
       stopLiveSession();
+      stopLiveCamera();
       setLiveNotice(null);
       return;
     }
@@ -630,9 +615,44 @@ export function GeminiAssistantModal({
     setLiveInputCaption('');
     setLiveOutputCaption('');
 
+    let audioOnlyStream: MediaStream | undefined;
+
+    if (navigator.mediaDevices?.getUserMedia) {
+      try {
+        const combinedStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            channelCount: 1,
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+          video: { facingMode: { ideal: 'environment' } },
+        });
+        const videoTracks = combinedStream.getVideoTracks();
+        const audioTracks = combinedStream.getAudioTracks();
+        if (videoTracks.length > 0) {
+          const videoStream = new MediaStream(videoTracks);
+          liveStreamRef.current = videoStream;
+          setLiveCameraOn(true);
+          if (liveVideoRef.current) {
+            liveVideoRef.current.srcObject = videoStream;
+            void liveVideoRef.current.play().catch(() => undefined);
+          }
+        }
+        if (audioTracks.length > 0) {
+          audioOnlyStream = new MediaStream(audioTracks);
+        }
+      } catch {
+        // カメラ不可の場合は GeminiLiveSession 側で音声のみ取得へフォールバック
+      }
+    }
+
     const session = new GeminiLiveSession({
       onStateChange: (next) => {
         setLiveState(next);
+        if (next === 'closed' || next === 'error') {
+          stopLiveCamera();
+        }
       },
       onInputTranscript: (text) => {
         setLiveInputCaption((prev) => `${prev}${text}`.slice(-180));
@@ -645,12 +665,12 @@ export function GeminiAssistantModal({
       },
     });
 
-    session.setMicMuted(!liveMicOn);
     liveSessionRef.current = session;
 
     try {
-      await session.connect(currentRole);
+      await session.connect(currentRole, audioOnlyStream);
     } catch (err) {
+      stopLiveCamera();
       setLiveNotice(
         err instanceof Error ? err.message : 'Live API への接続に失敗しました。'
       );
@@ -929,9 +949,9 @@ export function GeminiAssistantModal({
             {mediaSubMode === 'capture' && (
               <>
 
-            {/* 選択中メディアのプレビュー */}
+            {/* 選択中メディアのプレビュー + リセットボタン */}
             {mediaPreviewUrl && (
-              <div className="overflow-hidden rounded-3xl border border-white/80 bg-slate-900/5">
+              <div className="relative overflow-hidden rounded-3xl border border-white/80 bg-slate-900/5">
                 {isVideoFile ? (
                   <video
                     src={mediaPreviewUrl}
@@ -946,6 +966,15 @@ export function GeminiAssistantModal({
                     className="max-h-60 w-full object-contain"
                   />
                 )}
+                <button
+                  type="button"
+                  onClick={handleResetMedia}
+                  aria-label="メディアを消してリセット"
+                  className="absolute right-2.5 top-2.5 flex items-center gap-1 rounded-full bg-slate-900/75 px-3 py-1.5 text-xs font-extrabold text-white shadow-md backdrop-blur-sm transition active:scale-95"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  <span>消す</span>
+                </button>
               </div>
             )}
 
@@ -1137,31 +1166,14 @@ export function GeminiAssistantModal({
                   </div>
                 )}
 
-                {/* コントロールバー（マイク・通話開始/終了・カメラ） */}
-                <div className="flex items-center justify-center gap-4 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = !liveMicOn;
-                      setLiveMicOn(next);
-                      liveSessionRef.current?.setMicMuted(!next);
-                    }}
-                    aria-label={liveMicOn ? 'マイクをミュート' : 'マイクをオン'}
-                    className={`flex h-14 w-14 items-center justify-center rounded-full border transition active:scale-95 ${
-                      liveMicOn
-                        ? 'border-white/90 bg-white/90 text-slate-800 shadow-sm'
-                        : 'border-rose-200 bg-rose-500/15 text-rose-700'
-                    }`}
-                  >
-                    {liveMicOn ? <Mic className="h-6 w-6" /> : <MicOff className="h-6 w-6" />}
-                  </button>
-
+                {/* コントロールバー（開始/終了ボタンのみ：開始でマイク＆カメラ自動ON） */}
+                <div className="flex items-center justify-center pt-1">
                   <button
                     type="button"
                     disabled={liveState === 'connecting'}
                     onClick={() => void handleToggleLiveCall()}
                     aria-label={liveCallActive ? '通話を終了' : 'リアルタイム会話を開始'}
-                    className={`flex h-16 w-28 items-center justify-center gap-2 rounded-full font-extrabold text-white shadow-lg transition active:scale-95 disabled:opacity-60 ${
+                    className={`flex h-14 w-44 items-center justify-center gap-2 rounded-full font-extrabold text-white shadow-lg transition active:scale-95 disabled:opacity-60 ${
                       liveCallActive
                         ? 'bg-rose-600'
                         : 'bg-gradient-to-r from-emerald-500 to-teal-600'
@@ -1182,23 +1194,6 @@ export function GeminiAssistantModal({
                         <Phone className="h-5 w-5" />
                         <span className="text-sm">開始</span>
                       </>
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => void handleToggleLiveCamera()}
-                    aria-label={liveCameraOn ? 'カメラをオフ' : 'カメラをオン'}
-                    className={`flex h-14 w-14 items-center justify-center rounded-full border transition active:scale-95 ${
-                      liveCameraOn
-                        ? 'border-indigo-300 bg-indigo-600 text-white shadow-sm'
-                        : 'border-white/90 bg-white/90 text-slate-800 shadow-sm'
-                    }`}
-                  >
-                    {liveCameraOn ? (
-                      <Video className="h-6 w-6" />
-                    ) : (
-                      <VideoOff className="h-6 w-6" />
                     )}
                   </button>
                 </div>

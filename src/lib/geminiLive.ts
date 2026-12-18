@@ -102,7 +102,10 @@ export class GeminiLiveSession {
     this.callbacks.onStateChange?.(next);
   }
 
-  async connect(currentRole: 'kazuhiro' | 'yu'): Promise<void> {
+  async connect(
+    currentRole: 'kazuhiro' | 'yu',
+    existingMicStream?: MediaStream
+  ): Promise<void> {
     if (this.state === 'connecting' || this.state === 'connected') return;
 
     const currentUser = auth?.currentUser;
@@ -124,19 +127,23 @@ export class GeminiLiveSession {
         await this.outputAudioCtx.resume();
       }
 
-      if (!navigator.mediaDevices?.getUserMedia) {
-        throw new Error('このブラウザではマイク入力が利用できません。');
-      }
+      if (existingMicStream) {
+        this.micStream = existingMicStream;
+      } else {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          throw new Error('このブラウザではマイク入力が利用できません。');
+        }
 
-      this.micStream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: 1,
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
-        video: false,
-      });
+        this.micStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            channelCount: 1,
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+          video: false,
+        });
+      }
 
       // 2. Workers から短命 Ephemeral Token を取得
       const idToken = await currentUser.getIdToken();
