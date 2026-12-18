@@ -45,6 +45,12 @@ function formatYmd(y: number, m: number, d: number): string {
   return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 
+function shiftYmd(ymd: string, deltaDays: number): string {
+  const [y, m, d] = ymd.split('-').map(Number);
+  const dt = new Date(y, m - 1, d + deltaDays);
+  return formatYmd(dt.getFullYear(), dt.getMonth() + 1, dt.getDate());
+}
+
 function getWeekDates(
   baseYmd: string
 ): Array<{ ymd: string; day: number; month: number; weekdayIdx: number }> {
@@ -189,8 +195,22 @@ export function CalendarView({
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [previewPhoto, setPreviewPhoto] = useState<PhotoItem | null>(null);
   const [dragOffsetX, setDragOffsetX] = useState(0);
+  const [dayDragOffsetX, setDayDragOffsetX] = useState(0);
   const weekScrollRef = useRef<HTMLDivElement | null>(null);
   const selectedEventsSectionRef = useRef<HTMLElement | null>(null);
+  const daySwipeRef = useRef<{
+    active: boolean;
+    startX: number;
+    startY: number;
+    startTime: number;
+    axis: 'none' | 'x' | 'y';
+  }>({
+    active: false,
+    startX: 0,
+    startY: 0,
+    startTime: 0,
+    axis: 'none',
+  });
   const swipeRef = useRef<{
     active: boolean;
     startX: number;
@@ -216,6 +236,57 @@ export function CalendarView({
       weekScrollRef.current.scrollTop = 7 * HOUR_HEIGHT;
     }
   }, [viewMode]);
+
+  const resetDaySwipe = () => {
+    daySwipeRef.current.active = false;
+    daySwipeRef.current.axis = 'none';
+    setDayDragOffsetX(0);
+  };
+
+  const handleDayTouchStart = (e: ReactTouchEvent<HTMLElement>) => {
+    if (e.touches.length !== 1) {
+      resetDaySwipe();
+      return;
+    }
+    const touch = e.touches[0];
+    daySwipeRef.current = {
+      active: true,
+      startX: touch.clientX,
+      startY: touch.clientY,
+      startTime: Date.now(),
+      axis: 'none',
+    };
+  };
+
+  const handleDayTouchMove = (e: ReactTouchEvent<HTMLElement>) => {
+    const s = daySwipeRef.current;
+    if (!s.active || e.touches.length !== 1) return;
+    const touch = e.touches[0];
+    const dx = touch.clientX - s.startX;
+    const dy = touch.clientY - s.startY;
+
+    if (s.axis === 'none') {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      s.axis = Math.abs(dx) > Math.abs(dy) * 1.15 ? 'x' : 'y';
+    }
+
+    if (s.axis !== 'x') return;
+    setDayDragOffsetX(Math.max(-96, Math.min(96, dx * 0.65)));
+  };
+
+  const handleDayTouchEnd = (e: ReactTouchEvent<HTMLElement>) => {
+    const s = daySwipeRef.current;
+    if (!s.active) return;
+    if (s.axis === 'x' && e.changedTouches.length > 0) {
+      const dx = e.changedTouches[0].clientX - s.startX;
+      const elapsed = Math.max(1, Date.now() - s.startTime);
+      const velocity = Math.abs(dx) / elapsed;
+      if (Math.abs(dx) >= 48 || (Math.abs(dx) >= 24 && velocity > 0.35)) {
+        onSelectDate(shiftYmd(selectedDate, dx < 0 ? 1 : -1));
+      }
+    }
+    resetDaySwipe();
+  };
 
   const resetSwipe = () => {
     swipeRef.current.active = false;
@@ -731,18 +802,34 @@ export function CalendarView({
         </div>
       </section>
 
-      {/* 選択日の予定一覧（月間表示時に表示） */}
+      {/* 選択日の予定一覧（月間表示時に表示・左右スワイプで日付移動） */}
       {viewMode === 'month' && (
         <section
           ref={selectedEventsSectionRef}
-          className="liquid-glass scroll-mt-20 rounded-3xl p-5"
+          onTouchStart={handleDayTouchStart}
+          onTouchMove={handleDayTouchMove}
+          onTouchEnd={handleDayTouchEnd}
+          onTouchCancel={resetDaySwipe}
+          className="liquid-glass scroll-mt-20 overflow-hidden rounded-3xl p-5"
         >
-          <div className="mb-3 flex items-center gap-2">
-            <CalendarIcon className="h-5 w-5 text-slate-700" />
-            <h3 className="text-base font-black text-slate-900">
-              {selectedDate.replace(/-/g, '/')} の予定
-            </h3>
-          </div>
+          <div
+            style={{
+              transform:
+                dayDragOffsetX !== 0 ? `translateX(${dayDragOffsetX}px)` : undefined,
+              transition: dayDragOffsetX === 0 ? 'transform 180ms ease-out' : 'none',
+            }}
+          >
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <CalendarIcon className="h-5 w-5 text-slate-700" />
+                <h3 className="text-base font-black text-slate-900">
+                  {selectedDate.replace(/-/g, '/')} の予定
+                </h3>
+              </div>
+              <span className="text-[11px] font-bold text-slate-400">
+                ← スワイプで日移動 →
+              </span>
+            </div>
 
           {selectedEvents.length === 0 ? (
             <div className="rounded-2xl bg-slate-900/5 px-4 py-4 text-sm font-bold text-slate-500">
@@ -797,6 +884,7 @@ export function CalendarView({
               })}
             </ul>
           )}
+          </div>
         </section>
       )}
 

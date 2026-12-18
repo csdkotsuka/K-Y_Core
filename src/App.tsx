@@ -1908,7 +1908,14 @@ export function App() {
             year={calYear}
             month={calMonth}
             selectedDate={calSelectedDate}
-            onSelectDate={setCalSelectedDate}
+            onSelectDate={(ymd) => {
+              setCalSelectedDate(ymd);
+              const [y, m] = ymd.split('-').map(Number);
+              if (y && m && (y !== calYear || m !== calMonth)) {
+                setCalYear(y);
+                setCalMonth(m);
+              }
+            }}
             viewMode={calendarViewMode}
             onChangeViewMode={setCalendarViewMode}
             onPrev={handleCalPrev}
