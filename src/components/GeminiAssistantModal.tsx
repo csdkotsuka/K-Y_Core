@@ -124,7 +124,7 @@ interface GeminiAssistantModalProps {
   records: TransactionRecord[];
   onExecuteTask: (draft: GeminiAppActionDraft) => Promise<void>;
   onSaveLiveHistory?: (session: GeminiLiveHistorySession) => Promise<void>;
-  onOpenPspo?: () => void;
+  onOpenPspo?: (options?: { storeId?: string; keyword?: string }) => void;
 }
 
 const ACTION_META: Record<
@@ -231,6 +231,7 @@ export function GeminiAssistantModal({
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const [draft, setDraft] = useState<GeminiAppActionDraft | null>(null);
   const [pspoResults, setPspoResults] = useState<PspoStore[] | null>(null);
+  const [pspoQuery, setPspoQuery] = useState('');
   const [editingDraft, setEditingDraft] = useState(false);
   const [executingTask, setExecutingTask] = useState(false);
 
@@ -288,11 +289,27 @@ export function GeminiAssistantModal({
     setLiveTurns(next);
   };
 
+  const appendLiveSnapshot = (imageUrl: string, capturedAt: number) => {
+    if (!imageUrl) return;
+    const next: GeminiLiveTurn[] = [
+      ...liveTurnsRef.current,
+      {
+        id: crypto.randomUUID(),
+        role: 'snapshot',
+        text: '',
+        imageUrl,
+        createdAt: capturedAt,
+      },
+    ];
+    liveTurnsRef.current = next;
+    setLiveTurns(next);
+  };
+
   const flushAndSaveLiveHistory = () => {
     const turns = liveTurnsRef.current
       .map((t) => ({ ...t, text: t.text.trim() }))
-      .filter((t) => t.text.length > 0);
-    if (turns.length === 0 || !onSaveLiveHistory) {
+      .filter((t) => t.text.length > 0 || Boolean(t.imageUrl));
+    if (!turns.some((t) => t.text.length > 0) || !onSaveLiveHistory) {
       return;
     }
     const sessionId = liveSessionIdRef.current || crypto.randomUUID();
@@ -396,8 +413,13 @@ export function GeminiAssistantModal({
             if (!blob) return;
             void saveLiveSnapshotImage(sid, snapIndex, blob)
               .then((url) => {
-                if (url && liveSnapshotsRef.current.length < 4) {
+                if (
+                  url &&
+                  liveSessionIdRef.current === sid &&
+                  liveSnapshotsRef.current.length < 4
+                ) {
                   liveSnapshotsRef.current.push(url);
+                  appendLiveSnapshot(url, now);
                 }
               })
               .catch(() => undefined);
@@ -448,6 +470,7 @@ export function GeminiAssistantModal({
     setAppGeminiText('');
     setDraft(null);
     setPspoResults(null);
+    setPspoQuery('');
     setEditingDraft(false);
     setLiveNotice(null);
     liveTurnsRef.current = [];
@@ -458,6 +481,7 @@ export function GeminiAssistantModal({
     const responses: Array<{ id: string; name: string; response: Record<string, unknown> }> = [];
     let matchedDraft: GeminiAppActionDraft | null = null;
     let matchedPspo: PspoStore[] | null = null;
+    let matchedPspoQuery = '';
     let notFoundMsg: string | null = null;
 
     for (const call of calls) {
@@ -571,6 +595,7 @@ export function GeminiAssistantModal({
         const feat = typeof args.feature === 'string' ? args.feature : '';
         const hits = searchPspoStores(q, feat);
         matchedPspo = hits;
+        matchedPspoQuery = q.trim();
         responses.push({
           id,
           name,
@@ -590,11 +615,13 @@ export function GeminiAssistantModal({
     if (matchedDraft) {
       setDraft(matchedDraft);
       setPspoResults(null);
+      setPspoQuery('');
       setVoiceError(null);
       // 確認カードが出たら無駄な待機トークンを使わないよう少し待って自動切断
       window.setTimeout(() => stopAppSession(), 1200);
     } else if (matchedPspo !== null) {
       setPspoResults(matchedPspo);
+      setPspoQuery(matchedPspoQuery);
       setDraft(null);
       setVoiceError(
         matchedPspo.length === 0 ? '条件に合う P・SPO 店舗が見つかりませんでした。' : null
@@ -614,6 +641,7 @@ export function GeminiAssistantModal({
     setVoiceNotice(null);
     setDraft(null);
     setPspoResults(null);
+    setPspoQuery('');
     setEditingDraft(false);
     setAppUserText('');
     setAppGeminiText('');
@@ -914,7 +942,12 @@ export function GeminiAssistantModal({
                       type="button"
                       onClick={() => {
                         onClose();
-                        onOpenPspo();
+                        onOpenPspo({
+                          storeId: pspoResults.length === 1 ? pspoResults[0].id : undefined,
+                          keyword:
+                            pspoQuery ||
+                            (pspoResults.length === 1 ? pspoResults[0].name : undefined),
+                        });
                       }}
                       className="rounded-full bg-slate-900 px-3 py-1 text-xs font-extrabold text-white transition active:scale-95"
                     >
@@ -925,14 +958,28 @@ export function GeminiAssistantModal({
 
                 <div className="space-y-2">
                   {pspoResults.map((store) => (
-                    <div
+                    <button
                       key={store.id}
-                      className="rounded-2xl border border-slate-100 bg-slate-50/80 p-3 text-xs"
+                      type="button"
+                      onClick={() => {
+                        if (!onOpenPspo) return;
+                        onClose();
+                        onOpenPspo({
+                          storeId: store.id,
+                          keyword: pspoQuery || store.name,
+                        });
+                      }}
+                      className="w-full rounded-2xl border border-slate-100 bg-slate-50/80 p-3 text-left text-xs transition hover:border-sky-200 hover:bg-sky-50/60 active:scale-[0.99]"
                     >
-                      <div className="text-sm font-black text-slate-900">{store.name}</div>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-sm font-black text-slate-900">{store.name}</div>
+                        <span className="shrink-0 text-[11px] font-extrabold text-sky-700">
+                          地図で開く →
+                        </span>
+                      </div>
                       <div className="mt-0.5 font-semibold text-slate-600">{store.address}</div>
                       <div className="mt-0.5 font-bold text-slate-500">{store.hours}</div>
-                    </div>
+                    </button>
                   ))}
                 </div>
               </div>
@@ -1103,25 +1150,38 @@ export function GeminiAssistantModal({
             {/* 縮小時の会話テキスト表示 */}
             {!liveFullscreen && liveTurns.length > 0 && (
               <div className="max-h-48 space-y-2 overflow-y-auto rounded-2xl border border-white/80 bg-white/85 p-3.5 text-xs shadow-xs">
-                {liveTurns.map((turn) => (
-                  <div
-                    key={turn.id}
-                    className={
-                      turn.role === 'user'
-                        ? 'font-semibold text-slate-600'
-                        : 'font-bold text-slate-900'
-                    }
-                  >
-                    <span
-                      className={`mr-1.5 font-extrabold ${
-                        turn.role === 'user' ? 'text-indigo-700' : 'text-emerald-700'
-                      }`}
+                {liveTurns.map((turn) =>
+                  turn.imageUrl ? (
+                    <div
+                      key={turn.id}
+                      className="overflow-hidden rounded-xl border border-slate-200/80 bg-slate-900/5"
                     >
-                      {turn.role === 'user' ? 'あなた:' : 'Gemini:'}
-                    </span>
-                    {turn.text}
-                  </div>
-                ))}
+                      <img
+                        src={turn.imageUrl}
+                        alt="会話中のカメラ映像"
+                        className="max-h-28 w-full object-cover"
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      key={turn.id}
+                      className={
+                        turn.role === 'user'
+                          ? 'font-semibold text-slate-600'
+                          : 'font-bold text-slate-900'
+                      }
+                    >
+                      <span
+                        className={`mr-1.5 font-extrabold ${
+                          turn.role === 'user' ? 'text-indigo-700' : 'text-emerald-700'
+                        }`}
+                      >
+                        {turn.role === 'user' ? 'あなた:' : 'Gemini:'}
+                      </span>
+                      {turn.text}
+                    </div>
+                  )
+                )}
               </div>
             )}
 

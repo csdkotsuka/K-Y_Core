@@ -376,6 +376,8 @@ export function App() {
   const [guideCategory, setGuideCategory] = useState<GuideCategory>('all');
   const [pspoTab, setPspoTab] = useState<PspoTab>('map');
   const [pspoFavorites, setPspoFavorites] = useState<string[]>([]);
+  const [pspoInitialStoreId, setPspoInitialStoreId] = useState<string | null>(null);
+  const [pspoInitialKeyword, setPspoInitialKeyword] = useState<string | null>(null);
 
   const [calYear, setCalYear] = useState(now.getFullYear());
   const [calMonth, setCalMonth] = useState(now.getMonth() + 1);
@@ -1923,6 +1925,12 @@ export function App() {
             favoriteIds={pspoFavorites}
             onToggleFavorite={handleTogglePspoFavorite}
             isCloudSynced={Boolean(isFirebaseConfigured && authUser)}
+            initialStoreId={pspoInitialStoreId}
+            initialKeyword={pspoInitialKeyword}
+            onConsumeInitialSelection={() => {
+              setPspoInitialStoreId(null);
+              setPspoInitialKeyword(null);
+            }}
           />
         ) : activeModule === 'gemini_history' ? (
           <GeminiHistoryView
@@ -2327,7 +2335,12 @@ export function App() {
         records={records}
         onExecuteTask={handleExecuteGeminiTask}
         onSaveLiveHistory={handleSaveLiveHistory}
-        onOpenPspo={() => navigateModule('pspo')}
+        onOpenPspo={(options) => {
+          setPspoInitialStoreId(options?.storeId ?? null);
+          setPspoInitialKeyword(options?.keyword ?? null);
+          setPspoTab('map');
+          navigateModule('pspo');
+        }}
       />
 
       {/* 右下常駐の Gemini フローティングボタン（1つのみ） */}

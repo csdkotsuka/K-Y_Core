@@ -56,7 +56,14 @@ export function GeminiHistoryView({ sessions, onDelete }: GeminiHistoryViewProps
       ) : (
         sessions.map((session) => {
           const isOpen = expandedId === session.id;
-          const snapshots = session.snapshots || [];
+          const legacySnapshots = session.snapshots || [];
+          const inlineSnapshotCount = session.turns.filter((t) =>
+            Boolean(t.imageUrl)
+          ).length;
+          const snapshotCount =
+            inlineSnapshotCount > 0 ? inlineSnapshotCount : legacySnapshots.length;
+          const showLegacyStrip =
+            inlineSnapshotCount === 0 && legacySnapshots.length > 0;
           return (
             <section
               key={session.id}
@@ -78,10 +85,10 @@ export function GeminiHistoryView({ sessions, onDelete }: GeminiHistoryViewProps
                     <span>{formatSessionDate(session.startedAt)}</span>
                     <span>•</span>
                     <span>{session.speakerName}</span>
-                    {snapshots.length > 0 && (
+                    {snapshotCount > 0 && (
                       <>
                         <span>•</span>
-                        <span>📷 {snapshots.length}枚</span>
+                        <span>📷 {snapshotCount}枚</span>
                       </>
                     )}
                   </div>
@@ -97,9 +104,9 @@ export function GeminiHistoryView({ sessions, onDelete }: GeminiHistoryViewProps
 
               {isOpen && (
                 <div className="space-y-3 border-t border-slate-200/70 bg-white/60 p-5">
-                  {snapshots.length > 0 && (
+                  {showLegacyStrip && (
                     <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-                      {snapshots.map((src, idx) => (
+                      {legacySnapshots.map((src, idx) => (
                         <button
                           key={`${session.id}-snap-${idx}`}
                           type="button"
@@ -117,27 +124,50 @@ export function GeminiHistoryView({ sessions, onDelete }: GeminiHistoryViewProps
                   )}
 
                   <div className="space-y-2.5">
-                    {session.turns.map((turn) => (
-                      <div
-                        key={turn.id}
-                        className={`rounded-2xl px-4 py-3 text-sm leading-relaxed ${
-                          turn.role === 'user'
-                            ? 'bg-indigo-50/90 font-semibold text-slate-800'
-                            : 'bg-white/95 font-bold text-slate-900 shadow-xs'
-                        }`}
-                      >
+                    {session.turns.map((turn) =>
+                      turn.imageUrl ? (
                         <div
-                          className={`mb-1 text-[11px] font-extrabold ${
+                          key={turn.id}
+                          className="rounded-2xl border border-slate-200/70 bg-white/80 p-2.5 shadow-xs"
+                        >
+                          <div className="mb-1.5 flex items-center justify-between text-[11px] font-extrabold text-slate-500">
+                            <span>📷 会話中のカメラ映像</span>
+                            <span>{formatSessionDate(turn.createdAt)}</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setPreviewImg(turn.imageUrl!)}
+                            className="block w-full overflow-hidden rounded-xl bg-slate-900/5 transition active:scale-[0.99]"
+                          >
+                            <img
+                              src={turn.imageUrl}
+                              alt="会話中のカメラ映像"
+                              className="max-h-48 w-full object-cover"
+                            />
+                          </button>
+                        </div>
+                      ) : (
+                        <div
+                          key={turn.id}
+                          className={`rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                             turn.role === 'user'
-                              ? 'text-indigo-700'
-                              : 'text-emerald-700'
+                              ? 'bg-indigo-50/90 font-semibold text-slate-800'
+                              : 'bg-white/95 font-bold text-slate-900 shadow-xs'
                           }`}
                         >
-                          {turn.role === 'user' ? session.speakerName : 'Gemini'}
+                          <div
+                            className={`mb-1 text-[11px] font-extrabold ${
+                              turn.role === 'user'
+                                ? 'text-indigo-700'
+                                : 'text-emerald-700'
+                            }`}
+                          >
+                            {turn.role === 'user' ? session.speakerName : 'Gemini'}
+                          </div>
+                          <div className="whitespace-pre-wrap">{turn.text}</div>
                         </div>
-                        <div className="whitespace-pre-wrap">{turn.text}</div>
-                      </div>
-                    ))}
+                      )
+                    )}
                   </div>
 
                   <div className="flex justify-end pt-1">

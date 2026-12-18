@@ -1,7 +1,8 @@
 export interface GeminiLiveTurn {
   id: string;
-  role: 'user' | 'gemini';
+  role: 'user' | 'gemini' | 'snapshot';
   text: string;
+  imageUrl?: string;
   createdAt: number;
 }
 

@@ -48,6 +48,9 @@ interface PspoViewProps {
   favoriteIds: string[];
   onToggleFavorite: (storeId: string) => void;
   isCloudSynced: boolean;
+  initialStoreId?: string | null;
+  initialKeyword?: string | null;
+  onConsumeInitialSelection?: () => void;
 }
 
 interface FilterOption {
@@ -115,6 +118,9 @@ export function PspoView({
   favoriteIds,
   onToggleFavorite,
   isCloudSynced,
+  initialStoreId,
+  initialKeyword,
+  onConsumeInitialSelection,
 }: PspoViewProps) {
   const [quickFilter, setQuickFilter] = useState<PspoQuickFilter>('all');
   const [keyword, setKeyword] = useState('');
@@ -134,6 +140,32 @@ export function PspoView({
   const [focusStoreSignal, setFocusStoreSignal] = useState(0);
   const mapTopRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!initialStoreId && !initialKeyword) return;
+    setQuickFilter('all');
+    if (activeTab !== 'map') {
+      onSelectTab('map');
+    }
+    const target = initialStoreId
+      ? PSPO_STORES.find((s) => s.id === initialStoreId) || null
+      : null;
+    if (target) {
+      setKeyword(initialKeyword || target.name);
+      setSelectedStore(target);
+      setFocusStoreSignal((n) => n + 1);
+    } else if (initialKeyword) {
+      setKeyword(initialKeyword);
+      setAutoFitSignal((n) => n + 1);
+    }
+    onConsumeInitialSelection?.();
+  }, [
+    initialStoreId,
+    initialKeyword,
+    activeTab,
+    onSelectTab,
+    onConsumeInitialSelection,
+  ]);
 
   const handleSearchSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
