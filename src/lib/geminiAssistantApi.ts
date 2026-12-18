@@ -53,6 +53,19 @@ export type GeminiTaskDraft =
   | GeminiWishlistDraft
   | GeminiTransactionDraft;
 
+export interface GeminiDeleteDraft {
+  action:
+    | 'delete_todo'
+    | 'delete_calendar_event'
+    | 'delete_wishlist_item'
+    | 'delete_transaction';
+  targetId: string;
+  title: string;
+  subtitle?: string;
+}
+
+export type GeminiAppActionDraft = GeminiTaskDraft | GeminiDeleteDraft;
+
 export type GeminiAssistantResponse =
   | {
       status: 'matched';
@@ -71,13 +84,120 @@ export interface GeminiMediaAnalysisResult {
   mode: GeminiMediaMode;
 }
 
-function getTodayJst(): string {
+export function getTodayJst(): string {
   return new Intl.DateTimeFormat('sv-SE', {
     timeZone: 'Asia/Tokyo',
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
   }).format(new Date());
+}
+
+export function parseAddDraftFromToolCall(params: {
+  name: string;
+  args: Record<string, unknown>;
+  currentRole: 'kazuhiro' | 'yu';
+  categories: CategoryConfig[];
+}): GeminiTaskDraft | null {
+  const { name, args, currentRole, categories } = params;
+  const todayDate = getTodayJst();
+
+  if (name === 'add_todo') {
+    const assigneeRaw = String(args.assignee || 'shared');
+    const assignee: TodoAssignee =
+      assigneeRaw === 'kazuhiro' || assigneeRaw === 'yu' ? assigneeRaw : 'shared';
+    const priorityRaw = String(args.priority || 'normal');
+    const priority: TodoPriority =
+      priorityRaw === 'high' || priorityRaw === 'low' ? priorityRaw : 'normal';
+    return {
+      action: 'add_todo',
+      title: String(args.title || '').trim(),
+      dueDate: typeof args.dueDate === 'string' && args.dueDate ? args.dueDate : undefined,
+      assignee,
+      priority,
+      memo: typeof args.memo === 'string' && args.memo ? args.memo : undefined,
+    };
+  }
+
+  if (name === 'add_calendar_event') {
+    const allDay = Boolean(args.allDay);
+    return {
+      action: 'add_calendar_event',
+      title: String(args.title || '').trim(),
+      date: typeof args.date === 'string' && args.date ? args.date : todayDate,
+      allDay,
+      startTime:
+        !allDay && typeof args.startTime === 'string' && args.startTime
+          ? args.startTime
+          : undefined,
+      endTime:
+        !allDay && typeof args.endTime === 'string' && args.endTime
+          ? args.endTime
+          : undefined,
+      location: typeof args.location === 'string' && args.location ? args.location : undefined,
+      memo: typeof args.memo === 'string' && args.memo ? args.memo : undefined,
+    };
+  }
+
+  if (name === 'add_wishlist_item') {
+    const catRaw = String(args.category || 'other');
+    const category: WishlistCategory =
+      catRaw === 'item' ||
+      catRaw === 'place' ||
+      catRaw === 'food' ||
+      catRaw === 'experience'
+        ? catRaw
+        : 'other';
+    const addedByRaw = String(args.addedBy || currentRole);
+    const addedBy: WishlistAuthor =
+      addedByRaw === 'kazuhiro' || addedByRaw === 'yu' || addedByRaw === 'shared'
+        ? addedByRaw
+        : currentRole;
+    const priceNum = Number(args.priceEstimate);
+    return {
+      action: 'add_wishlist_item',
+      title: String(args.title || '').trim(),
+      category,
+      priceEstimate: Number.isFinite(priceNum) && priceNum > 0 ? Math.round(priceNum) : undefined,
+      addedBy,
+      memo: typeof args.memo === 'string' && args.memo ? args.memo : undefined,
+    };
+  }
+
+  if (name === 'add_transaction') {
+    const txType: TransactionType = args.type === 'income' ? 'income' : 'expense';
+    const ownerRaw = String(args.owner || 'shared');
+    const owner: OwnerType =
+      ownerRaw === 'kazuhiro' || ownerRaw === 'yu' ? ownerRaw : 'shared';
+    const sourceRaw = String(args.paymentSource || 'shared_pool');
+    const paymentSource: PaymentSource =
+      sourceRaw === 'kazuhiro' || sourceRaw === 'yu' ? sourceRaw : 'shared_pool';
+    const amountNum = Number(args.amount);
+    const taxNum = Number(args.taxRate);
+    const fallbackCat =
+      categories.find((c) => c.type === txType)?.id ||
+      categories[0]?.id ||
+      'cat-supplies';
+    const requestedCat = String(args.categoryId || '');
+    const categoryId = categories.some((c) => c.id === requestedCat)
+      ? requestedCat
+      : fallbackCat;
+
+    return {
+      action: 'add_transaction',
+      title: String(args.title || '').trim(),
+      amount: Number.isFinite(amountNum) && amountNum > 0 ? Math.round(amountNum) : 0,
+      type: txType,
+      date: typeof args.date === 'string' && args.date ? args.date : todayDate,
+      categoryId,
+      owner,
+      paymentSource,
+      taxRate: taxNum === 8 || taxNum === 0 ? taxNum : 10,
+      memo: typeof args.memo === 'string' && args.memo ? args.memo : undefined,
+    };
+  }
+
+  return null;
 }
 
 async function getAuthHeaders(): Promise<Record<string, string>> {

@@ -92,7 +92,7 @@ import {
   updateICloudEvent,
 } from './lib/calendarApi';
 import { auth, isFirebaseConfigured } from './lib/firebase';
-import type { GeminiTaskDraft } from './lib/geminiAssistantApi';
+import type { GeminiAppActionDraft } from './lib/geminiAssistantApi';
 import type { GuideCategory } from './lib/guideData';
 import {
   DEFAULT_NOTIFICATION_SETTINGS,
@@ -1336,9 +1336,29 @@ export function App() {
     await deleteMessage(msg);
   };
 
-  const handleExecuteGeminiTask = async (draft: GeminiTaskDraft) => {
+  const handleExecuteGeminiTask = async (draft: GeminiAppActionDraft) => {
     const now = Date.now();
     const actorEmail = authUser?.email || avatarRole;
+
+    if (draft.action === 'delete_todo') {
+      await handleDeleteTodo(draft.targetId);
+      return;
+    }
+
+    if (draft.action === 'delete_calendar_event') {
+      await handleDeleteCalendarEvent(draft.targetId);
+      return;
+    }
+
+    if (draft.action === 'delete_wishlist_item') {
+      await handleDeleteWishlist(draft.targetId);
+      return;
+    }
+
+    if (draft.action === 'delete_transaction') {
+      await handleVoidRecord(draft.targetId);
+      return;
+    }
 
     if (draft.action === 'add_todo') {
       const todoItem: TodoItem = {
@@ -1392,24 +1412,26 @@ export function App() {
       return;
     }
 
-    const txRecord: TransactionRecord = {
-      id: crypto.randomUUID(),
-      date: draft.date,
-      type: draft.type,
-      title: draft.title.trim(),
-      amount: Math.round(draft.amount),
-      taxRate: draft.taxRate,
-      isQualifiedInvoice: false,
-      categoryId: draft.categoryId,
-      owner: draft.owner,
-      paymentSource: draft.paymentSource,
-      status: 'confirmed',
-      memo: draft.memo,
-      createdBy: actorEmail,
-      createdAt: now,
-      updatedAt: now,
-    };
-    await handleSaveRecord(txRecord);
+    if (draft.action === 'add_transaction') {
+      const txRecord: TransactionRecord = {
+        id: crypto.randomUUID(),
+        date: draft.date,
+        type: draft.type,
+        title: draft.title.trim(),
+        amount: Math.round(draft.amount),
+        taxRate: draft.taxRate,
+        isQualifiedInvoice: false,
+        categoryId: draft.categoryId,
+        owner: draft.owner,
+        paymentSource: draft.paymentSource,
+        status: 'confirmed',
+        memo: draft.memo,
+        createdBy: actorEmail,
+        createdAt: now,
+        updatedAt: now,
+      };
+      await handleSaveRecord(txRecord);
+    }
   };
 
   const handleSaveLiveHistory = async (session: GeminiLiveHistorySession) => {
@@ -2299,8 +2321,13 @@ export function App() {
         onClose={() => setGeminiOpen(false)}
         currentRole={avatarRole}
         settings={settings}
+        todos={todos}
+        calendarEvents={calendarEvents}
+        wishlistItems={wishlistItems}
+        records={records}
         onExecuteTask={handleExecuteGeminiTask}
         onSaveLiveHistory={handleSaveLiveHistory}
+        onOpenPspo={() => navigateModule('pspo')}
       />
 
       {/* 右下常駐の Gemini フローティングボタン（1つのみ） */}

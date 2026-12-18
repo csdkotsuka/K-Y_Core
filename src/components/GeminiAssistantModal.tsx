@@ -7,6 +7,7 @@ import {
   Edit3,
   Heart,
   Loader2,
+  MapPin,
   Maximize2,
   Mic,
   MicOff,
@@ -15,12 +16,16 @@ import {
   PhoneOff,
   Radio,
   RotateCcw,
+  Trash2,
   Wallet,
 } from 'lucide-react';
 import { FloatingModal } from './FloatingModal';
 import {
-  interpretVoiceTask,
+  getTodayJst,
+  parseAddDraftFromToolCall,
+  type GeminiAppActionDraft,
   type GeminiCalendarDraft,
+  type GeminiDeleteDraft,
   type GeminiTaskDraft,
   type GeminiTodoDraft,
   type GeminiTransactionDraft,
@@ -29,58 +34,19 @@ import {
 import {
   GeminiLiveSession,
   type GeminiLiveConnectionState,
+  type GeminiLiveToolCall,
 } from '../lib/geminiLive';
 import { saveLiveSnapshotImage } from '../lib/geminiHistoryService';
-import type { AccountingSettings } from '../types/accounting';
+import { PSPO_STORES } from '../lib/pspoStoresData';
+import type { AccountingSettings, TransactionRecord } from '../types/accounting';
+import type { CalendarEvent } from '../types/calendar';
 import type {
   GeminiLiveHistorySession,
   GeminiLiveTurn,
 } from '../types/geminiHistory';
-import type { TodoAssignee, TodoPriority } from '../types/todo';
-import type { WishlistCategory } from '../types/wishlist';
-
-interface SpeechRecognitionAlternativeLike {
-  transcript: string;
-}
-
-interface SpeechRecognitionResultLike {
-  isFinal: boolean;
-  length: number;
-  0: SpeechRecognitionAlternativeLike;
-}
-
-interface SpeechRecognitionEventLike {
-  results: ArrayLike<SpeechRecognitionResultLike>;
-}
-
-interface SpeechRecognitionErrorEventLike {
-  error?: string;
-}
-
-interface SpeechRecognitionInstanceLike {
-  lang: string;
-  interimResults: boolean;
-  continuous: boolean;
-  maxAlternatives: number;
-  onstart: (() => void) | null;
-  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
-  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-  abort: () => void;
-}
-
-type SpeechRecognitionConstructorLike = new () => SpeechRecognitionInstanceLike;
-
-function getSpeechRecognitionCtor(): SpeechRecognitionConstructorLike | null {
-  if (typeof window === 'undefined') return null;
-  const win = window as unknown as {
-    SpeechRecognition?: SpeechRecognitionConstructorLike;
-    webkitSpeechRecognition?: SpeechRecognitionConstructorLike;
-  };
-  return win.SpeechRecognition || win.webkitSpeechRecognition || null;
-}
+import type { PspoStore } from '../types/pspo';
+import type { TodoAssignee, TodoItem, TodoPriority } from '../types/todo';
+import type { WishlistCategory, WishlistItem } from '../types/wishlist';
 
 /**
  * 添付画像準拠の Google Gemini 4色アイコン（上:赤・左:黄・下:緑・右/中央:青）
@@ -152,67 +118,125 @@ interface GeminiAssistantModalProps {
   onClose: () => void;
   currentRole: 'kazuhiro' | 'yu';
   settings: AccountingSettings;
-  onExecuteTask: (draft: GeminiTaskDraft) => Promise<void>;
+  todos: TodoItem[];
+  calendarEvents: CalendarEvent[];
+  wishlistItems: WishlistItem[];
+  records: TransactionRecord[];
+  onExecuteTask: (draft: GeminiAppActionDraft) => Promise<void>;
   onSaveLiveHistory?: (session: GeminiLiveHistorySession) => Promise<void>;
+  onOpenPspo?: () => void;
 }
 
 const ACTION_META: Record<
-  GeminiTaskDraft['action'],
-  { label: string; colorClass: string; icon: typeof CheckSquare }
+  GeminiAppActionDraft['action'],
+  { label: string; colorClass: string; icon: typeof CheckSquare; isDelete?: boolean }
 > = {
   add_todo: {
     label: 'ふたりToDo に追加',
     colorClass: 'bg-sky-500/15 text-sky-800 border-sky-200',
     icon: CheckSquare,
   },
+  delete_todo: {
+    label: 'ふたりToDo から削除',
+    colorClass: 'bg-rose-500/15 text-rose-800 border-rose-200',
+    icon: Trash2,
+    isDelete: true,
+  },
   add_calendar_event: {
     label: 'カレンダー に予定追加',
     colorClass: 'bg-indigo-500/15 text-indigo-800 border-indigo-200',
     icon: Calendar,
+  },
+  delete_calendar_event: {
+    label: 'カレンダー から予定削除',
+    colorClass: 'bg-rose-500/15 text-rose-800 border-rose-200',
+    icon: Trash2,
+    isDelete: true,
   },
   add_wishlist_item: {
     label: 'ウィッシュリスト に追加',
     colorClass: 'bg-pink-500/15 text-pink-800 border-pink-200',
     icon: Heart,
   },
+  delete_wishlist_item: {
+    label: 'ウィッシュリスト から削除',
+    colorClass: 'bg-rose-500/15 text-rose-800 border-rose-200',
+    icon: Trash2,
+    isDelete: true,
+  },
   add_transaction: {
     label: '収支・会計 に記録',
     colorClass: 'bg-emerald-500/15 text-emerald-800 border-emerald-200',
     icon: Wallet,
   },
+  delete_transaction: {
+    label: '収支・会計 から削除',
+    colorClass: 'bg-rose-500/15 text-rose-800 border-rose-200',
+    icon: Trash2,
+    isDelete: true,
+  },
 };
+
+function searchPspoStores(query?: string, feature?: string): PspoStore[] {
+  const q = (query || '').trim().toLowerCase();
+  const f = (feature || '').trim().toLowerCase();
+
+  return PSPO_STORES.filter((store) => {
+    if (f) {
+      if (f === 'study_room') {
+        if (!store.has_study_room) return false;
+      } else if (
+        f in store.features &&
+        !store.features[f as keyof PspoStore['features']]
+      ) {
+        return false;
+      }
+    }
+    if (!q) return true;
+    const haystack = [
+      store.name,
+      store.title,
+      store.area_name,
+      store.address,
+      store.hours,
+      ...store.tags,
+    ]
+      .join(' ')
+      .toLowerCase();
+    return q.split(/\s+/).every((part) => haystack.includes(part));
+  }).slice(0, 6);
+}
 
 export function GeminiAssistantModal({
   open,
   onClose,
   currentRole,
   settings,
+  todos,
+  calendarEvents,
+  wishlistItems,
+  records,
   onExecuteTask,
   onSaveLiveHistory,
+  onOpenPspo,
 }: GeminiAssistantModalProps) {
   const [activeTab, setActiveTab] = useState<AssistantTab>('voice');
 
-  // 音声タスク（声で登録）State
-  const [listening, setListening] = useState(false);
-  const [transcript, setTranscript] = useState('');
-  const [interpreting, setInterpreting] = useState(false);
+  // アプリ操作（Gemini Live + Function Calling）State
+  const appSessionRef = useRef<GeminiLiveSession | null>(null);
+  const [appState, setAppState] = useState<GeminiLiveConnectionState>('idle');
+  const [appUserText, setAppUserText] = useState('');
+  const [appGeminiText, setAppGeminiText] = useState('');
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
-  const [draft, setDraft] = useState<GeminiTaskDraft | null>(null);
+  const [draft, setDraft] = useState<GeminiAppActionDraft | null>(null);
+  const [pspoResults, setPspoResults] = useState<PspoStore[] | null>(null);
   const [editingDraft, setEditingDraft] = useState(false);
   const [executingTask, setExecutingTask] = useState(false);
-  const recognitionRef = useRef<SpeechRecognitionInstanceLike | null>(null);
-  const transcriptRef = useRef('');
-  const silenceTimerRef = useRef<number | null>(null);
 
-  const clearSilenceTimer = () => {
-    if (silenceTimerRef.current !== null) {
-      window.clearTimeout(silenceTimerRef.current);
-      silenceTimerRef.current = null;
-    }
-  };
+  const appCallActive = appState === 'connecting' || appState === 'connected';
 
-  // Live 分析（ライブ解説）State
+  // ライブ解説（Gemini Live 映像＋音声）State
   const liveVideoRef = useRef<HTMLVideoElement>(null);
   const fullscreenVideoRef = useRef<HTMLVideoElement>(null);
   const liveStreamRef = useRef<MediaStream | null>(null);
@@ -230,6 +254,14 @@ export function GeminiAssistantModal({
   const [liveNotice, setLiveNotice] = useState<string | null>(null);
 
   const liveCallActive = liveState === 'connecting' || liveState === 'connected';
+
+  const stopAppSession = () => {
+    if (appSessionRef.current) {
+      appSessionRef.current.disconnect();
+      appSessionRef.current = null;
+    }
+    setAppState('idle');
+  };
 
   const appendLiveTurn = (role: 'user' | 'gemini', chunk: string) => {
     if (!chunk) return;
@@ -320,8 +352,6 @@ export function GeminiAssistantModal({
     setLiveState('idle');
   };
 
-  const speechSupported = Boolean(getSpeechRecognitionCtor());
-
   // Live 接続中かつカメラONのとき、1秒ごとに映像フレームを送信＆時々スナップショット保存
   useEffect(() => {
     if (!liveCameraOn || liveState !== 'connected') return;
@@ -352,7 +382,6 @@ export function GeminiAssistantModal({
         session.sendVideoFrame(dataUrl.slice(comma + 1));
       }
 
-      // 履歴用スナップショット（最大4枚、12秒間隔）
       const now = Date.now();
       if (
         liveSnapshotsRef.current.length < 4 &&
@@ -382,7 +411,7 @@ export function GeminiAssistantModal({
     return () => window.clearInterval(timer);
   }, [liveCameraOn, liveState, liveFullscreen]);
 
-  // iOS Safari 対策: 表示中の <video> 1つだけに MediaStream をバインドし再生を保証する
+  // iOS Safari 対策: 表示中の <video> 1つだけに MediaStream をバインド
   useEffect(() => {
     const stream = liveStreamRef.current;
     const compactVideo = liveVideoRef.current;
@@ -404,13 +433,10 @@ export function GeminiAssistantModal({
     }
   }, [liveFullscreen, liveCameraOn]);
 
-  // 開くたびにデフォルト状態（声で登録）にリセット
+  // 開くたびにデフォルト状態（アプリ操作）にリセット
   useEffect(() => {
     if (!open) {
-      clearSilenceTimer();
-      recognitionRef.current?.abort();
-      recognitionRef.current = null;
-      setListening(false);
+      stopAppSession();
       stopLiveSession();
       stopLiveCamera();
       return;
@@ -418,123 +444,214 @@ export function GeminiAssistantModal({
     setActiveTab('voice');
     setVoiceError(null);
     setVoiceNotice(null);
+    setAppUserText('');
+    setAppGeminiText('');
     setDraft(null);
+    setPspoResults(null);
     setEditingDraft(false);
     setLiveNotice(null);
     liveTurnsRef.current = [];
     setLiveTurns([]);
   }, [open]);
 
-  const runInterpret = async (textToParse: string) => {
-    const clean = textToParse.trim();
-    if (!clean) {
-      setVoiceError('音声が聞き取れませんでした。もう一度お試しください。');
-      return;
-    }
-    setVoiceError(null);
-    setVoiceNotice(null);
-    setInterpreting(true);
-    setDraft(null);
-    setEditingDraft(false);
+  const handleAppToolCalls = (calls: GeminiLiveToolCall[], session: GeminiLiveSession) => {
+    const responses: Array<{ id: string; name: string; response: Record<string, unknown> }> = [];
+    let matchedDraft: GeminiAppActionDraft | null = null;
+    let matchedPspo: PspoStore[] | null = null;
+    let notFoundMsg: string | null = null;
 
-    try {
-      const res = await interpretVoiceTask({
-        transcript: clean,
+    for (const call of calls) {
+      const { id, name, args } = call;
+
+      const addDraft = parseAddDraftFromToolCall({
+        name,
+        args,
         currentRole,
         categories: settings.categories,
       });
-      if (res.status === 'matched') {
-        setDraft(res.draft);
-      } else {
-        setVoiceError(res.message);
+      if (addDraft) {
+        matchedDraft = addDraft;
+        responses.push({
+          id,
+          name,
+          response: { ok: true, message: '確認カードを表示しました。' },
+        });
+        continue;
       }
-    } catch (err) {
+
+      if (name === 'delete_todo') {
+        const kw = String(args.titleKeyword || '').trim().toLowerCase();
+        const found = todos.find(
+          (t) => !t.completed && t.title.toLowerCase().includes(kw)
+        ) || todos.find((t) => t.title.toLowerCase().includes(kw));
+        if (found) {
+          matchedDraft = {
+            action: 'delete_todo',
+            targetId: found.id,
+            title: found.title,
+            subtitle: found.dueDate ? `期限: ${found.dueDate}` : undefined,
+          };
+          responses.push({ id, name, response: { ok: true, title: found.title } });
+        } else {
+          notFoundMsg = `「${args.titleKeyword || ''}」に一致するToDoが見つかりませんでした。`;
+          responses.push({ id, name, response: { ok: false, error: notFoundMsg } });
+        }
+        continue;
+      }
+
+      if (name === 'delete_calendar_event') {
+        const kw = String(args.titleKeyword || '').trim().toLowerCase();
+        const dateFilter = typeof args.date === 'string' ? args.date : '';
+        const found = calendarEvents.find(
+          (ev) =>
+            ev.title.toLowerCase().includes(kw) &&
+            (!dateFilter || ev.date === dateFilter)
+        );
+        if (found) {
+          matchedDraft = {
+            action: 'delete_calendar_event',
+            targetId: found.href,
+            title: found.title,
+            subtitle: `${found.date}${found.startTime ? ` ${found.startTime}` : ''}`,
+          };
+          responses.push({ id, name, response: { ok: true, title: found.title } });
+        } else {
+          notFoundMsg = `「${args.titleKeyword || ''}」に一致する予定が見つかりませんでした。`;
+          responses.push({ id, name, response: { ok: false, error: notFoundMsg } });
+        }
+        continue;
+      }
+
+      if (name === 'delete_wishlist_item') {
+        const kw = String(args.titleKeyword || '').trim().toLowerCase();
+        const found = wishlistItems.find((w) => w.title.toLowerCase().includes(kw));
+        if (found) {
+          matchedDraft = {
+            action: 'delete_wishlist_item',
+            targetId: found.id,
+            title: found.title,
+            subtitle: found.priceEstimate
+              ? `予算目安: ¥${found.priceEstimate.toLocaleString()}`
+              : undefined,
+          };
+          responses.push({ id, name, response: { ok: true, title: found.title } });
+        } else {
+          notFoundMsg = `「${args.titleKeyword || ''}」に一致するウィッシュリスト項目が見つかりませんでした。`;
+          responses.push({ id, name, response: { ok: false, error: notFoundMsg } });
+        }
+        continue;
+      }
+
+      if (name === 'delete_transaction') {
+        const kw = String(args.titleKeyword || '').trim().toLowerCase();
+        const amt = Number(args.amount);
+        const found = records.find(
+          (r) =>
+            r.status !== 'void' &&
+            r.title.toLowerCase().includes(kw) &&
+            (!Number.isFinite(amt) || amt <= 0 || r.amount === Math.round(amt))
+        );
+        if (found) {
+          matchedDraft = {
+            action: 'delete_transaction',
+            targetId: found.id,
+            title: found.title,
+            subtitle: `${found.date} / ¥${found.amount.toLocaleString()}`,
+          };
+          responses.push({ id, name, response: { ok: true, title: found.title } });
+        } else {
+          notFoundMsg = `「${args.titleKeyword || ''}」に一致する収支明細が見つかりませんでした。`;
+          responses.push({ id, name, response: { ok: false, error: notFoundMsg } });
+        }
+        continue;
+      }
+
+      if (name === 'search_pspo_stores') {
+        const q = typeof args.query === 'string' ? args.query : '';
+        const feat = typeof args.feature === 'string' ? args.feature : '';
+        const hits = searchPspoStores(q, feat);
+        matchedPspo = hits;
+        responses.push({
+          id,
+          name,
+          response: {
+            ok: true,
+            count: hits.length,
+            stores: hits.map((s) => ({ name: s.name, address: s.address, hours: s.hours })),
+          },
+        });
+      }
+    }
+
+    if (responses.length > 0) {
+      session.sendToolResponse(responses);
+    }
+
+    if (matchedDraft) {
+      setDraft(matchedDraft);
+      setPspoResults(null);
+      setVoiceError(null);
+      // 確認カードが出たら無駄な待機トークンを使わないよう少し待って自動切断
+      window.setTimeout(() => stopAppSession(), 1200);
+    } else if (matchedPspo !== null) {
+      setPspoResults(matchedPspo);
+      setDraft(null);
       setVoiceError(
-        err instanceof Error ? err.message : 'AI解析に失敗しました。'
+        matchedPspo.length === 0 ? '条件に合う P・SPO 店舗が見つかりませんでした。' : null
       );
-    } finally {
-      setInterpreting(false);
+    } else if (notFoundMsg) {
+      setVoiceError(notFoundMsg);
     }
   };
 
-  const handleToggleListening = () => {
-    if (listening) {
-      clearSilenceTimer();
-      recognitionRef.current?.stop();
-      setListening(false);
-      return;
-    }
-
-    const Ctor = getSpeechRecognitionCtor();
-    if (!Ctor) {
-      setVoiceError('このブラウザは音声認識に対応していません。');
+  const handleToggleAppControl = async () => {
+    if (appCallActive) {
+      stopAppSession();
       return;
     }
 
     setVoiceError(null);
     setVoiceNotice(null);
     setDraft(null);
+    setPspoResults(null);
     setEditingDraft(false);
-    setTranscript('');
-    transcriptRef.current = '';
+    setAppUserText('');
+    setAppGeminiText('');
 
-    const recognition = new Ctor();
-    recognition.lang = 'ja-JP';
-    recognition.interimResults = true;
-    recognition.continuous = true;
-    recognition.maxAlternatives = 1;
+    const session = new GeminiLiveSession({
+      onStateChange: (next) => {
+        setAppState(next);
+      },
+      onInputTranscript: (text) => {
+        setAppUserText((prev) => `${prev}${text}`);
+      },
+      onOutputTranscript: (text) => {
+        setAppGeminiText((prev) => `${prev}${text}`);
+      },
+      onToolCall: (calls) => {
+        handleAppToolCalls(calls, session);
+      },
+      onError: (err) => {
+        setVoiceError(err.message);
+      },
+    });
 
-    const resetSilenceTimer = () => {
-      clearSilenceTimer();
-      silenceTimerRef.current = window.setTimeout(() => {
-        recognitionRef.current?.stop();
-      }, 3000);
-    };
+    appSessionRef.current = session;
 
-    recognition.onstart = () => {
-      setListening(true);
-    };
-
-    recognition.onresult = (event) => {
-      let combined = '';
-      for (let i = 0; i < event.results.length; i += 1) {
-        combined += event.results[i][0]?.transcript || '';
-      }
-      transcriptRef.current = combined;
-      setTranscript(combined);
-      if (combined.trim()) {
-        resetSilenceTimer();
-      }
-    };
-
-    recognition.onerror = (event) => {
-      clearSilenceTimer();
-      setListening(false);
-      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-        setVoiceError('マイクの使用が許可されていません。設定をご確認ください。');
-      } else if (event.error === 'no-speech') {
-        setVoiceError('音声が聞き取れませんでした。もう一度お試しください。');
-      } else if (event.error !== 'aborted') {
-        setVoiceError('音声認識中にエラーが発生しました。');
-      }
-    };
-
-    recognition.onend = () => {
-      clearSilenceTimer();
-      setListening(false);
-      const finalText = transcriptRef.current.trim();
-      if (finalText) {
-        void runInterpret(finalText);
-      }
-    };
-
-    recognitionRef.current = recognition;
     try {
-      recognition.start();
-    } catch {
-      clearSilenceTimer();
-      setListening(false);
-      setVoiceError('音声認識を開始できませんでした。');
+      await session.connect(currentRole, undefined, {
+        mode: 'app_control',
+        todayDate: getTodayJst(),
+        categories: settings.categories.map((c) => ({
+          id: c.id,
+          name: c.name,
+          type: c.type,
+        })),
+      });
+    } catch (err) {
+      setVoiceError(
+        err instanceof Error ? err.message : 'Live 接続に失敗しました。'
+      );
     }
   };
 
@@ -558,14 +675,19 @@ export function GeminiAssistantModal({
     setVoiceError(null);
     try {
       await onExecuteTask(draft);
-      const label = ACTION_META[draft.action].label;
-      setVoiceNotice(`「${draft.title}」を ${label} に登録しました！`);
+      const meta = ACTION_META[draft.action];
+      setVoiceNotice(
+        meta.isDelete
+          ? `「${draft.title}」を削除しました！`
+          : `「${draft.title}」を ${meta.label} に登録しました！`
+      );
       setDraft(null);
       setEditingDraft(false);
-      setTranscript('');
+      setAppUserText('');
+      setAppGeminiText('');
     } catch (err) {
       setVoiceError(
-        err instanceof Error ? err.message : '登録に失敗しました。'
+        err instanceof Error ? err.message : '操作の実行に失敗しました。'
       );
     } finally {
       setExecutingTask(false);
@@ -580,10 +702,8 @@ export function GeminiAssistantModal({
 
   const handleSwitchTab = (nextTab: AssistantTab) => {
     if (nextTab === activeTab) return;
-    if (listening) {
-      clearSilenceTimer();
-      recognitionRef.current?.abort();
-      setListening(false);
+    if (nextTab !== 'voice') {
+      stopAppSession();
     }
     if (nextTab !== 'live') {
       stopLiveSession();
@@ -662,7 +782,7 @@ export function GeminiAssistantModal({
     liveSessionRef.current = session;
 
     try {
-      await session.connect(currentRole, audioOnlyStream);
+      await session.connect(currentRole, audioOnlyStream, { mode: 'live_guide' });
     } catch (err) {
       stopLiveCamera();
       setLiveNotice(
@@ -670,6 +790,13 @@ export function GeminiAssistantModal({
       );
     }
   };
+
+  const isDeleteDraft =
+    draft &&
+    (draft.action === 'delete_todo' ||
+      draft.action === 'delete_calendar_event' ||
+      draft.action === 'delete_wishlist_item' ||
+      draft.action === 'delete_transaction');
 
   return (
     <FloatingModal
@@ -679,7 +806,7 @@ export function GeminiAssistantModal({
       variant="sheet"
     >
       <div className="space-y-5">
-        {/* 機能切り替えタブ（声で登録 / ライブ解説） */}
+        {/* 機能切り替えタブ（アプリ操作 / ライブ解説） */}
         <div className="grid grid-cols-2 gap-2 rounded-2xl bg-slate-900/6 p-1.5">
           <button
             type="button"
@@ -691,7 +818,7 @@ export function GeminiAssistantModal({
             }`}
           >
             <Mic className="h-5 w-5 text-indigo-600" />
-            <span>声で登録</span>
+            <span>アプリ操作</span>
           </button>
 
           <button
@@ -708,22 +835,26 @@ export function GeminiAssistantModal({
           </button>
         </div>
 
-        {/* ==================== 機能A：声で登録 ==================== */}
+        {/* ==================== 機能A：アプリ操作（Gemini Live + Function Calling） ==================== */}
         {activeTab === 'voice' && (
           <div className="space-y-4">
             <div className="flex flex-col items-center rounded-3xl border border-white/80 bg-white/75 p-5 text-center shadow-xs">
               <button
                 type="button"
-                onClick={handleToggleListening}
-                disabled={interpreting || executingTask}
-                aria-label={listening ? '音声入力を停止' : '話しかける'}
+                disabled={appState === 'connecting' || executingTask}
+                onClick={() => void handleToggleAppControl()}
+                aria-label={appCallActive ? '音声操作を終了' : '話しかける'}
                 className={`relative flex h-20 w-20 items-center justify-center rounded-full text-white shadow-lg transition active:scale-95 disabled:opacity-60 ${
-                  listening
+                  appState === 'connected'
                     ? 'bg-rose-500 ring-8 ring-rose-400/30 animate-pulse'
-                    : 'bg-gradient-to-br from-indigo-500 via-violet-500 to-sky-500'
+                    : appState === 'connecting'
+                      ? 'bg-amber-500'
+                      : 'bg-gradient-to-br from-indigo-500 via-violet-500 to-sky-500'
                 }`}
               >
-                {listening ? (
+                {appState === 'connecting' ? (
+                  <Loader2 className="h-9 w-9 animate-spin" />
+                ) : appCallActive ? (
                   <MicOff className="h-9 w-9" />
                 ) : (
                   <Mic className="h-9 w-9" />
@@ -731,29 +862,29 @@ export function GeminiAssistantModal({
               </button>
 
               <p className="mt-3 text-base font-extrabold text-slate-900">
-                {listening
-                  ? '聞き取り中…（3秒無音で送信 / タップで即送信）'
-                  : interpreting
-                    ? 'Gemini が内容を解析しています…'
+                {appState === 'connecting'
+                  ? 'Gemini Live に接続中…'
+                  : appState === 'connected'
+                    ? '話しかけてください（タップで終了）'
                     : 'マイクをタップして話しかける'}
               </p>
-
-              {!speechSupported && (
-                <p className="mt-2 rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800">
-                  このブラウザは音声認識に対応していません。
-                </p>
-              )}
             </div>
 
-            {/* 聞き取り内容の目視確認エリア（読み取り専用） */}
-            {transcript.trim() && (
-              <div className="rounded-2xl border border-white/80 bg-white/85 px-4 py-3 shadow-xs">
-                <div className="mb-1 text-[11px] font-extrabold text-slate-400">
-                  聞き取った内容
-                </div>
-                <div className="text-sm font-bold leading-relaxed text-slate-800">
-                  {transcript}
-                </div>
+            {/* 目視確認エリア（読み取り専用） */}
+            {(appUserText.trim() || appGeminiText.trim()) && (
+              <div className="space-y-2 rounded-2xl border border-white/80 bg-white/85 px-4 py-3 text-xs shadow-xs">
+                {appUserText.trim() && (
+                  <div className="font-semibold text-slate-700">
+                    <span className="mr-1.5 font-extrabold text-indigo-700">あなた:</span>
+                    {appUserText}
+                  </div>
+                )}
+                {appGeminiText.trim() && (
+                  <div className="font-bold text-slate-900">
+                    <span className="mr-1.5 font-extrabold text-emerald-700">Gemini:</span>
+                    {appGeminiText}
+                  </div>
+                )}
               </div>
             )}
 
@@ -770,9 +901,50 @@ export function GeminiAssistantModal({
               </div>
             )}
 
-            {/* 確認カード（「取消」「修正」「登録」） */}
+            {/* P・SPO 施設検索結果 */}
+            {pspoResults && pspoResults.length > 0 && (
+              <div className="space-y-3 rounded-3xl border border-sky-200/80 bg-white/95 p-5 shadow-md">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-500/12 px-3 py-1 text-xs font-extrabold text-sky-800">
+                    <MapPin className="h-3.5 w-3.5" />
+                    P・SPO 検索結果（{pspoResults.length}件）
+                  </span>
+                  {onOpenPspo && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenPspo();
+                      }}
+                      className="rounded-full bg-slate-900 px-3 py-1 text-xs font-extrabold text-white transition active:scale-95"
+                    >
+                      P・SPOナビで開く
+                    </button>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  {pspoResults.map((store) => (
+                    <div
+                      key={store.id}
+                      className="rounded-2xl border border-slate-100 bg-slate-50/80 p-3 text-xs"
+                    >
+                      <div className="text-sm font-black text-slate-900">{store.name}</div>
+                      <div className="mt-0.5 font-semibold text-slate-600">{store.address}</div>
+                      <div className="mt-0.5 font-bold text-slate-500">{store.hours}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* 確認カード（追加・削除） */}
             {draft && (
-              <div className="space-y-4 rounded-3xl border border-indigo-200/80 bg-white/95 p-5 shadow-md">
+              <div
+                className={`space-y-4 rounded-3xl border bg-white/95 p-5 shadow-md ${
+                  isDeleteDraft ? 'border-rose-200/80' : 'border-indigo-200/80'
+                }`}
+              >
                 {(() => {
                   const meta = ACTION_META[draft.action];
                   const Icon = meta.icon;
@@ -791,17 +963,32 @@ export function GeminiAssistantModal({
                   );
                 })()}
 
-                {!editingDraft ? (
-                  <DraftPreviewCard draft={draft} settings={settings} />
+                {isDeleteDraft ? (
+                  <div className="space-y-1.5">
+                    <div className="text-lg font-black text-slate-900">
+                      {(draft as GeminiDeleteDraft).title}
+                    </div>
+                    {(draft as GeminiDeleteDraft).subtitle && (
+                      <div className="text-xs font-bold text-slate-500">
+                        {(draft as GeminiDeleteDraft).subtitle}
+                      </div>
+                    )}
+                  </div>
+                ) : !editingDraft ? (
+                  <DraftPreviewCard draft={draft as GeminiTaskDraft} settings={settings} />
                 ) : (
                   <DraftEditForm
-                    draft={draft}
+                    draft={draft as GeminiTaskDraft}
                     settings={settings}
                     onChange={setDraft}
                   />
                 )}
 
-                <div className="grid grid-cols-3 gap-2 pt-1">
+                <div
+                  className={`grid gap-2 pt-1 ${
+                    isDeleteDraft ? 'grid-cols-2' : 'grid-cols-3'
+                  }`}
+                >
                   <button
                     type="button"
                     disabled={executingTask}
@@ -812,28 +999,34 @@ export function GeminiAssistantModal({
                     <span>取消</span>
                   </button>
 
-                  <button
-                    type="button"
-                    disabled={executingTask}
-                    onClick={() => setEditingDraft((prev) => !prev)}
-                    className="flex items-center justify-center gap-1 rounded-2xl bg-amber-500/15 py-3.5 text-sm font-extrabold text-amber-800 transition active:scale-95 disabled:opacity-50"
-                  >
-                    <Edit3 className="h-4 w-4" />
-                    <span>{editingDraft ? '確認' : '修正'}</span>
-                  </button>
+                  {!isDeleteDraft && (
+                    <button
+                      type="button"
+                      disabled={executingTask}
+                      onClick={() => setEditingDraft((prev) => !prev)}
+                      className="flex items-center justify-center gap-1 rounded-2xl bg-amber-500/15 py-3.5 text-sm font-extrabold text-amber-800 transition active:scale-95 disabled:opacity-50"
+                    >
+                      <Edit3 className="h-4 w-4" />
+                      <span>{editingDraft ? '確認' : '修正'}</span>
+                    </button>
+                  )}
 
                   <button
                     type="button"
                     disabled={executingTask}
                     onClick={() => void handleConfirmDraft()}
-                    className="flex items-center justify-center gap-1 rounded-2xl bg-indigo-600 py-3.5 text-sm font-extrabold text-white shadow-md transition active:scale-95 disabled:opacity-50"
+                    className={`flex items-center justify-center gap-1 rounded-2xl py-3.5 text-sm font-extrabold text-white shadow-md transition active:scale-95 disabled:opacity-50 ${
+                      isDeleteDraft ? 'bg-rose-600' : 'bg-indigo-600'
+                    }`}
                   >
                     {executingTask ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : isDeleteDraft ? (
+                      <Trash2 className="h-4 w-4" />
                     ) : (
                       <Check className="h-4 w-4" />
                     )}
-                    <span>登録</span>
+                    <span>{isDeleteDraft ? '削除する' : '登録'}</span>
                   </button>
                 </div>
               </div>
@@ -841,7 +1034,7 @@ export function GeminiAssistantModal({
           </div>
         )}
 
-        {/* ==================== 機能B：ライブ解説（Gemini Live） ==================== */}
+        {/* ==================== 機能B：ライブ解説（Gemini Live 映像＋音声） ==================== */}
         {activeTab === 'live' && (
           <div className="space-y-4">
             <div className="relative flex min-h-[220px] flex-col items-center justify-center overflow-hidden rounded-3xl border border-white/80 bg-slate-900/90 text-white shadow-inner">

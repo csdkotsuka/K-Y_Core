@@ -13,10 +13,17 @@ export type GeminiLiveConnectionState =
   | 'error'
   | 'closed';
 
+export interface GeminiLiveToolCall {
+  id: string;
+  name: string;
+  args: Record<string, unknown>;
+}
+
 export interface GeminiLiveCallbacks {
   onStateChange?: (state: GeminiLiveConnectionState) => void;
   onInputTranscript?: (text: string) => void;
   onOutputTranscript?: (text: string) => void;
+  onToolCall?: (calls: GeminiLiveToolCall[]) => void;
   onError?: (error: Error) => void;
 }
 
@@ -104,7 +111,12 @@ export class GeminiLiveSession {
 
   async connect(
     currentRole: 'kazuhiro' | 'yu',
-    existingMicStream?: MediaStream
+    existingMicStream?: MediaStream,
+    options?: {
+      mode?: 'live_guide' | 'app_control';
+      todayDate?: string;
+      categories?: Array<{ id: string; name: string; type: 'income' | 'expense' }>;
+    }
   ): Promise<void> {
     if (this.state === 'connecting' || this.state === 'connected') return;
 
@@ -153,7 +165,12 @@ export class GeminiLiveSession {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${idToken}`,
         },
-        body: JSON.stringify({ currentRole }),
+        body: JSON.stringify({
+          currentRole,
+          mode: options?.mode || 'live_guide',
+          todayDate: options?.todayDate,
+          categories: options?.categories,
+        }),
       });
 
       if (!tokenRes.ok) {
@@ -191,6 +208,13 @@ export class GeminiLiveSession {
 
             const msg = JSON.parse(rawText) as {
               setupComplete?: unknown;
+              toolCall?: {
+                functionCalls?: Array<{
+                  id?: string;
+                  name?: string;
+                  args?: Record<string, unknown>;
+                }>;
+              };
               serverContent?: {
                 interrupted?: boolean;
                 inputTranscription?: { text?: string };
@@ -213,6 +237,19 @@ export class GeminiLiveSession {
                 resolve();
               }
               return;
+            }
+
+            if (msg.toolCall?.functionCalls && msg.toolCall.functionCalls.length > 0) {
+              const calls: GeminiLiveToolCall[] = msg.toolCall.functionCalls
+                .filter((c) => Boolean(c.name))
+                .map((c) => ({
+                  id: c.id || crypto.randomUUID(),
+                  name: c.name!,
+                  args: c.args || {},
+                }));
+              if (calls.length > 0) {
+                this.callbacks.onToolCall?.(calls);
+              }
             }
 
             const sc = msg.serverContent;
@@ -279,6 +316,19 @@ export class GeminiLiveSession {
       this.callbacks.onError?.(errorObj);
       throw errorObj;
     }
+  }
+
+  sendToolResponse(
+    responses: Array<{ id: string; name: string; response: Record<string, unknown> }>
+  ): void {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.setupDone) return;
+    this.ws.send(
+      JSON.stringify({
+        toolResponse: {
+          functionResponses: responses,
+        },
+      })
+    );
   }
 
   private startMicStreaming(): void {

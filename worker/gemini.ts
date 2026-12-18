@@ -488,26 +488,223 @@ export async function handleGeminiLiveToken(
 
   try {
     let currentRole = 'kazuhiro';
+    let mode: 'live_guide' | 'app_control' = 'live_guide';
+    let todayDate = new Date().toISOString().slice(0, 10);
+    let safeCategories: AssistantCategoryInput[] = [];
+
     try {
-      const body = (await request.json()) as { currentRole?: string };
+      const body = (await request.json()) as {
+        currentRole?: string;
+        mode?: string;
+        todayDate?: string;
+        categories?: AssistantCategoryInput[];
+      };
       if (body?.currentRole === 'yu') currentRole = 'yu';
+      if (body?.mode === 'app_control') mode = 'app_control';
+      if (typeof body?.todayDate === 'string' && body.todayDate) {
+        todayDate = sanitizeText(body.todayDate, 20);
+      }
+      if (Array.isArray(body?.categories)) {
+        safeCategories = body.categories.slice(0, 50);
+      }
     } catch {
       // body なしでも許容
     }
-    const currentName = currentRole === 'yu' ? 'ゆう' : 'かずひろ';
 
+    const currentName = currentRole === 'yu' ? 'ゆう' : 'かずひろ';
     const nowMs = Date.now();
     const expireTime = new Date(nowMs + 30 * 60 * 1000).toISOString();
     const newSessionExpireTime = new Date(nowMs + 2 * 60 * 1000).toISOString();
 
-    const systemPrompt = `あなたは「かずひろ」と「ゆう」の2人専用アプリに組み込まれたリアルタイム会話AIアシスタントです。
+    const categoryGuide = safeCategories
+      .map((c) => {
+        const id = sanitizeText(c?.id, 40);
+        const name = sanitizeText(c?.name, 40);
+        const type = c?.type === 'income' ? 'income' : 'expense';
+        return id && name ? `- ${id}: ${name} (${type})` : '';
+      })
+      .filter(Boolean)
+      .join('\n');
+
+    const systemPrompt =
+      mode === 'app_control'
+        ? `あなたは「かずひろ」と「ゆう」の2人専用アプリの音声アシスタントです。
+現在の話者は「${currentName} (${currentRole})」、今日の日付は ${todayDate}（日本時間）です。
+ユーザーの音声指示に応じて、以下の関数（Function Calling）を呼び出してください：
+- ToDoの追加・削除 (add_todo / delete_todo)
+- カレンダー予定の追加・削除 (add_calendar_event / delete_calendar_event)
+- ウィッシュリストの追加・削除 (add_wishlist_item / delete_wishlist_item)
+- 収支の記録・削除 (add_transaction / delete_transaction)
+- P・SPO24の店舗・施設検索 (search_pspo_stores)
+
+日付の解釈:
+- 「今日」=${todayDate}、「明日」「明後日」「来週〇曜」などは ${todayDate} を基準に YYYY-MM-DD に変換してください。
+- 時刻が指定されていないカレンダー予定は allDay=true、時刻指定ありなら allDay=false（終了時刻未指定なら開始の1時間後）にしてください。
+
+収支カテゴリID一覧:
+${categoryGuide || '- cat-supplies: 消耗品・機材 (expense)\n- cat-sales: 売上・報酬 (income)'}
+
+関数を呼び出した後は、日本語で「確認カードを出したよ」のように1文で簡潔に返事してください。`
+        : `あなたは「かずひろ」と「ゆう」の2人専用アプリに組み込まれたリアルタイム会話AIアシスタントです。
 現在の話者は「${currentName}」です。
 日本語で自然な会話のテンポ（1〜3文程度の簡潔でわかりやすい返答）で話してください。カメラ映像が見えているときは、映像の内容も踏まえて答えてください。`;
+
+    const appControlTools =
+      mode === 'app_control'
+        ? [
+            {
+              functionDeclarations: [
+                {
+                  name: 'add_todo',
+                  description: 'ふたりToDoに新しいタスクを追加する',
+                  parameters: {
+                    type: 'OBJECT',
+                    properties: {
+                      title: { type: 'STRING', description: 'ToDoのタイトル' },
+                      dueDate: { type: 'STRING', description: '期限日 YYYY-MM-DD' },
+                      assignee: { type: 'STRING', enum: ['shared', 'kazuhiro', 'yu'] },
+                      priority: { type: 'STRING', enum: ['high', 'normal', 'low'] },
+                      memo: { type: 'STRING' },
+                    },
+                    required: ['title'],
+                  },
+                },
+                {
+                  name: 'delete_todo',
+                  description: 'ふたりToDoから既存のタスクを削除する',
+                  parameters: {
+                    type: 'OBJECT',
+                    properties: {
+                      titleKeyword: { type: 'STRING', description: '削除したいToDoのタイトルやキーワード' },
+                    },
+                    required: ['titleKeyword'],
+                  },
+                },
+                {
+                  name: 'add_calendar_event',
+                  description: 'カレンダーに新しい予定を追加する',
+                  parameters: {
+                    type: 'OBJECT',
+                    properties: {
+                      title: { type: 'STRING', description: '予定のタイトル' },
+                      date: { type: 'STRING', description: '予定日 YYYY-MM-DD' },
+                      allDay: { type: 'BOOLEAN' },
+                      startTime: { type: 'STRING', description: 'HH:mm' },
+                      endTime: { type: 'STRING', description: 'HH:mm' },
+                      location: { type: 'STRING' },
+                      memo: { type: 'STRING' },
+                    },
+                    required: ['title', 'date', 'allDay'],
+                  },
+                },
+                {
+                  name: 'delete_calendar_event',
+                  description: 'カレンダーから既存の予定を削除する',
+                  parameters: {
+                    type: 'OBJECT',
+                    properties: {
+                      titleKeyword: { type: 'STRING', description: '削除したい予定のタイトルやキーワード' },
+                      date: { type: 'STRING', description: '日付がわかれば YYYY-MM-DD' },
+                    },
+                    required: ['titleKeyword'],
+                  },
+                },
+                {
+                  name: 'add_wishlist_item',
+                  description: 'ウィッシュリストに項目を追加する',
+                  parameters: {
+                    type: 'OBJECT',
+                    properties: {
+                      title: { type: 'STRING' },
+                      category: { type: 'STRING', enum: ['item', 'place', 'food', 'experience', 'other'] },
+                      priceEstimate: { type: 'NUMBER' },
+                      addedBy: { type: 'STRING', enum: ['shared', 'kazuhiro', 'yu'] },
+                      memo: { type: 'STRING' },
+                    },
+                    required: ['title'],
+                  },
+                },
+                {
+                  name: 'delete_wishlist_item',
+                  description: 'ウィッシュリストから項目を削除する',
+                  parameters: {
+                    type: 'OBJECT',
+                    properties: {
+                      titleKeyword: { type: 'STRING', description: '削除したい項目のタイトルやキーワード' },
+                    },
+                    required: ['titleKeyword'],
+                  },
+                },
+                {
+                  name: 'add_transaction',
+                  description: '収支・会計に収入または支出を記録する',
+                  parameters: {
+                    type: 'OBJECT',
+                    properties: {
+                      title: { type: 'STRING', description: '内容・店名' },
+                      amount: { type: 'NUMBER', description: '税込金額（整数）' },
+                      type: { type: 'STRING', enum: ['expense', 'income'] },
+                      date: { type: 'STRING', description: 'YYYY-MM-DD' },
+                      categoryId: { type: 'STRING' },
+                      owner: { type: 'STRING', enum: ['shared', 'kazuhiro', 'yu'] },
+                      paymentSource: { type: 'STRING', enum: ['shared_pool', 'kazuhiro', 'yu'] },
+                      taxRate: { type: 'NUMBER' },
+                      memo: { type: 'STRING' },
+                    },
+                    required: ['title', 'amount', 'type', 'date', 'categoryId'],
+                  },
+                },
+                {
+                  name: 'delete_transaction',
+                  description: '収支・会計から既存の明細を削除（無効化）する',
+                  parameters: {
+                    type: 'OBJECT',
+                    properties: {
+                      titleKeyword: { type: 'STRING', description: '削除したい明細の内容・店名キーワード' },
+                      amount: { type: 'NUMBER', description: '金額がわかれば数値' },
+                    },
+                    required: ['titleKeyword'],
+                  },
+                },
+                {
+                  name: 'search_pspo_stores',
+                  description: 'P・SPO24の店舗や施設をエリア・名前・設備条件で検索する',
+                  parameters: {
+                    type: 'OBJECT',
+                    properties: {
+                      query: { type: 'STRING', description: 'エリア名や店名、キーワード（例：松山、空港、ていれぎ、24時間）' },
+                      feature: {
+                        type: 'STRING',
+                        enum: ['sauna', 'gym', 'cafe', 'golf', 'esthe', 'karaoke', 'office', 'staffed', 'study_room'],
+                        description: '探したい設備・特徴があれば指定',
+                      },
+                    },
+                  },
+                },
+              ],
+            },
+          ]
+        : undefined;
 
     let lastStatus = 502;
     let lastDetail = '';
 
     for (const model of GEMINI_LIVE_MODEL_CANDIDATES) {
+      const setupPayload: Record<string, unknown> = {
+        model,
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+        },
+        systemInstruction: {
+          parts: [{ text: systemPrompt }],
+        },
+        inputAudioTranscription: {},
+        outputAudioTranscription: {},
+      };
+      if (appControlTools) {
+        setupPayload.tools = appControlTools;
+      }
+
       const tokenRes = await fetch(
         'https://generativelanguage.googleapis.com/v1beta/auth_tokens',
         {
@@ -520,17 +717,7 @@ export async function handleGeminiLiveToken(
             uses: 1,
             expireTime,
             newSessionExpireTime,
-            bidiGenerateContentSetup: {
-              model,
-              generationConfig: {
-                responseModalities: ['AUDIO'],
-              },
-              systemInstruction: {
-                parts: [{ text: systemPrompt }],
-              },
-              inputAudioTranscription: {},
-              outputAudioTranscription: {},
-            },
+            bidiGenerateContentSetup: setupPayload,
           }),
         }
       );
