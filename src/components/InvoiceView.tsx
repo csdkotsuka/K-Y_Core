@@ -291,7 +291,7 @@ export function InvoiceView({
           <div className="space-y-4 print:hidden">
             {/* 基本情報：日付・件名 */}
             <section className="liquid-glass rounded-3xl p-4 space-y-3">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-extrabold text-slate-600">
                     日付（自動入力）
@@ -319,63 +319,65 @@ export function InvoiceView({
             </section>
 
             {/* 宛名・請求元（同じコレクションから選択） */}
-            <section className="liquid-glass rounded-3xl p-4 space-y-3">
-              <div>
-                <div className="mb-1 flex items-center justify-between">
-                  <label className="text-xs font-extrabold text-slate-600">
-                    宛名（請求先）
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => openPartyModal(null, 'recipient')}
-                    className="inline-flex items-center gap-1 rounded-full bg-slate-900/10 px-2.5 py-1 text-xs font-extrabold text-slate-800"
+            <section className="liquid-glass rounded-3xl p-4">
+              <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2">
+                <div>
+                  <div className="mb-1 flex items-center justify-between">
+                    <label className="text-xs font-extrabold text-slate-600">
+                      宛名（請求先）
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => openPartyModal(null, 'recipient')}
+                      className="inline-flex items-center gap-1 rounded-full bg-slate-900/10 px-2.5 py-1 text-xs font-extrabold text-slate-800"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      新規登録
+                    </button>
+                  </div>
+                  <select
+                    value={recipientId}
+                    onChange={(e) => setRecipientId(e.target.value)}
+                    className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-base font-bold text-slate-900 outline-none focus:border-slate-900"
                   >
-                    <Plus className="h-3.5 w-3.5" />
-                    新規登録
-                  </button>
+                    <option value="">選択してください...</option>
+                    {parties.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                        {p.honorific && p.honorific !== 'なし' ? `（${p.honorific}）` : ''}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-                <select
-                  value={recipientId}
-                  onChange={(e) => setRecipientId(e.target.value)}
-                  className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-base font-bold text-slate-900 outline-none focus:border-slate-900"
-                >
-                  <option value="">選択してください...</option>
-                  {parties.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                      {p.honorific && p.honorific !== 'なし' ? `（${p.honorific}）` : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
 
-              <div>
-                <div className="mb-1 flex items-center justify-between">
-                  <label className="text-xs font-extrabold text-slate-600">
-                    請求元（振込先も連動）
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => openPartyModal(null, 'sender')}
-                    className="inline-flex items-center gap-1 rounded-full bg-slate-900/10 px-2.5 py-1 text-xs font-extrabold text-slate-800"
+                <div>
+                  <div className="mb-1 flex items-center justify-between">
+                    <label className="text-xs font-extrabold text-slate-600">
+                      請求元（振込先も連動）
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => openPartyModal(null, 'sender')}
+                      className="inline-flex items-center gap-1 rounded-full bg-slate-900/10 px-2.5 py-1 text-xs font-extrabold text-slate-800"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      新規登録
+                    </button>
+                  </div>
+                  <select
+                    value={senderId}
+                    onChange={(e) => setSenderId(e.target.value)}
+                    className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-base font-bold text-slate-900 outline-none focus:border-slate-900"
                   >
-                    <Plus className="h-3.5 w-3.5" />
-                    新規登録
-                  </button>
+                    <option value="">選択してください...</option>
+                    {parties.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                        {p.bankName ? `（${p.bankName}）` : ''}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-                <select
-                  value={senderId}
-                  onChange={(e) => setSenderId(e.target.value)}
-                  className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-base font-bold text-slate-900 outline-none focus:border-slate-900"
-                >
-                  <option value="">選択してください...</option>
-                  {parties.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                      {p.bankName ? `（${p.bankName}）` : ''}
-                    </option>
-                  ))}
-                </select>
               </div>
             </section>
 
@@ -437,33 +439,41 @@ export function InvoiceView({
                       </div>
                     </div>
 
-                    {itemPresets.length > 0 && (
-                      <select
-                        value={line.presetId || ''}
-                        onChange={(e) =>
-                          handleSelectPresetForLine(line.id, e.target.value)
-                        }
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-800 outline-none focus:border-slate-900"
-                      >
-                        <option value="">登録済み明細から選ぶ（任意）</option>
-                        {itemPresets.map((pr) => (
-                          <option key={pr.id} value={pr.id}>
-                            {pr.name}
-                            {pr.unitPrice > 0
-                              ? `（${formatYen(pr.unit * pr.unitPrice)}）`
-                              : ''}
-                          </option>
-                        ))}
-                      </select>
-                    )}
+                    <div
+                      className={
+                        itemPresets.length > 0
+                          ? 'grid grid-cols-1 gap-2 min-[480px]:grid-cols-2'
+                          : ''
+                      }
+                    >
+                      {itemPresets.length > 0 && (
+                        <select
+                          value={line.presetId || ''}
+                          onChange={(e) =>
+                            handleSelectPresetForLine(line.id, e.target.value)
+                          }
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-800 outline-none focus:border-slate-900"
+                        >
+                          <option value="">登録済み明細から選ぶ（任意）</option>
+                          {itemPresets.map((pr) => (
+                            <option key={pr.id} value={pr.id}>
+                              {pr.name}
+                              {pr.unitPrice > 0
+                                ? `（${formatYen(pr.unit * pr.unitPrice)}）`
+                                : ''}
+                            </option>
+                          ))}
+                        </select>
+                      )}
 
-                    <input
-                      type="text"
-                      value={line.name}
-                      onChange={(e) => updateLine(line.id, { name: e.target.value })}
-                      placeholder="例：活動行動費（大留奈津子）"
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
-                    />
+                      <input
+                        type="text"
+                        value={line.name}
+                        onChange={(e) => updateLine(line.id, { name: e.target.value })}
+                        placeholder="例：活動行動費（大留奈津子）"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
+                      />
+                    </div>
 
                     <div className="grid grid-cols-3 gap-2">
                       <div>
@@ -488,6 +498,7 @@ export function InvoiceView({
                         </label>
                         <input
                           type="number"
+                          inputMode="numeric"
                           min="0"
                           step="1"
                           value={line.unitPrice}
@@ -497,7 +508,7 @@ export function InvoiceView({
                               unitPrice: Number(e.target.value) || 0,
                             })
                           }
-                          className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-right text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
+                          className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-right text-sm font-bold text-slate-900 outline-none focus:border-slate-900 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                         />
                       </div>
                       <div>
@@ -537,57 +548,59 @@ export function InvoiceView({
               </div>
             </section>
 
-            {/* 振込先（選択した請求元に紐づく情報を自動表示） */}
-            <section className="liquid-glass rounded-3xl p-4 space-y-2">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-extrabold text-slate-800">
-                  振込先（請求元に連動）
-                </h2>
-                {sender && (
-                  <button
-                    type="button"
-                    onClick={() => openPartyModal(sender, 'sender')}
-                    className="inline-flex items-center gap-1 rounded-full bg-slate-900/10 px-2.5 py-1 text-xs font-extrabold text-slate-800"
-                  >
-                    <Pencil className="h-3 w-3" />
-                    請求元を編集
-                  </button>
-                )}
-              </div>
-              {sender ? (
-                bankName || accountNumber || accountHolder ? (
-                  <div className="rounded-2xl bg-white/80 px-3.5 py-2.5 text-xs font-bold leading-relaxed text-slate-700">
-                    <div>{[bankName, branchName].filter(Boolean).join('　')}</div>
-                    <div>
-                      {[accountType, accountNumber].filter(Boolean).join('　')}
+            <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2">
+              {/* 振込先（選択した請求元に紐づく情報を自動表示） */}
+              <section className="liquid-glass rounded-3xl p-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-extrabold text-slate-800">
+                    振込先（請求元に連動）
+                  </h2>
+                  {sender && (
+                    <button
+                      type="button"
+                      onClick={() => openPartyModal(sender, 'sender')}
+                      className="inline-flex items-center gap-1 rounded-full bg-slate-900/10 px-2.5 py-1 text-xs font-extrabold text-slate-800"
+                    >
+                      <Pencil className="h-3 w-3" />
+                      請求元を編集
+                    </button>
+                  )}
+                </div>
+                {sender ? (
+                  bankName || accountNumber || accountHolder ? (
+                    <div className="rounded-2xl bg-white/80 px-3.5 py-2.5 text-xs font-bold leading-relaxed text-slate-700">
+                      <div>{[bankName, branchName].filter(Boolean).join('　')}</div>
+                      <div>
+                        {[accountType, accountNumber].filter(Boolean).join('　')}
+                      </div>
+                      {accountHolder && <div>{accountHolder}</div>}
                     </div>
-                    {accountHolder && <div>{accountHolder}</div>}
-                  </div>
+                  ) : (
+                    <p className="text-xs font-semibold text-amber-700">
+                      選択中の請求元に振込先が未登録です。「請求元を編集」から登録してください。
+                    </p>
+                  )
                 ) : (
-                  <p className="text-xs font-semibold text-amber-700">
-                    選択中の請求元に振込先が未登録です。「請求元を編集」から登録してください。
+                  <p className="text-xs font-semibold text-slate-500">
+                    請求元を選択すると、紐づく振込先が自動で表示されます。
                   </p>
-                )
-              ) : (
-                <p className="text-xs font-semibold text-slate-500">
-                  請求元を選択すると、紐づく振込先が自動で表示されます。
-                </p>
-              )}
-            </section>
+                )}
+              </section>
 
-            {/* 備考 */}
-            <section className="liquid-glass rounded-3xl p-4 space-y-2">
-              <label className="block text-sm font-extrabold text-slate-800">
-                備考
-              </label>
-              <textarea
-                rows={3}
-                value={remarks}
-                onChange={(e) => setRemarks(e.target.value)}
-                placeholder="お振込期日や補足事項など..."
-                className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
-              />
-            </section>
+              {/* 備考 */}
+              <section className="liquid-glass rounded-3xl p-4 space-y-2">
+                <label className="block text-sm font-extrabold text-slate-800">
+                  備考
+                </label>
+                <textarea
+                  rows={3}
+                  value={remarks}
+                  onChange={(e) => setRemarks(e.target.value)}
+                  placeholder="お振込期日や補足事項など..."
+                  className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+                />
+              </section>
+            </div>
 
             <button
               type="button"
@@ -631,83 +644,87 @@ export function InvoiceView({
               data-recipient-name={recipient?.name || ''}
               data-sender-name={sender?.name || ''}
               data-total={String(total)}
-              className="rounded-2xl border border-slate-300 bg-white p-5 text-slate-900 shadow-sm sm:p-10 print:rounded-none print:border-0 print:p-0 print:shadow-none"
+              className="rounded-2xl border border-slate-300 bg-white p-5 text-black shadow-sm sm:px-10 sm:py-12 print:rounded-none print:border-0 print:p-0 print:shadow-none"
             >
-              <div className="text-right text-xs font-medium text-slate-900">
+              <div className="invoice-pdf-date text-right text-xs font-normal text-black sm:text-[15px]">
                 {formatJapaneseDate(issueDate)}
               </div>
 
-              <h2 className="mt-4 text-center text-xl font-black tracking-[0.15em] text-slate-900">
+              <h2 className="invoice-pdf-title mt-5 text-center text-xl font-bold tracking-[0.04em] text-black sm:mt-8 sm:text-[28px]">
                 請求書
               </h2>
 
-              <div className="invoice-pdf-header-row mt-6 flex flex-col justify-between gap-6 sm:flex-row print:flex-row">
+              <div className="invoice-pdf-header-row mt-6 flex flex-col justify-between gap-6 sm:mt-11 sm:flex-row print:flex-row">
                 <div className="flex-1">
-                  <div className="inline-block min-w-[210px] border-b border-slate-900 pb-1 text-base font-medium">
+                  <div className="invoice-pdf-recipient inline-block min-w-[210px] border-b border-black pb-0.5 text-base font-normal text-black sm:min-w-[270px] sm:text-[20px]">
                     {recipient ? formatRecipientLine(recipient) : '（宛名未選択）'}
                   </div>
-                  <div className="mt-4 space-y-2 text-xs text-slate-900">
+                  <div className="invoice-pdf-subject mt-4 space-y-2.5 text-xs text-black sm:mt-7 sm:space-y-3.5 sm:text-[15px]">
                     {subject.trim() && <div>件名：{subject.trim()}</div>}
                     <div>下記のとおりご請求申しあげます。</div>
                   </div>
-                  <div className="mt-5 flex max-w-[260px] items-baseline justify-between border-b border-slate-900 pb-1">
-                    <span className="text-sm font-medium">ご請求金額</span>
-                    <span className="text-base font-medium tabular-nums">
+                  <div className="invoice-pdf-total-box mt-5 flex max-w-[260px] items-baseline justify-between border-b border-black pb-0.5 sm:mt-8 sm:max-w-[330px]">
+                    <span className="text-sm font-normal sm:text-[18px]">ご請求金額</span>
+                    <span className="text-sm font-normal tabular-nums sm:text-[18px]">
                       {formatYen(total)}
                     </span>
                   </div>
                 </div>
 
-                <div className="invoice-pdf-sender w-full pt-4 text-xs leading-relaxed text-slate-900 sm:w-56 sm:pt-8 print:w-56 print:pt-8">
-                  <div className="text-sm font-medium">
+                <div className="invoice-pdf-sender w-full pt-4 text-xs leading-[1.5] text-black sm:w-[270px] sm:pt-10 sm:text-[15px] print:w-[270px] print:pt-10">
+                  <div className="invoice-pdf-sender-name mb-1 text-sm font-normal sm:mb-2 sm:text-[17px]">
                     {sender?.name || '（請求元未選択）'}
                   </div>
                   {sender?.postalCode && <div>〒{sender.postalCode}</div>}
                   {sender?.address && (
                     <div className="whitespace-pre-line">{sender.address}</div>
                   )}
-                  {sender?.tel && <div className="mt-1">TEL: {sender.tel}</div>}
+                  {sender?.tel && (
+                    <div className="invoice-pdf-sender-tel mt-1.5 sm:mt-2.5">
+                      TEL: {sender.tel}
+                    </div>
+                  )}
                   {sender?.email && <div>mail:{sender.email}</div>}
                 </div>
               </div>
 
-              <table className="mt-4 w-full border-collapse text-xs text-slate-900">
+              <table className="invoice-pdf-table mt-4 w-full border-collapse text-xs text-black sm:mt-5 sm:text-[15px]">
                 <thead>
-                  <tr>
-                    <th className="border border-slate-900 px-2 py-1.5 text-center font-medium">
+                  <tr className="h-7 sm:h-9">
+                    <th className="border border-black px-2.5 py-1 text-center font-normal">
                       品名
                     </th>
-                    <th className="w-14 border border-slate-900 px-2 py-1.5 text-center font-medium">
+                    <th className="invoice-pdf-col-qty w-14 border border-black px-2.5 py-1 text-center font-normal sm:w-20">
                       数量
                     </th>
-                    <th className="w-24 border border-slate-900 px-2 py-1.5 text-center font-medium">
+                    <th className="invoice-pdf-col-price w-20 border border-black px-2.5 py-1 text-center font-normal sm:w-28">
                       単価
                     </th>
-                    <th className="w-24 border border-slate-900 px-2 py-1.5 text-center font-medium">
+                    <th className="invoice-pdf-col-amount w-20 border border-black px-2.5 py-1 text-center font-normal sm:w-28">
                       金額
                     </th>
                   </tr>
                 </thead>
                 <tbody>
-                  {Array.from({ length: Math.max(9, lines.length) }).map((_, idx) => {
+                  {Array.from({ length: Math.max(10, lines.length) }).map((_, idx) => {
                     const line = lines[idx];
                     const hasContent = Boolean(
                       line && (line.name.trim() || line.amount > 0 || line.unitPrice > 0)
                     );
                     return (
-                      <tr key={line?.id || `empty-${idx}`} className="h-7">
-                        <td className="border border-slate-900 px-2 py-1">
+                      <tr key={line?.id || `empty-${idx}`} className="h-7 sm:h-9">
+                        <td className="border border-black px-2.5 py-1">
                           {hasContent ? line.name : ''}
                         </td>
-                        <td className="border border-slate-900 px-2 py-1 text-right tabular-nums">
+                        <td className="border border-black px-2.5 py-1 text-right tabular-nums">
                           {hasContent ? line.unit : ''}
                         </td>
-                        <td className="border border-slate-900 px-2 py-1 text-right tabular-nums">
+                        <td className="border border-black px-2.5 py-1 text-right tabular-nums">
                           {hasContent
                             ? Math.round(line.unitPrice).toLocaleString('ja-JP')
                             : ''}
                         </td>
-                        <td className="border border-slate-900 px-2 py-1 text-right tabular-nums">
+                        <td className="border border-black px-2.5 py-1 text-right tabular-nums">
                           {hasContent
                             ? Math.round(line.amount).toLocaleString('ja-JP')
                             : ''}
@@ -715,28 +732,28 @@ export function InvoiceView({
                       </tr>
                     );
                   })}
-                  <tr className="h-7">
+                  <tr className="h-7 sm:h-9">
                     <td colSpan={2} className="border-0" />
-                    <td className="border border-slate-900 px-2 py-1 text-left">
+                    <td className="border border-black px-2.5 py-1 text-left">
                       小計
                     </td>
-                    <td className="border border-slate-900 px-2 py-1 text-right tabular-nums">
+                    <td className="border border-black px-2.5 py-1 text-right tabular-nums">
                       {Math.round(subtotal).toLocaleString('ja-JP')}
                     </td>
                   </tr>
-                  <tr className="h-7">
+                  <tr className="h-7 sm:h-9">
                     <td colSpan={2} className="border-0" />
-                    <td className="border border-slate-900 px-2 py-1 text-left">
+                    <td className="border border-black px-2.5 py-1 text-left">
                       合計
                     </td>
-                    <td className="border border-slate-900 px-2 py-1 text-right tabular-nums">
+                    <td className="border border-black px-2.5 py-1 text-right tabular-nums">
                       {Math.round(total).toLocaleString('ja-JP')}
                     </td>
                   </tr>
                 </tbody>
               </table>
 
-              <div className="mt-4 space-y-2 text-xs leading-relaxed text-slate-900">
+              <div className="invoice-pdf-bank mt-4 space-y-2 text-xs leading-[1.55] text-black sm:mt-6 sm:space-y-2.5 sm:text-[15px]">
                 <div>【お振込先】</div>
                 <div>
                   <div>
@@ -750,7 +767,7 @@ export function InvoiceView({
               </div>
 
               {remarks.trim() && (
-                <div className="mt-4 space-y-1 text-xs leading-relaxed text-slate-900">
+                <div className="invoice-pdf-remarks mt-4 space-y-1 text-xs leading-[1.55] text-black sm:mt-5 sm:space-y-1.5 sm:text-[15px]">
                   <div>【備考】</div>
                   <div className="whitespace-pre-wrap">{remarks.trim()}</div>
                 </div>
@@ -1167,11 +1184,12 @@ export function InvoiceView({
               </label>
               <input
                 type="number"
+                inputMode="numeric"
                 min="0"
                 step="1"
                 value={prUnitPrice}
                 onChange={(e) => setPrUnitPrice(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-right text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-right text-sm font-bold text-slate-900 outline-none focus:border-slate-900 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               />
             </div>
           </div>

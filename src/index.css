@@ -322,16 +322,103 @@
   font-weight: 700;
 }
 
-/* 請求書直接PDF生成用レイアウト（スマホ幅でもA4横並びを維持） */
+/* 請求書直接PDF生成用レイアウト（スマホ幅でもA4比率・文字サイズ・行間を維持） */
+.invoice-pdf-capture .invoice-pdf-date {
+  font-size: 15px !important;
+  line-height: 1.2 !important;
+}
+
+.invoice-pdf-capture .invoice-pdf-title {
+  margin-top: 30px !important;
+  font-size: 28px !important;
+  letter-spacing: 0.04em !important;
+  font-weight: 700 !important;
+}
+
 .invoice-pdf-capture .invoice-pdf-header-row {
   display: flex !important;
   flex-direction: row !important;
   justify-content: space-between !important;
   gap: 1.5rem !important;
+  margin-top: 44px !important;
+}
+
+.invoice-pdf-capture .invoice-pdf-recipient {
+  min-width: 270px !important;
+  padding-bottom: 3px !important;
+  font-size: 20px !important;
+}
+
+.invoice-pdf-capture .invoice-pdf-subject {
+  margin-top: 28px !important;
+  font-size: 15px !important;
+}
+
+.invoice-pdf-capture .invoice-pdf-subject > div + div {
+  margin-top: 14px !important;
+}
+
+.invoice-pdf-capture .invoice-pdf-total-box {
+  margin-top: 32px !important;
+  max-width: 330px !important;
+  padding-bottom: 3px !important;
+}
+
+.invoice-pdf-capture .invoice-pdf-total-box span {
+  font-size: 18px !important;
 }
 
 .invoice-pdf-capture .invoice-pdf-sender {
-  width: 14rem !important;
-  padding-top: 2rem !important;
+  width: 270px !important;
+  padding-top: 40px !important;
+  font-size: 15px !important;
+  line-height: 1.5 !important;
 }
 
+.invoice-pdf-capture .invoice-pdf-sender-name {
+  margin-bottom: 8px !important;
+  font-size: 17px !important;
+}
+
+.invoice-pdf-capture .invoice-pdf-sender-tel {
+  margin-top: 10px !important;
+}
+
+.invoice-pdf-capture .invoice-pdf-table {
+  margin-top: 18px !important;
+  font-size: 15px !important;
+}
+
+.invoice-pdf-capture .invoice-pdf-table th,
+.invoice-pdf-capture .invoice-pdf-table td {
+  padding: 5px 10px !important;
+}
+
+.invoice-pdf-capture .invoice-pdf-table tr {
+  height: 36px !important;
+}
+
+.invoice-pdf-capture .invoice-pdf-col-qty {
+  width: 82px !important;
+}
+
+.invoice-pdf-capture .invoice-pdf-col-price,
+.invoice-pdf-capture .invoice-pdf-col-amount {
+  width: 112px !important;
+}
+
+.invoice-pdf-capture .invoice-pdf-bank {
+  margin-top: 24px !important;
+  font-size: 15px !important;
+  line-height: 1.55 !important;
+}
+
+.invoice-pdf-capture .invoice-pdf-bank > div + div {
+  margin-top: 10px !important;
+}
+
+.invoice-pdf-capture .invoice-pdf-remarks {
+  margin-top: 20px !important;
+  font-size: 15px !important;
+  line-height: 1.55 !important;
+}

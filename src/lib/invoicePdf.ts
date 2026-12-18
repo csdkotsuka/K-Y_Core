@@ -21,7 +21,7 @@ export async function generateInvoicePdfBlob(
   clone.removeAttribute('id');
   clone.classList.add('invoice-pdf-capture');
   clone.style.cssText =
-    'width:794px; min-height:auto; background:#ffffff; color:#0f172a; padding:42px 46px; border:none; border-radius:0; box-shadow:none; box-sizing:border-box;';
+    'width:794px; min-height:auto; background:#ffffff; color:#000000; padding:0; border:none; border-radius:0; box-shadow:none; box-sizing:border-box;';
 
   host.appendChild(clone);
   document.body.appendChild(host);
@@ -55,8 +55,8 @@ export async function generateInvoicePdfBlob(
 
     const pageWidth = pdf.internal.pageSize.getWidth(); // 210mm
     const pageHeight = pdf.internal.pageSize.getHeight(); // 297mm
-    const marginX = 24; // mm（請求書コンテンツの横幅を狭めて左右にゆとりを持たせる）
-    const marginY = 14; // mm
+    const marginX = 16; // mm（参照PDFの左右余白に合わせたA4余白）
+    const marginY = 24; // mm（参照PDFの上部余白に合わせたA4余白）
     const maxW = pageWidth - marginX * 2;
     const maxH = pageHeight - marginY * 2;
 
