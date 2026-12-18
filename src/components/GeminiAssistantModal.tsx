@@ -79,7 +79,7 @@ function getSpeechRecognitionCtor(): SpeechRecognitionConstructorLike | null {
 }
 
 /**
- * Google Gemini 公式シルエット風の4点星アイコン（先端丸み＋4色グラデーション対応）
+ * 添付画像準拠の Google Gemini 4色アイコン（上:赤・左:黄・下:緑・右/中央:青）
  */
 export function GeminiSparkleIcon({
   className = 'h-6 w-6',
@@ -89,13 +89,14 @@ export function GeminiSparkleIcon({
   variant?: 'color' | 'mono';
 }) {
   const uid = useId().replace(/:/g, '');
-  const baseGradId = `gemini-base-${uid}`;
-  const warmGradId = `gemini-warm-${uid}`;
+  const blueGradId = `gemini-blue-${uid}`;
+  const redGradId = `gemini-red-${uid}`;
+  const yellowGradId = `gemini-yellow-${uid}`;
   const greenGradId = `gemini-green-${uid}`;
 
-  // 公式Geminiに近い、内側が深く先端にほんのり丸みのある4点星パス
+  // くびれが深く先端が細く丸い Gemini スパークルシルエット
   const starPath =
-    'M12 1.2C12.55 1.2 13.02 1.58 13.18 2.12C14.32 6.08 17.92 9.68 21.88 10.82C22.42 10.98 22.8 11.45 22.8 12C22.8 12.55 22.42 13.02 21.88 13.18C17.92 14.32 14.32 17.92 13.18 21.88C13.02 22.42 12.55 22.8 12 22.8C11.45 22.8 10.98 22.42 10.82 21.88C9.68 17.92 6.08 14.32 2.12 13.18C1.58 13.02 1.2 12.55 1.2 12C1.2 11.45 1.58 10.98 2.12 10.82C6.08 9.68 9.68 6.08 10.82 2.12C10.98 1.58 11.45 1.2 12 1.2Z';
+    'M12 1.4C12.38 1.4 12.68 1.66 12.82 2.08C14.15 6.85 17.15 9.85 21.92 11.18C22.34 11.32 22.6 11.62 22.6 12C22.6 12.38 22.34 12.68 21.92 12.82C17.15 14.15 14.15 17.15 12.82 21.92C12.68 22.34 12.38 22.6 12 22.6C11.62 22.6 11.32 22.34 11.18 21.92C9.85 17.15 6.85 14.15 2.08 12.82C1.66 12.68 1.4 12.38 1.4 12C1.4 11.62 1.66 11.32 2.08 11.18C6.85 9.85 9.85 6.85 11.18 2.08C11.32 1.66 11.62 1.4 12 1.4Z';
 
   if (variant === 'mono') {
     return (
@@ -106,26 +107,36 @@ export function GeminiSparkleIcon({
   }
 
   return (
-    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`${className} drop-shadow-[0_1px_1.5px_rgba(15,23,42,0.14)]`}
+      aria-hidden="true"
+    >
       <defs>
-        <linearGradient id={baseGradId} x1="15%" y1="10%" x2="85%" y2="90%">
-          <stop offset="0%" stopColor="#4285F4" />
-          <stop offset="52%" stopColor="#9B72CB" />
-          <stop offset="100%" stopColor="#EA4335" />
+        <linearGradient id={blueGradId} x1="25%" y1="25%" x2="95%" y2="55%">
+          <stop offset="0%" stopColor="#1D88FF" />
+          <stop offset="100%" stopColor="#0D6EFD" />
         </linearGradient>
-        <radialGradient id={warmGradId} cx="18%" cy="82%" r="62%">
-          <stop offset="0%" stopColor="#FBBC05" stopOpacity="1" />
-          <stop offset="55%" stopColor="#FBBC05" stopOpacity="0.45" />
-          <stop offset="100%" stopColor="#FBBC05" stopOpacity="0" />
+        <radialGradient id={redGradId} cx="50%" cy="10%" r="48%">
+          <stop offset="0%" stopColor="#FF3B30" stopOpacity="1" />
+          <stop offset="48%" stopColor="#FF4F45" stopOpacity="0.82" />
+          <stop offset="100%" stopColor="#FF3B30" stopOpacity="0" />
         </radialGradient>
-        <radialGradient id={greenGradId} cx="82%" cy="82%" r="55%">
-          <stop offset="0%" stopColor="#34A853" stopOpacity="0.95" />
-          <stop offset="55%" stopColor="#34A853" stopOpacity="0.35" />
-          <stop offset="100%" stopColor="#34A853" stopOpacity="0" />
+        <radialGradient id={yellowGradId} cx="10%" cy="50%" r="48%">
+          <stop offset="0%" stopColor="#FFD000" stopOpacity="1" />
+          <stop offset="52%" stopColor="#FFC107" stopOpacity="0.88" />
+          <stop offset="100%" stopColor="#FFD000" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={greenGradId} cx="50%" cy="90%" r="48%">
+          <stop offset="0%" stopColor="#18B858" stopOpacity="1" />
+          <stop offset="48%" stopColor="#28C76F" stopOpacity="0.85" />
+          <stop offset="100%" stopColor="#18B858" stopOpacity="0" />
         </radialGradient>
       </defs>
-      <path d={starPath} fill={`url(#${baseGradId})`} />
-      <path d={starPath} fill={`url(#${warmGradId})`} />
+      <path d={starPath} fill={`url(#${blueGradId})`} />
+      <path d={starPath} fill={`url(#${redGradId})`} />
+      <path d={starPath} fill={`url(#${yellowGradId})`} />
       <path d={starPath} fill={`url(#${greenGradId})`} />
     </svg>
   );
