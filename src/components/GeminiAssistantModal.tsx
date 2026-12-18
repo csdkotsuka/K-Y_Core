@@ -202,6 +202,14 @@ export function GeminiAssistantModal({
   const [executingTask, setExecutingTask] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionInstanceLike | null>(null);
   const transcriptRef = useRef('');
+  const silenceTimerRef = useRef<number | null>(null);
+
+  const clearSilenceTimer = () => {
+    if (silenceTimerRef.current !== null) {
+      window.clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
+    }
+  };
 
   // カメラ・写真・動画分析 State
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -224,6 +232,7 @@ export function GeminiAssistantModal({
   // 開くたびにデフォルト状態（音声タスク指示）にリセット
   useEffect(() => {
     if (!open) {
+      clearSilenceTimer();
       recognitionRef.current?.abort();
       recognitionRef.current = null;
       setListening(false);
@@ -281,6 +290,7 @@ export function GeminiAssistantModal({
 
   const handleToggleListening = () => {
     if (listening) {
+      clearSilenceTimer();
       recognitionRef.current?.stop();
       setListening(false);
       return;
@@ -304,8 +314,15 @@ export function GeminiAssistantModal({
     const recognition = new Ctor();
     recognition.lang = 'ja-JP';
     recognition.interimResults = true;
-    recognition.continuous = false;
+    recognition.continuous = true;
     recognition.maxAlternatives = 1;
+
+    const resetSilenceTimer = () => {
+      clearSilenceTimer();
+      silenceTimerRef.current = window.setTimeout(() => {
+        recognitionRef.current?.stop();
+      }, 3000);
+    };
 
     recognition.onstart = () => {
       setListening(true);
@@ -318,9 +335,13 @@ export function GeminiAssistantModal({
       }
       transcriptRef.current = combined;
       setTranscript(combined);
+      if (combined.trim()) {
+        resetSilenceTimer();
+      }
     };
 
     recognition.onerror = (event) => {
+      clearSilenceTimer();
       setListening(false);
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
         setVoiceError(
@@ -334,6 +355,7 @@ export function GeminiAssistantModal({
     };
 
     recognition.onend = () => {
+      clearSilenceTimer();
       setListening(false);
       const finalText = transcriptRef.current.trim();
       if (finalText) {
@@ -345,6 +367,7 @@ export function GeminiAssistantModal({
     try {
       recognition.start();
     } catch {
+      clearSilenceTimer();
       setListening(false);
       setVoiceError('音声認識を開始できませんでした。');
     }
@@ -540,13 +563,10 @@ export function GeminiAssistantModal({
 
               <p className="mt-3 text-base font-extrabold text-slate-900">
                 {listening
-                  ? '聞き取り中… 話し終わったらタップ'
+                  ? '聞き取り中…（3秒無音で送信 / タップで即送信）'
                   : interpreting
                     ? 'Gemini が内容を解析しています…'
                     : 'マイクをタップして話しかける'}
-              </p>
-              <p className="mt-1 text-xs font-semibold leading-relaxed text-slate-500">
-                例：「明日15時に歯医者」「牛乳を買うをToDo」「ランチ1500円」「温泉に行きたい」
               </p>
 
               {!speechSupported && (
@@ -740,43 +760,33 @@ export function GeminiAssistantModal({
             {/* モード選択（要約 / 深掘り解説） */}
             <div className="space-y-1.5">
               <div className="text-xs font-extrabold text-slate-500">
-                分析モード（静かな場所でも画面タップ＆文字で確認できます）
+                分析モード
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => setMediaMode('summary')}
-                  className={`flex flex-col items-start rounded-2xl border p-3 text-left transition active:scale-[0.98] ${
+                  className={`flex items-center justify-center gap-2 rounded-2xl border p-3.5 text-sm font-extrabold transition active:scale-[0.98] ${
                     mediaMode === 'summary'
                       ? 'border-indigo-500 bg-indigo-50/90 text-indigo-950 shadow-xs'
                       : 'border-white/80 bg-white/75 text-slate-700'
                   }`}
                 >
-                  <div className="flex items-center gap-1.5 text-sm font-extrabold">
-                    <Sparkles className="h-4 w-4 text-indigo-600" />
-                    <span>要約</span>
-                  </div>
-                  <span className="mt-0.5 text-[11px] font-semibold text-slate-500">
-                    要点だけを簡潔にまとめる
-                  </span>
+                  <Sparkles className="h-4 w-4 text-indigo-600" />
+                  <span>要約</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setMediaMode('deep_dive')}
-                  className={`flex flex-col items-start rounded-2xl border p-3 text-left transition active:scale-[0.98] ${
+                  className={`flex items-center justify-center gap-2 rounded-2xl border p-3.5 text-sm font-extrabold transition active:scale-[0.98] ${
                     mediaMode === 'deep_dive'
                       ? 'border-violet-500 bg-violet-50/90 text-violet-950 shadow-xs'
                       : 'border-white/80 bg-white/75 text-slate-700'
                   }`}
                 >
-                  <div className="flex items-center gap-1.5 text-sm font-extrabold">
-                    <BookOpen className="h-4 w-4 text-violet-600" />
-                    <span>深掘り解説</span>
-                  </div>
-                  <span className="mt-0.5 text-[11px] font-semibold text-slate-500">
-                    背景や展示物の詳細まで解説
-                  </span>
+                  <BookOpen className="h-4 w-4 text-violet-600" />
+                  <span>深掘り解説</span>
                 </button>
               </div>
             </div>
