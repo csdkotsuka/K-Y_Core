@@ -1412,24 +1412,6 @@ export function App() {
     await handleSaveRecord(txRecord);
   };
 
-  const handleGeminiSaveToAlbum = async (file: File, caption: string) => {
-    const today = new Intl.DateTimeFormat('sv-SE', {
-      timeZone: 'Asia/Tokyo',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(new Date());
-    await handleUploadPhotos({
-      files: [file],
-      takenDate: today,
-      caption,
-    });
-  };
-
-  const handleGeminiShareToMessage = async (text: string, file: File) => {
-    await handleSendMessage(text, file);
-  };
-
   const handleSaveLiveHistory = async (session: GeminiLiveHistorySession) => {
     if (isFirebaseConfigured) {
       await saveGeminiLiveHistorySession(session);
@@ -2318,8 +2300,6 @@ export function App() {
         currentRole={avatarRole}
         settings={settings}
         onExecuteTask={handleExecuteGeminiTask}
-        onSaveToAlbum={handleGeminiSaveToAlbum}
-        onShareToMessage={handleGeminiShareToMessage}
         onSaveLiveHistory={handleSaveLiveHistory}
       />
 

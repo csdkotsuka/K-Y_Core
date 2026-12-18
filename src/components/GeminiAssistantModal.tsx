@@ -1,18 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  BookOpen,
   Calendar,
-  Camera,
   Check,
   CheckSquare,
   Edit3,
   Heart,
-  ImagePlus,
-  Images,
   Loader2,
   Maximize2,
-  MessageCircle,
   Mic,
   MicOff,
   Minimize2,
@@ -20,17 +15,12 @@ import {
   PhoneOff,
   Radio,
   RotateCcw,
-  Send,
   Wallet,
-  X,
 } from 'lucide-react';
 import { FloatingModal } from './FloatingModal';
 import {
-  analyzeMediaWithGemini,
   interpretVoiceTask,
   type GeminiCalendarDraft,
-  type GeminiMediaAnalysisResult,
-  type GeminiMediaMode,
   type GeminiTaskDraft,
   type GeminiTodoDraft,
   type GeminiTransactionDraft,
@@ -108,7 +98,6 @@ export function GeminiSparkleIcon({
   const yellowGradId = `gemini-yellow-${uid}`;
   const greenGradId = `gemini-green-${uid}`;
 
-  // くびれが深く先端が細く丸い Gemini スパークルシルエット
   const starPath =
     'M12 1.4C12.38 1.4 12.68 1.66 12.82 2.08C14.15 6.85 17.15 9.85 21.92 11.18C22.34 11.32 22.6 11.62 22.6 12C22.6 12.38 22.34 12.68 21.92 12.82C17.15 14.15 14.15 17.15 12.82 21.92C12.68 22.34 12.38 22.6 12 22.6C11.62 22.6 11.32 22.34 11.18 21.92C9.85 17.15 6.85 14.15 2.08 12.82C1.66 12.68 1.4 12.38 1.4 12C1.4 11.62 1.66 11.32 2.08 11.18C6.85 9.85 9.85 6.85 11.18 2.08C11.32 1.66 11.62 1.4 12 1.4Z';
 
@@ -156,8 +145,7 @@ export function GeminiSparkleIcon({
   );
 }
 
-type AssistantTab = 'voice' | 'media';
-type MediaSubMode = 'capture' | 'live';
+type AssistantTab = 'voice' | 'live';
 
 interface GeminiAssistantModalProps {
   open: boolean;
@@ -165,8 +153,6 @@ interface GeminiAssistantModalProps {
   currentRole: 'kazuhiro' | 'yu';
   settings: AccountingSettings;
   onExecuteTask: (draft: GeminiTaskDraft) => Promise<void>;
-  onSaveToAlbum: (file: File, caption: string) => Promise<void>;
-  onShareToMessage: (text: string, file: File) => Promise<void>;
   onSaveLiveHistory?: (session: GeminiLiveHistorySession) => Promise<void>;
 }
 
@@ -202,14 +188,11 @@ export function GeminiAssistantModal({
   currentRole,
   settings,
   onExecuteTask,
-  onSaveToAlbum,
-  onShareToMessage,
   onSaveLiveHistory,
 }: GeminiAssistantModalProps) {
   const [activeTab, setActiveTab] = useState<AssistantTab>('voice');
-  const [mediaSubMode, setMediaSubMode] = useState<MediaSubMode>('capture');
 
-  // 音声タスク指示 State
+  // 音声タスク（声で登録）State
   const [listening, setListening] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [interpreting, setInterpreting] = useState(false);
@@ -229,22 +212,7 @@ export function GeminiAssistantModal({
     }
   };
 
-  // カメラ・写真・動画分析 State
-  const cameraInputRef = useRef<HTMLInputElement>(null);
-  const mediaInputRef = useRef<HTMLInputElement>(null);
-  const [mediaFile, setMediaFile] = useState<File | null>(null);
-  const [mediaPreviewUrl, setMediaPreviewUrl] = useState<string | null>(null);
-  const [customQuestion, setCustomQuestion] = useState('');
-  const [analyzingMedia, setAnalyzingMedia] = useState(false);
-  const [mediaError, setMediaError] = useState<string | null>(null);
-  const [analysisResult, setAnalysisResult] = useState<GeminiMediaAnalysisResult | null>(
-    null
-  );
-  const [savingAlbum, setSavingAlbum] = useState(false);
-  const [sharingMessage, setSharingMessage] = useState(false);
-  const [mediaActionDone, setMediaActionDone] = useState<string | null>(null);
-
-  // Live 会話 State
+  // Live 分析（ライブ解説）State
   const liveVideoRef = useRef<HTMLVideoElement>(null);
   const fullscreenVideoRef = useRef<HTMLVideoElement>(null);
   const liveStreamRef = useRef<MediaStream | null>(null);
@@ -264,15 +232,14 @@ export function GeminiAssistantModal({
   const liveCallActive = liveState === 'connecting' || liveState === 'connected';
 
   const appendLiveTurn = (role: 'user' | 'gemini', chunk: string) => {
-    const clean = chunk;
-    if (!clean) return;
+    if (!chunk) return;
     const prev = liveTurnsRef.current;
     const last = prev[prev.length - 1];
     let next: GeminiLiveTurn[];
     if (last && last.role === role) {
       next = [
         ...prev.slice(0, -1),
-        { ...last, text: `${last.text}${clean}` },
+        { ...last, text: `${last.text}${chunk}` },
       ];
     } else {
       next = [
@@ -280,7 +247,7 @@ export function GeminiAssistantModal({
         {
           id: crypto.randomUUID(),
           role,
-          text: clean,
+          text: chunk,
           createdAt: Date.now(),
         },
       ];
@@ -437,7 +404,7 @@ export function GeminiAssistantModal({
     }
   }, [liveFullscreen, liveCameraOn]);
 
-  // 開くたびにデフォルト状態（音声タスク指示）にリセット
+  // 開くたびにデフォルト状態（声で登録）にリセット
   useEffect(() => {
     if (!open) {
       clearSilenceTimer();
@@ -449,31 +416,19 @@ export function GeminiAssistantModal({
       return;
     }
     setActiveTab('voice');
-    setMediaSubMode('capture');
     setVoiceError(null);
     setVoiceNotice(null);
     setDraft(null);
     setEditingDraft(false);
-    setMediaError(null);
-    setMediaActionDone(null);
     setLiveNotice(null);
     liveTurnsRef.current = [];
     setLiveTurns([]);
   }, [open]);
 
-  // プレビューObjectURLのクリーンアップ
-  useEffect(() => {
-    return () => {
-      if (mediaPreviewUrl) {
-        URL.revokeObjectURL(mediaPreviewUrl);
-      }
-    };
-  }, [mediaPreviewUrl]);
-
   const runInterpret = async (textToParse: string) => {
     const clean = textToParse.trim();
     if (!clean) {
-      setVoiceError('音声またはテキストで指示を入力してください。');
+      setVoiceError('音声が聞き取れませんでした。もう一度お試しください。');
       return;
     }
     setVoiceError(null);
@@ -512,9 +467,7 @@ export function GeminiAssistantModal({
 
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) {
-      setVoiceError(
-        'このブラウザは音声認識に対応していません。下のテキスト欄から入力してください。'
-      );
+      setVoiceError('このブラウザは音声認識に対応していません。');
       return;
     }
 
@@ -558,9 +511,7 @@ export function GeminiAssistantModal({
       clearSilenceTimer();
       setListening(false);
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-        setVoiceError(
-          'マイクの使用が許可されていません。ブラウザの設定を確認するか、テキストで入力してください。'
-        );
+        setVoiceError('マイクの使用が許可されていません。設定をご確認ください。');
       } else if (event.error === 'no-speech') {
         setVoiceError('音声が聞き取れませんでした。もう一度お試しください。');
       } else if (event.error !== 'aborted') {
@@ -627,94 +578,6 @@ export function GeminiAssistantModal({
     setVoiceError(null);
   };
 
-  const handleMediaSelected = (file: File | undefined) => {
-    if (!file) return;
-    if (mediaPreviewUrl) {
-      URL.revokeObjectURL(mediaPreviewUrl);
-    }
-    setMediaFile(file);
-    setMediaPreviewUrl(URL.createObjectURL(file));
-    setAnalysisResult(null);
-    setMediaError(null);
-    setMediaActionDone(null);
-  };
-
-  const handleResetMedia = () => {
-    if (mediaPreviewUrl) {
-      URL.revokeObjectURL(mediaPreviewUrl);
-    }
-    setMediaFile(null);
-    setMediaPreviewUrl(null);
-    setAnalysisResult(null);
-    setMediaError(null);
-    setMediaActionDone(null);
-    setCustomQuestion('');
-  };
-
-  const handleAnalyzeMedia = async (targetMode: GeminiMediaMode = 'summary') => {
-    if (!mediaFile) {
-      setMediaError('先にカメラで撮影するか、写真・動画を選んでください。');
-      return;
-    }
-    setAnalyzingMedia(true);
-    setMediaError(null);
-    setMediaActionDone(null);
-
-    try {
-      const result = await analyzeMediaWithGemini({
-        file: mediaFile,
-        mode: targetMode,
-        customQuestion,
-      });
-      setAnalysisResult(result);
-    } catch (err) {
-      setMediaError(
-        err instanceof Error ? err.message : 'AI分析に失敗しました。'
-      );
-    } finally {
-      setAnalyzingMedia(false);
-    }
-  };
-
-  const handleSaveAlbumClick = async () => {
-    if (!mediaFile || !analysisResult) return;
-    if (mediaFile.type.startsWith('video/')) {
-      setMediaError('アルバム保存は写真（画像）のみ対応しています。動画は「メッセージで共有」をご利用ください。');
-      return;
-    }
-    setSavingAlbum(true);
-    setMediaError(null);
-    try {
-      const caption = `【AI${analysisResult.mode === 'deep_dive' ? '深掘り解説' : '要約'}】${analysisResult.title}\n${analysisResult.analysis}`;
-      await onSaveToAlbum(mediaFile, caption.slice(0, 500));
-      setMediaActionDone('アルバムに保存しました！');
-    } catch (err) {
-      setMediaError(
-        err instanceof Error ? err.message : 'アルバムへの保存に失敗しました。'
-      );
-    } finally {
-      setSavingAlbum(false);
-    }
-  };
-
-  const handleShareMessageClick = async () => {
-    if (!mediaFile || !analysisResult) return;
-    setSharingMessage(true);
-    setMediaError(null);
-    try {
-      const modeLabel = analysisResult.mode === 'deep_dive' ? '深掘り解説' : '要約';
-      const text = `【Gemini ${modeLabel}】${analysisResult.title}\n\n${analysisResult.analysis}`;
-      await onShareToMessage(text, mediaFile);
-      setMediaActionDone('メッセージで共有しました！');
-    } catch (err) {
-      setMediaError(
-        err instanceof Error ? err.message : 'メッセージの送信に失敗しました。'
-      );
-    } finally {
-      setSharingMessage(false);
-    }
-  };
-
   const handleSwitchTab = (nextTab: AssistantTab) => {
     if (nextTab === activeTab) return;
     if (listening) {
@@ -722,23 +585,12 @@ export function GeminiAssistantModal({
       recognitionRef.current?.abort();
       setListening(false);
     }
-    if (nextTab !== 'media') {
+    if (nextTab !== 'live') {
       stopLiveSession();
       stopLiveCamera();
     }
     setActiveTab(nextTab);
   };
-
-  useEffect(() => {
-    if (!liveCameraOn) return;
-    const video = liveVideoRef.current;
-    const stream = liveStreamRef.current;
-    if (!video || !stream) return;
-    if (video.srcObject !== stream) {
-      video.srcObject = stream;
-    }
-    void video.play().catch(() => undefined);
-  }, [liveCameraOn]);
 
   const handleToggleLiveCall = async () => {
     if (liveCallActive) {
@@ -819,8 +671,6 @@ export function GeminiAssistantModal({
     }
   };
 
-  const isVideoFile = Boolean(mediaFile?.type.startsWith('video/'));
-
   return (
     <FloatingModal
       open={open}
@@ -829,7 +679,7 @@ export function GeminiAssistantModal({
       variant="sheet"
     >
       <div className="space-y-5">
-        {/* 機能切り替えタブ（音声タスク / カメラ分析） */}
+        {/* 機能切り替えタブ（声で登録 / ライブ解説） */}
         <div className="grid grid-cols-2 gap-2 rounded-2xl bg-slate-900/6 p-1.5">
           <button
             type="button"
@@ -841,27 +691,26 @@ export function GeminiAssistantModal({
             }`}
           >
             <Mic className="h-5 w-5 text-indigo-600" />
-            <span>音声タスク</span>
+            <span>声で登録</span>
           </button>
 
           <button
             type="button"
-            onClick={() => handleSwitchTab('media')}
+            onClick={() => handleSwitchTab('live')}
             className={`flex items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-extrabold transition active:scale-[0.98] ${
-              activeTab === 'media'
+              activeTab === 'live'
                 ? 'bg-white text-slate-900 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Camera className="h-5 w-5 text-violet-600" />
-            <span>カメラ分析</span>
+            <Radio className="h-5 w-5 text-emerald-600" />
+            <span>ライブ解説</span>
           </button>
         </div>
 
-        {/* ==================== 機能A：音声タスク指示 ==================== */}
+        {/* ==================== 機能A：声で登録 ==================== */}
         {activeTab === 'voice' && (
           <div className="space-y-4">
-            {/* マイク操作エリア */}
             <div className="flex flex-col items-center rounded-3xl border border-white/80 bg-white/75 p-5 text-center shadow-xs">
               <button
                 type="button"
@@ -891,40 +740,22 @@ export function GeminiAssistantModal({
 
               {!speechSupported && (
                 <p className="mt-2 rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800">
-                  音声認識非対応ブラウザのため、下のテキスト欄をご利用ください。
+                  このブラウザは音声認識に対応していません。
                 </p>
               )}
             </div>
 
-            {/* テキスト入力・修正＆送信欄 */}
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={transcript}
-                onChange={(e) => setTranscript(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-                    e.preventDefault();
-                    void runInterpret(transcript);
-                  }
-                }}
-                placeholder="認識結果の編集・テキスト入力もできます"
-                className="min-w-0 flex-1 rounded-2xl border border-slate-200/90 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none"
-              />
-              <button
-                type="button"
-                disabled={interpreting || !transcript.trim()}
-                onClick={() => void runInterpret(transcript)}
-                className="flex shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-slate-900 px-4 py-3 text-sm font-extrabold text-white shadow-sm transition active:scale-95 disabled:opacity-40"
-              >
-                {interpreting ? (
-                  <Loader2 className="h-5 w-5 animate-spin" />
-                ) : (
-                  <Send className="h-5 w-5" />
-                )}
-                <span>解析</span>
-              </button>
-            </div>
+            {/* 聞き取り内容の目視確認エリア（読み取り専用） */}
+            {transcript.trim() && (
+              <div className="rounded-2xl border border-white/80 bg-white/85 px-4 py-3 shadow-xs">
+                <div className="mb-1 text-[11px] font-extrabold text-slate-400">
+                  聞き取った内容
+                </div>
+                <div className="text-sm font-bold leading-relaxed text-slate-800">
+                  {transcript}
+                </div>
+              </div>
+            )}
 
             {voiceError && (
               <div className="rounded-2xl border border-rose-200 bg-rose-50/90 px-4 py-3 text-sm font-bold text-rose-700">
@@ -939,7 +770,7 @@ export function GeminiAssistantModal({
               </div>
             )}
 
-            {/* 確認カード（「登録」「修正」「取消」） */}
+            {/* 確認カード（「取消」「修正」「登録」） */}
             {draft && (
               <div className="space-y-4 rounded-3xl border border-indigo-200/80 bg-white/95 p-5 shadow-md">
                 {(() => {
@@ -1010,408 +841,185 @@ export function GeminiAssistantModal({
           </div>
         )}
 
-        {/* ==================== 機能B：カメラ・写真・動画で分析 ==================== */}
-        {activeTab === 'media' && (
+        {/* ==================== 機能B：ライブ解説（Gemini Live） ==================== */}
+        {activeTab === 'live' && (
           <div className="space-y-4">
-            {/* 非表示のファイル入力（カメラ撮影 / アルバム・動画選択） */}
-            <input
-              ref={cameraInputRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              className="hidden"
-              onChange={(e) => {
-                handleMediaSelected(e.target.files?.[0]);
-                e.target.value = '';
-              }}
-            />
-            <input
-              ref={mediaInputRef}
-              type="file"
-              accept="image/*,video/*"
-              className="hidden"
-              onChange={(e) => {
-                handleMediaSelected(e.target.files?.[0]);
-                e.target.value = '';
-              }}
-            />
+            <div className="relative flex min-h-[220px] flex-col items-center justify-center overflow-hidden rounded-3xl border border-white/80 bg-slate-900/90 text-white shadow-inner">
+              <video
+                ref={liveVideoRef}
+                autoPlay
+                playsInline
+                muted
+                className={`h-56 w-full object-cover ${liveCameraOn ? 'block' : 'hidden'}`}
+              />
+              {!liveCameraOn && (
+                <div className="flex flex-col items-center gap-3 p-6 text-center">
+                  <div
+                    className={`flex h-16 w-16 items-center justify-center rounded-full ${
+                      liveCallActive
+                        ? 'bg-emerald-500/20 text-emerald-300 ring-4 ring-emerald-400/30 animate-pulse'
+                        : 'bg-white/10 text-white/80'
+                    }`}
+                  >
+                    <Radio className="h-8 w-8" />
+                  </div>
+                  <div className="text-base font-extrabold">
+                    {liveState === 'connecting'
+                      ? 'Gemini Live に接続中…'
+                      : liveState === 'connected'
+                        ? '話しかけてください'
+                        : 'Gemini Live リアルタイム解説'}
+                  </div>
+                </div>
+              )}
 
-            {/* カメラ / メディア / Live 切り替えボタン */}
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  stopLiveSession();
-                  stopLiveCamera();
-                  setMediaSubMode('capture');
-                  cameraInputRef.current?.click();
-                }}
-                className={`flex items-center justify-center gap-1.5 rounded-2xl border px-3 py-3.5 text-sm font-extrabold shadow-xs transition active:scale-95 ${
-                  mediaSubMode === 'capture'
-                    ? 'border-white/90 bg-white/95 text-slate-900'
-                    : 'border-white/80 bg-white/75 text-slate-700'
-                }`}
-              >
-                <Camera className="h-4 w-4 shrink-0 text-violet-600" />
-                <span>カメラ</span>
-              </button>
+              {/* 左上ライブバッジ */}
+              <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-black/50 px-3 py-1 text-[11px] font-extrabold backdrop-blur-md">
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    liveState === 'connected'
+                      ? 'bg-emerald-400 animate-pulse'
+                      : liveState === 'connecting'
+                        ? 'bg-amber-400 animate-pulse'
+                        : 'bg-slate-400'
+                  }`}
+                />
+                <span>
+                  {liveState === 'connected'
+                    ? 'LIVE 会話中'
+                    : liveState === 'connecting'
+                      ? '接続中'
+                      : 'スタンバイ'}
+                </span>
+              </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  stopLiveSession();
-                  stopLiveCamera();
-                  setMediaSubMode('capture');
-                  mediaInputRef.current?.click();
-                }}
-                className={`flex items-center justify-center gap-1.5 rounded-2xl border px-3 py-3.5 text-sm font-extrabold shadow-xs transition active:scale-95 ${
-                  mediaSubMode === 'capture'
-                    ? 'border-white/90 bg-white/95 text-slate-900'
-                    : 'border-white/80 bg-white/75 text-slate-700'
-                }`}
-              >
-                <ImagePlus className="h-4 w-4 shrink-0 text-sky-600" />
-                <span>メディア</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setMediaSubMode('live')}
-                className={`flex items-center justify-center gap-1.5 rounded-2xl border px-3 py-3.5 text-sm font-extrabold shadow-xs transition active:scale-95 ${
-                  mediaSubMode === 'live'
-                    ? 'border-emerald-500 bg-emerald-50/90 text-emerald-950'
-                    : 'border-white/80 bg-white/75 text-slate-700'
-                }`}
-              >
-                <Radio className="h-4 w-4 shrink-0 text-emerald-600" />
-                <span>Live</span>
-              </button>
-            </div>
-
-            {mediaSubMode === 'capture' && (
-              <>
-
-            {/* 選択中メディアのプレビュー + リセットボタン */}
-            {mediaPreviewUrl && (
-              <div className="relative overflow-hidden rounded-3xl border border-white/80 bg-slate-900/5">
-                {isVideoFile ? (
-                  <video
-                    src={mediaPreviewUrl}
-                    controls
-                    playsInline
-                    className="max-h-60 w-full bg-black object-contain"
-                  />
-                ) : (
-                  <img
-                    src={mediaPreviewUrl}
-                    alt="分析対象プレビュー"
-                    className="max-h-60 w-full object-contain"
-                  />
-                )}
+              {/* 右上全画面ボタン（カメラON時） */}
+              {liveCameraOn && (
                 <button
                   type="button"
-                  onClick={handleResetMedia}
-                  aria-label="メディアを消してリセット"
-                  className="absolute right-2.5 top-2.5 flex items-center gap-1 rounded-full bg-slate-900/75 px-3 py-1.5 text-xs font-extrabold text-white shadow-md backdrop-blur-sm transition active:scale-95"
+                  onClick={() => setLiveFullscreen(true)}
+                  aria-label="カメラを全画面にする"
+                  className="absolute right-3 top-3 flex items-center gap-1 rounded-full bg-black/55 px-3 py-1.5 text-xs font-extrabold text-white backdrop-blur-md transition active:scale-95"
                 >
-                  <X className="h-3.5 w-3.5" />
-                  <span>消す</span>
+                  <Maximize2 className="h-3.5 w-3.5" />
+                  <span>全画面</span>
                 </button>
+              )}
+            </div>
+
+            {/* 縮小時の会話テキスト表示 */}
+            {!liveFullscreen && liveTurns.length > 0 && (
+              <div className="max-h-48 space-y-2 overflow-y-auto rounded-2xl border border-white/80 bg-white/85 p-3.5 text-xs shadow-xs">
+                {liveTurns.map((turn) => (
+                  <div
+                    key={turn.id}
+                    className={
+                      turn.role === 'user'
+                        ? 'font-semibold text-slate-600'
+                        : 'font-bold text-slate-900'
+                    }
+                  >
+                    <span
+                      className={`mr-1.5 font-extrabold ${
+                        turn.role === 'user' ? 'text-indigo-700' : 'text-emerald-700'
+                      }`}
+                    >
+                      {turn.role === 'user' ? 'あなた:' : 'Gemini:'}
+                    </span>
+                    {turn.text}
+                  </div>
+                ))}
               </div>
             )}
 
-            {/* 任意の追加質問 + 分析ボタン（まずは要約） */}
-            <div className="space-y-2.5">
-              <input
-                type="text"
-                value={customQuestion}
-                onChange={(e) => setCustomQuestion(e.target.value)}
-                placeholder="質問があれば入力（例：時代背景や見どころは？）"
-                className="w-full rounded-2xl border border-slate-200/90 bg-white/90 px-4 py-3 text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:border-violet-400 focus:outline-none"
-              />
+            {liveNotice && (
+              <div className="rounded-2xl border border-rose-200 bg-rose-50/90 px-4 py-3 text-xs font-bold leading-relaxed text-rose-700">
+                {liveNotice}
+              </div>
+            )}
 
+            {/* コントロールバー（開始/終了ボタンのみ：開始でマイク＆カメラ自動ON） */}
+            <div className="flex items-center justify-center pt-1">
               <button
                 type="button"
-                disabled={!mediaFile || analyzingMedia}
-                onClick={() => void handleAnalyzeMedia('summary')}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-3.5 text-base font-extrabold text-white shadow-md transition active:scale-[0.99] disabled:opacity-45"
+                disabled={liveState === 'connecting'}
+                onClick={() => void handleToggleLiveCall()}
+                aria-label={liveCallActive ? '通話を終了' : 'リアルタイム会話を開始'}
+                className={`flex h-14 w-44 items-center justify-center gap-2 rounded-full font-extrabold text-white shadow-lg transition active:scale-95 disabled:opacity-60 ${
+                  liveCallActive
+                    ? 'bg-rose-600'
+                    : 'bg-gradient-to-r from-emerald-500 to-teal-600'
+                }`}
               >
-                {analyzingMedia ? (
+                {liveState === 'connecting' ? (
                   <>
                     <Loader2 className="h-5 w-5 animate-spin" />
-                    <span>Gemini が分析しています…</span>
+                    <span className="text-sm">接続中</span>
+                  </>
+                ) : liveCallActive ? (
+                  <>
+                    <PhoneOff className="h-5 w-5" />
+                    <span className="text-sm">終了</span>
                   </>
                 ) : (
                   <>
-                    <GeminiSparkleIcon className="h-5 w-5" variant="mono" />
-                    <span>AIで分析する</span>
+                    <Phone className="h-5 w-5" />
+                    <span className="text-sm">開始</span>
                   </>
                 )}
               </button>
             </div>
 
-            {mediaError && (
-              <div className="rounded-2xl border border-rose-200 bg-rose-50/90 px-4 py-3 text-sm font-bold text-rose-700">
-                {mediaError}
-              </div>
-            )}
-
-            {mediaActionDone && (
-              <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/90 px-4 py-3 text-sm font-extrabold text-emerald-800">
-                <Check className="h-5 w-5 shrink-0" />
-                <span>{mediaActionDone}</span>
-              </div>
-            )}
-
-            {/* 分析結果表示 + さらに深掘り + アルバム保存 / メッセージ共有ボタン */}
-            {analysisResult && (
-              <div className="space-y-4 rounded-3xl border border-white/90 bg-white/95 p-5 shadow-md">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-lg font-black text-slate-900">
-                    {analysisResult.title}
-                  </h3>
-                  <span className="shrink-0 rounded-full bg-violet-500/12 px-2.5 py-1 text-[11px] font-extrabold text-violet-800">
-                    {analysisResult.mode === 'deep_dive' ? '深掘り解説' : '要約'}
-                  </span>
-                </div>
-
-                <div className="whitespace-pre-wrap text-[15px] font-medium leading-relaxed text-slate-800">
-                  {analysisResult.analysis}
-                </div>
-
-                {analysisResult.mode === 'summary' && (
-                  <button
-                    type="button"
-                    disabled={analyzingMedia}
-                    onClick={() => void handleAnalyzeMedia('deep_dive')}
-                    className="flex w-full items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-50/85 px-4 py-3 text-sm font-extrabold text-violet-900 transition active:scale-[0.98] disabled:opacity-50"
-                  >
-                    {analyzingMedia ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <BookOpen className="h-4 w-4 text-violet-600" />
-                    )}
-                    <span>さらに深掘り</span>
-                  </button>
-                )}
-
-                <div className="grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-3">
-                  <button
-                    type="button"
-                    disabled={savingAlbum || sharingMessage || isVideoFile}
-                    onClick={() => void handleSaveAlbumClick()}
-                    title={isVideoFile ? 'アルバムは写真のみ対応しています' : undefined}
-                    className="flex items-center justify-center gap-1.5 rounded-2xl bg-slate-900/8 px-3 py-3 text-sm font-extrabold text-slate-800 transition active:scale-95 disabled:opacity-45"
-                  >
-                    {savingAlbum ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Images className="h-4 w-4 text-sky-600" />
-                    )}
-                    <span>アルバムへ保存</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={savingAlbum || sharingMessage}
-                    onClick={() => void handleShareMessageClick()}
-                    className="flex items-center justify-center gap-1.5 rounded-2xl bg-slate-900 px-3 py-3 text-sm font-extrabold text-white shadow-sm transition active:scale-95 disabled:opacity-45"
-                  >
-                    {sharingMessage ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <MessageCircle className="h-4 w-4" />
-                    )}
-                    <span>メッセージで共有</span>
-                  </button>
-                </div>
-              </div>
-            )}
-              </>
-            )}
-
-            {/* Live 会話（リアルタイム音声・映像 UI） */}
-            {mediaSubMode === 'live' && (
-              <div className="space-y-4">
-                {/* ステータス・カメラプレビュー枠 */}
-                <div className="relative flex min-h-[220px] flex-col items-center justify-center overflow-hidden rounded-3xl border border-white/80 bg-slate-900/90 text-white shadow-inner">
+            {/* 全画面カメラオーバーレイ */}
+            {liveFullscreen &&
+              liveCameraOn &&
+              typeof document !== 'undefined' &&
+              createPortal(
+                <div className="fixed inset-0 z-[70] flex flex-col bg-black">
                   <video
-                    ref={liveVideoRef}
+                    ref={fullscreenVideoRef}
                     autoPlay
                     playsInline
                     muted
-                    className={`h-56 w-full object-cover ${liveCameraOn ? 'block' : 'hidden'}`}
+                    className="h-full w-full object-cover"
                   />
-                  {!liveCameraOn && (
-                    <div className="flex flex-col items-center gap-3 p-6 text-center">
-                      <div
-                        className={`flex h-16 w-16 items-center justify-center rounded-full ${
-                          liveCallActive
-                            ? 'bg-emerald-500/20 text-emerald-300 ring-4 ring-emerald-400/30 animate-pulse'
-                            : 'bg-white/10 text-white/80'
+
+                  <div className="absolute inset-x-0 top-0 flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))]">
+                    <div className="flex items-center gap-1.5 rounded-full bg-black/55 px-3.5 py-1.5 text-xs font-extrabold text-white backdrop-blur-md">
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          liveState === 'connected'
+                            ? 'bg-emerald-400 animate-pulse'
+                            : 'bg-amber-400 animate-pulse'
                         }`}
-                      >
-                        <Radio className="h-8 w-8" />
-                      </div>
-                      <div className="text-base font-extrabold">
-                        {liveState === 'connecting'
-                          ? 'Gemini Live に接続中…'
-                          : liveState === 'connected'
-                            ? '話しかけてください'
-                            : 'Gemini Live リアルタイム会話'}
-                      </div>
+                      />
+                      <span>{liveState === 'connected' ? 'LIVE 会話中' : '接続中'}</span>
                     </div>
-                  )}
 
-                  {/* 左上ライブバッジ */}
-                  <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-black/50 px-3 py-1 text-[11px] font-extrabold backdrop-blur-md">
-                    <span
-                      className={`h-2 w-2 rounded-full ${
-                        liveState === 'connected'
-                          ? 'bg-emerald-400 animate-pulse'
-                          : liveState === 'connecting'
-                            ? 'bg-amber-400 animate-pulse'
-                            : 'bg-slate-400'
-                      }`}
-                    />
-                    <span>
-                      {liveState === 'connected'
-                        ? 'LIVE 会話中'
-                        : liveState === 'connecting'
-                          ? '接続中'
-                          : 'スタンバイ'}
-                    </span>
-                  </div>
-
-                  {/* 右上全画面ボタン（カメラON時） */}
-                  {liveCameraOn && (
                     <button
                       type="button"
-                      onClick={() => setLiveFullscreen(true)}
-                      aria-label="カメラを全画面にする"
-                      className="absolute right-3 top-3 flex items-center gap-1 rounded-full bg-black/55 px-3 py-1.5 text-xs font-extrabold text-white backdrop-blur-md transition active:scale-95"
+                      onClick={() => setLiveFullscreen(false)}
+                      aria-label="カメラを縮小してテキストを表示"
+                      className="flex items-center gap-1.5 rounded-full bg-black/60 px-4 py-2 text-xs font-extrabold text-white backdrop-blur-md transition active:scale-95"
                     >
-                      <Maximize2 className="h-3.5 w-3.5" />
-                      <span>全画面</span>
+                      <Minimize2 className="h-4 w-4" />
+                      <span>縮小（テキスト）</span>
                     </button>
-                  )}
-                </div>
-
-                {/* 縮小時の会話テキスト表示 */}
-                {!liveFullscreen && liveTurns.length > 0 && (
-                  <div className="max-h-48 space-y-2 overflow-y-auto rounded-2xl border border-white/80 bg-white/85 p-3.5 text-xs shadow-xs">
-                    {liveTurns.map((turn) => (
-                      <div
-                        key={turn.id}
-                        className={
-                          turn.role === 'user'
-                            ? 'font-semibold text-slate-600'
-                            : 'font-bold text-slate-900'
-                        }
-                      >
-                        <span
-                          className={`mr-1.5 font-extrabold ${
-                            turn.role === 'user' ? 'text-indigo-700' : 'text-emerald-700'
-                          }`}
-                        >
-                          {turn.role === 'user' ? 'あなた:' : 'Gemini:'}
-                        </span>
-                        {turn.text}
-                      </div>
-                    ))}
                   </div>
-                )}
 
-                {liveNotice && (
-                  <div className="rounded-2xl border border-rose-200 bg-rose-50/90 px-4 py-3 text-xs font-bold leading-relaxed text-rose-700">
-                    {liveNotice}
+                  <div className="absolute inset-x-0 bottom-0 flex justify-center pb-[max(2rem,env(safe-area-inset-bottom))]">
+                    <button
+                      type="button"
+                      onClick={() => void handleToggleLiveCall()}
+                      className="flex h-14 w-44 items-center justify-center gap-2 rounded-full bg-rose-600 font-extrabold text-white shadow-xl transition active:scale-95"
+                    >
+                      <PhoneOff className="h-5 w-5" />
+                      <span className="text-sm">終了</span>
+                    </button>
                   </div>
-                )}
-
-                {/* コントロールバー（開始/終了ボタンのみ：開始でマイク＆カメラ自動ON） */}
-                <div className="flex items-center justify-center pt-1">
-                  <button
-                    type="button"
-                    disabled={liveState === 'connecting'}
-                    onClick={() => void handleToggleLiveCall()}
-                    aria-label={liveCallActive ? '通話を終了' : 'リアルタイム会話を開始'}
-                    className={`flex h-14 w-44 items-center justify-center gap-2 rounded-full font-extrabold text-white shadow-lg transition active:scale-95 disabled:opacity-60 ${
-                      liveCallActive
-                        ? 'bg-rose-600'
-                        : 'bg-gradient-to-r from-emerald-500 to-teal-600'
-                    }`}
-                  >
-                    {liveState === 'connecting' ? (
-                      <>
-                        <Loader2 className="h-5 w-5 animate-spin" />
-                        <span className="text-sm">接続中</span>
-                      </>
-                    ) : liveCallActive ? (
-                      <>
-                        <PhoneOff className="h-5 w-5" />
-                        <span className="text-sm">終了</span>
-                      </>
-                    ) : (
-                      <>
-                        <Phone className="h-5 w-5" />
-                        <span className="text-sm">開始</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-
-                {/* 全画面カメラオーバーレイ */}
-                {liveFullscreen &&
-                  liveCameraOn &&
-                  typeof document !== 'undefined' &&
-                  createPortal(
-                    <div className="fixed inset-0 z-[70] flex flex-col bg-black">
-                      <video
-                        ref={fullscreenVideoRef}
-                        autoPlay
-                        playsInline
-                        muted
-                        className="h-full w-full object-cover"
-                      />
-
-                      <div className="absolute inset-x-0 top-0 flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))]">
-                        <div className="flex items-center gap-1.5 rounded-full bg-black/55 px-3.5 py-1.5 text-xs font-extrabold text-white backdrop-blur-md">
-                          <span
-                            className={`h-2 w-2 rounded-full ${
-                              liveState === 'connected'
-                                ? 'bg-emerald-400 animate-pulse'
-                                : 'bg-amber-400 animate-pulse'
-                            }`}
-                          />
-                          <span>{liveState === 'connected' ? 'LIVE 会話中' : '接続中'}</span>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => setLiveFullscreen(false)}
-                          aria-label="カメラを縮小してテキストを表示"
-                          className="flex items-center gap-1.5 rounded-full bg-black/60 px-4 py-2 text-xs font-extrabold text-white backdrop-blur-md transition active:scale-95"
-                        >
-                          <Minimize2 className="h-4 w-4" />
-                          <span>縮小（テキスト）</span>
-                        </button>
-                      </div>
-
-                      <div className="absolute inset-x-0 bottom-0 flex justify-center pb-[max(2rem,env(safe-area-inset-bottom))]">
-                        <button
-                          type="button"
-                          onClick={() => void handleToggleLiveCall()}
-                          className="flex h-14 w-44 items-center justify-center gap-2 rounded-full bg-rose-600 font-extrabold text-white shadow-xl transition active:scale-95"
-                        >
-                          <PhoneOff className="h-5 w-5" />
-                          <span className="text-sm">終了</span>
-                        </button>
-                      </div>
-                    </div>,
-                    document.body
-                  )}
-              </div>
-            )}
+                </div>,
+                document.body
+              )}
           </div>
         )}
       </div>
