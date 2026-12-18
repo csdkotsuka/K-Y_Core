@@ -2391,6 +2391,8 @@ export function App() {
         calendarEvents={calendarEvents}
         wishlistItems={wishlistItems}
         records={records}
+        invoiceParties={invoiceParties}
+        invoiceItemPresets={invoiceItemPresets}
         onExecuteTask={handleExecuteGeminiTask}
         onSaveLiveHistory={handleSaveLiveHistory}
         onOpenPspo={(options) => {

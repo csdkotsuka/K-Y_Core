@@ -113,6 +113,7 @@ export function InvoiceView({
   const [senderId, setSenderId] = useState('');
   const [lines, setLines] = useState<InvoiceLineItem[]>(() => [createEmptyLine()]);
   const [remarks, setRemarks] = useState('');
+  const [voiceDraftReady, setVoiceDraftReady] = useState(false);
 
   useEffect(() => {
     if (!initialDraft) return;
@@ -135,6 +136,7 @@ export function InvoiceView({
         },
       ]);
     }
+    setVoiceDraftReady(true);
     onConsumeInitialDraft?.();
   }, [initialDraft, onConsumeInitialDraft]);
 
@@ -359,6 +361,34 @@ export function InvoiceView({
         <>
           {/* 入力フォーム（印刷時は非表示） */}
           <div className="space-y-4 print:hidden">
+            {voiceDraftReady && (
+              <section className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-sky-200 bg-sky-50/90 px-4 py-3.5 shadow-sm">
+                <div className="text-xs font-extrabold text-sky-900">
+                  請求書を入力しました。PDFでダウンロードしますか？
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={exportingPdf}
+                    onClick={() => {
+                      setVoiceDraftReady(false);
+                      onPrintPdf();
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-900 px-3.5 py-2 text-xs font-extrabold text-white transition active:scale-95 disabled:opacity-50"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>PDFをダウンロード</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setVoiceDraftReady(false)}
+                    className="rounded-2xl bg-white px-3 py-2 text-xs font-extrabold text-slate-600 ring-1 ring-slate-200 transition active:scale-95"
+                  >
+                    あとで
+                  </button>
+                </div>
+              </section>
+            )}
             {/* 基本情報：日付・件名 */}
             <section className="liquid-glass rounded-3xl p-4 space-y-3">
               <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2">

@@ -491,6 +491,8 @@ export async function handleGeminiLiveToken(
     let mode: 'live_guide' | 'app_control' = 'live_guide';
     let todayDate = new Date().toISOString().slice(0, 10);
     let safeCategories: AssistantCategoryInput[] = [];
+    let safeInvoiceParties: string[] = [];
+    let safeInvoicePresets: Array<{ name: string; amount: number }> = [];
 
     try {
       const body = (await request.json()) as {
@@ -498,6 +500,8 @@ export async function handleGeminiLiveToken(
         mode?: string;
         todayDate?: string;
         categories?: AssistantCategoryInput[];
+        invoiceParties?: unknown[];
+        invoiceItemPresets?: Array<{ name?: unknown; amount?: unknown }>;
       };
       if (body?.currentRole === 'yu') currentRole = 'yu';
       if (body?.mode === 'app_control') mode = 'app_control';
@@ -506,6 +510,21 @@ export async function handleGeminiLiveToken(
       }
       if (Array.isArray(body?.categories)) {
         safeCategories = body.categories.slice(0, 50);
+      }
+      if (Array.isArray(body?.invoiceParties)) {
+        safeInvoiceParties = body.invoiceParties
+          .map((p) => sanitizeText(p, 60))
+          .filter(Boolean)
+          .slice(0, 50);
+      }
+      if (Array.isArray(body?.invoiceItemPresets)) {
+        safeInvoicePresets = body.invoiceItemPresets
+          .map((pr) => ({
+            name: sanitizeText(pr?.name, 60),
+            amount: Number(pr?.amount) || 0,
+          }))
+          .filter((pr) => Boolean(pr.name))
+          .slice(0, 50);
       }
     } catch {
       // body なしでも許容
@@ -526,6 +545,18 @@ export async function handleGeminiLiveToken(
       .filter(Boolean)
       .join('\n');
 
+    const partyGuide =
+      safeInvoiceParties.length > 0
+        ? safeInvoiceParties.map((name) => `- ${name}`).join('\n')
+        : '（未登録）';
+
+    const presetGuide =
+      safeInvoicePresets.length > 0
+        ? safeInvoicePresets
+            .map((p) => `- ${p.name}${p.amount > 0 ? ` (¥${p.amount.toLocaleString()})` : ''}`)
+            .join('\n')
+        : '（未登録）';
+
     const systemPrompt =
       mode === 'app_control'
         ? `あなたは「かずひろ」と「ゆう」の2人専用アプリの音声アシスタントです。
@@ -545,10 +576,22 @@ export async function handleGeminiLiveToken(
 収支の注意:
 - 「収入」「売上」「報酬」「入金」などの場合は必ず type="income" と (income) カテゴリの categoryId を選んでください。
 
+請求書作成（create_invoice）のルール:
+- 下記の「登録済みの宛名・請求元一覧」や「登録済みの明細プリセット一覧」に一致・類似する名前がある場合は、必ずその登録済みの正式名称を使ってください（勝手に別表記で新規作成しないこと）。
+- 登録済みの相手・項目に該当する場合は、確認として「〇〇から△△への『□□』の明細で〇〇円でいいですか？」と聞き、確認カードを表示してください。
+- 発話された名前や項目名が登録済み一覧にない場合は、いきなり create_invoice を呼ばず「『〇〇』はまだ登録されていませんが、新しく作成しますか？」と聞いて、ユーザーが了承してから create_invoice を呼んでください。
+- 請求書の確認カードを出した後は、「登録後にPDFでダウンロードしますか？」と添えてください。
+
+登録済みの宛名・請求元一覧:
+${partyGuide}
+
+登録済みの明細プリセット一覧:
+${presetGuide}
+
 収支カテゴリID一覧:
 ${categoryGuide || '- cat-supplies: 消耗品・機材 (expense)\n- cat-sales: 売上・報酬 (income)'}
 
-関数を呼び出した後は、日本語で「確認カードを出したよ」のように1文で簡潔に返事してください。`
+関数を呼び出した後は、日本語で「確認カードを出したよ」のように1〜2文で簡潔に返事してください。`
         : `あなたは「かずひろ」と「ゆう」の2人専用アプリに組み込まれたリアルタイム会話AIアシスタントです。
 現在の話者は「${currentName}」です。
 日本語で自然な会話のテンポ（1〜3文程度の簡潔でわかりやすい返答）で話してください。カメラ映像が見えているときは、映像の内容も踏まえて答えてください。`;

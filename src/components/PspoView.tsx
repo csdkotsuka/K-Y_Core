@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
-  Car,
   Cloud,
   ExternalLink,
   Info,
@@ -920,15 +919,7 @@ export function PspoView({
                     </span>
                   </a>
 
-                  <div className="grid grid-cols-3 gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => void handleShowRoute(store)}
-                      className="flex items-center justify-center gap-1 rounded-xl bg-sky-500/15 px-2 py-2 text-xs font-extrabold text-sky-900 transition active:scale-95"
-                    >
-                      <Car className="h-3.5 w-3.5" />
-                      <span>ルート</span>
-                    </button>
+                  <div className="grid grid-cols-2 gap-1.5">
                     <a
                       href={getGoogleMapsNavUrl(store)}
                       target="_blank"
@@ -961,7 +952,6 @@ export function PspoView({
         distanceKm={detailStore ? distanceMap.get(detailStore.id) : undefined}
         onClose={() => setDetailStore(null)}
         onToggleFavorite={onToggleFavorite}
-        onShowRoute={(store) => void handleShowRoute(store)}
       />
     </div>
   );

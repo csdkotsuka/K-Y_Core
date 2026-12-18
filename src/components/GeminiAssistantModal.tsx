@@ -50,6 +50,7 @@ import type {
   GeminiLiveHistorySession,
   GeminiLiveTurn,
 } from '../types/geminiHistory';
+import type { InvoiceItemPreset, InvoiceParty } from '../types/invoice';
 import type { PspoStore } from '../types/pspo';
 import type { TodoAssignee, TodoItem, TodoPriority } from '../types/todo';
 import type { WishlistCategory, WishlistItem } from '../types/wishlist';
@@ -128,6 +129,8 @@ interface GeminiAssistantModalProps {
   calendarEvents: CalendarEvent[];
   wishlistItems: WishlistItem[];
   records: TransactionRecord[];
+  invoiceParties?: InvoiceParty[];
+  invoiceItemPresets?: InvoiceItemPreset[];
   onExecuteTask: (draft: GeminiAppActionDraft) => Promise<void>;
   onSaveLiveHistory?: (session: GeminiLiveHistorySession) => Promise<void>;
   onOpenPspo?: (options?: {
@@ -248,6 +251,8 @@ export function GeminiAssistantModal({
   calendarEvents,
   wishlistItems,
   records,
+  invoiceParties = [],
+  invoiceItemPresets = [],
   onExecuteTask,
   onSaveLiveHistory,
   onOpenPspo,
@@ -706,6 +711,11 @@ export function GeminiAssistantModal({
           id: c.id,
           name: c.name,
           type: c.type,
+        })),
+        invoiceParties: invoiceParties.map((p) => p.name),
+        invoiceItemPresets: invoiceItemPresets.map((pr) => ({
+          name: pr.name,
+          amount: Math.round(pr.unit * pr.unitPrice),
         })),
       });
     } catch (err) {

@@ -116,6 +116,8 @@ export class GeminiLiveSession {
       mode?: 'live_guide' | 'app_control';
       todayDate?: string;
       categories?: Array<{ id: string; name: string; type: 'income' | 'expense' }>;
+      invoiceParties?: string[];
+      invoiceItemPresets?: Array<{ name: string; amount: number }>;
     }
   ): Promise<void> {
     if (this.state === 'connecting' || this.state === 'connected') return;
@@ -170,6 +172,8 @@ export class GeminiLiveSession {
           mode: options?.mode || 'live_guide',
           todayDate: options?.todayDate,
           categories: options?.categories,
+          invoiceParties: options?.invoiceParties,
+          invoiceItemPresets: options?.invoiceItemPresets,
         }),
       });
 

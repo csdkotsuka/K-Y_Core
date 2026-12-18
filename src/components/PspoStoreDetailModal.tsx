@@ -1,12 +1,10 @@
 import {
-  Car,
   Clock,
   ExternalLink,
   MapPin,
   Navigation,
   ParkingCircle,
   Phone,
-  Search,
   Star,
   UserCheck,
 } from 'lucide-react';
@@ -14,7 +12,6 @@ import { FloatingModal } from './FloatingModal';
 import {
   formatHoursLines,
   getAppleMapsNavUrl,
-  getAppleMapsSearchUrl,
   getGoogleMapsNavUrl,
   getGoogleMapsSearchUrl,
   isBoulderStore,
@@ -34,7 +31,6 @@ interface PspoStoreDetailModalProps {
   distanceKm?: number;
   onClose: () => void;
   onToggleFavorite: (storeId: string) => void;
-  onShowRoute: (store: PspoStore) => void;
 }
 
 /**
@@ -46,12 +42,10 @@ export function PspoStoreDetailModal({
   distanceKm,
   onClose,
   onToggleFavorite,
-  onShowRoute,
 }: PspoStoreDetailModalProps) {
   if (!store) return null;
 
   const appleNavUrl = getAppleMapsNavUrl(store);
-  const appleSearchUrl = getAppleMapsSearchUrl(store);
   const googleNavUrl = getGoogleMapsNavUrl(store);
   const googleSearchUrl = getGoogleMapsSearchUrl(store);
   const hoursLines = formatHoursLines(store.hours);
@@ -274,15 +268,6 @@ export function PspoStoreDetailModal({
 
         {/* ナビ＆アクションボタン */}
         <div className="space-y-2.5 pt-1">
-          <button
-            type="button"
-            onClick={() => onShowRoute(store)}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-sky-500/15 px-4 py-3.5 text-sm font-extrabold text-sky-900 transition hover:bg-sky-500/20 active:scale-[0.99]"
-          >
-            <Car className="h-4 w-4" />
-            <span>現在地からの車ルート・距離・時間を表示</span>
-          </button>
-
           <a
             href={appleNavUrl}
             target="_blank"
@@ -304,28 +289,7 @@ export function PspoStoreDetailModal({
               className="flex items-center justify-center gap-1.5 rounded-2xl bg-white/85 px-3 py-3 text-xs font-extrabold text-slate-800 ring-1 ring-slate-200/80 transition hover:bg-white active:scale-95"
             >
               <Navigation className="h-3.5 w-3.5 text-emerald-600" />
-              <span>Googleマップナビ</span>
-            </a>
-            <a
-              href={googleSearchUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-center gap-1.5 rounded-2xl bg-white/85 px-3 py-3 text-xs font-extrabold text-slate-800 ring-1 ring-slate-200/80 transition hover:bg-white active:scale-95"
-            >
-              <Search className="h-3.5 w-3.5 text-sky-600" />
-              <span>Googleマップ検索</span>
-            </a>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <a
-              href={appleSearchUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-center gap-1.5 rounded-2xl bg-white/85 px-3 py-3 text-xs font-extrabold text-slate-800 ring-1 ring-slate-200/80 transition hover:bg-white active:scale-95"
-            >
-              <MapPin className="h-3.5 w-3.5 text-slate-700" />
-              <span>Appleマップ検索</span>
+              <span>Googleマップ</span>
             </a>
             <a
               href={store.detail_url || 'https://pspo.jp/'}
@@ -334,7 +298,7 @@ export function PspoStoreDetailModal({
               className="flex items-center justify-center gap-1.5 rounded-2xl bg-white/85 px-3 py-3 text-xs font-extrabold text-slate-800 ring-1 ring-slate-200/80 transition hover:bg-white active:scale-95"
             >
               <ExternalLink className="h-3.5 w-3.5 text-slate-700" />
-              <span>公式サイト詳細</span>
+              <span>詳細</span>
             </a>
           </div>
         </div>

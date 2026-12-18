@@ -194,20 +194,9 @@ function buildPopupElement(
   appleLink.textContent = '🧭 Appleマップでナビ（CarPlay）';
   actions.appendChild(appleLink);
 
-  // Secondary buttons (Route / Google / Detail)
+  // Secondary buttons (Google / Detail)
   const subRow = document.createElement('div');
-  subRow.style.cssText = 'display:grid; grid-template-columns:1fr 1fr 1fr; gap:4px;';
-
-  const routeBtn = document.createElement('button');
-  routeBtn.type = 'button';
-  routeBtn.textContent = '🚗 ルート';
-  routeBtn.style.cssText =
-    'border:none; cursor:pointer; background:rgba(14,165,233,0.14); color:#0c4a6e; font-size:10.5px; font-weight:800; padding:6px 4px; border-radius:9px;';
-  routeBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    handlers.onShowRoute(store);
-  });
-  subRow.appendChild(routeBtn);
+  subRow.style.cssText = 'display:grid; grid-template-columns:1fr 1fr; gap:4px;';
 
   const googleLink = document.createElement('a');
   googleLink.href = getGoogleMapsNavUrl(store);
