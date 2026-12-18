@@ -147,7 +147,8 @@ export function GeminiSparkleIcon({
   );
 }
 
-type AssistantTab = 'voice' | 'media' | 'live';
+type AssistantTab = 'voice' | 'media';
+type MediaSubMode = 'capture' | 'live';
 
 interface GeminiAssistantModalProps {
   open: boolean;
@@ -195,6 +196,7 @@ export function GeminiAssistantModal({
   onShareToMessage,
 }: GeminiAssistantModalProps) {
   const [activeTab, setActiveTab] = useState<AssistantTab>('voice');
+  const [mediaSubMode, setMediaSubMode] = useState<MediaSubMode>('capture');
 
   // 音声タスク指示 State
   const [listening, setListening] = useState(false);
@@ -265,6 +267,7 @@ export function GeminiAssistantModal({
       return;
     }
     setActiveTab('voice');
+    setMediaSubMode('capture');
     setVoiceError(null);
     setVoiceNotice(null);
     setDraft(null);
@@ -523,7 +526,7 @@ export function GeminiAssistantModal({
       recognitionRef.current?.abort();
       setListening(false);
     }
-    if (activeTab === 'live' && nextTab !== 'live') {
+    if (nextTab !== 'media') {
       stopLiveCamera();
       setLiveCallActive(false);
     }
@@ -584,45 +587,32 @@ export function GeminiAssistantModal({
       variant="sheet"
     >
       <div className="space-y-5">
-        {/* 機能切り替えタブ（音声タスク / カメラ分析 / Live会話） */}
-        <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-slate-900/6 p-1.5">
+        {/* 機能切り替えタブ（音声タスク / カメラ分析） */}
+        <div className="grid grid-cols-2 gap-2 rounded-2xl bg-slate-900/6 p-1.5">
           <button
             type="button"
             onClick={() => handleSwitchTab('voice')}
-            className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs font-extrabold transition active:scale-[0.98] sm:text-sm ${
+            className={`flex items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-extrabold transition active:scale-[0.98] ${
               activeTab === 'voice'
                 ? 'bg-white text-slate-900 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Mic className="h-4 w-4 shrink-0 text-indigo-600" />
-            <span className="truncate">音声タスク</span>
+            <Mic className="h-5 w-5 text-indigo-600" />
+            <span>音声タスク</span>
           </button>
 
           <button
             type="button"
             onClick={() => handleSwitchTab('media')}
-            className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs font-extrabold transition active:scale-[0.98] sm:text-sm ${
+            className={`flex items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-extrabold transition active:scale-[0.98] ${
               activeTab === 'media'
                 ? 'bg-white text-slate-900 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Camera className="h-4 w-4 shrink-0 text-violet-600" />
-            <span className="truncate">カメラ分析</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleSwitchTab('live')}
-            className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs font-extrabold transition active:scale-[0.98] sm:text-sm ${
-              activeTab === 'live'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Radio className="h-4 w-4 shrink-0 text-emerald-600" />
-            <span className="truncate">Live会話</span>
+            <Camera className="h-5 w-5 text-violet-600" />
+            <span>カメラ分析</span>
           </button>
         </div>
 
@@ -804,26 +794,60 @@ export function GeminiAssistantModal({
               }}
             />
 
-            {/* 撮影・ファイル選択ボタン */}
-            <div className="grid grid-cols-2 gap-2.5">
+            {/* カメラ / メディア / Live 切り替えボタン */}
+            <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
-                onClick={() => cameraInputRef.current?.click()}
-                className="flex items-center justify-center gap-2 rounded-2xl border border-white/80 bg-white/85 px-4 py-3.5 text-sm font-extrabold text-slate-900 shadow-xs transition active:scale-95"
+                onClick={() => {
+                  stopLiveCamera();
+                  setLiveCallActive(false);
+                  setMediaSubMode('capture');
+                  cameraInputRef.current?.click();
+                }}
+                className={`flex items-center justify-center gap-1.5 rounded-2xl border px-3 py-3.5 text-sm font-extrabold shadow-xs transition active:scale-95 ${
+                  mediaSubMode === 'capture'
+                    ? 'border-white/90 bg-white/95 text-slate-900'
+                    : 'border-white/80 bg-white/75 text-slate-700'
+                }`}
               >
-                <Camera className="h-5 w-5 text-violet-600" />
-                <span>カメラで撮影</span>
+                <Camera className="h-4 w-4 shrink-0 text-violet-600" />
+                <span>カメラ</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => mediaInputRef.current?.click()}
-                className="flex items-center justify-center gap-2 rounded-2xl border border-white/80 bg-white/85 px-4 py-3.5 text-sm font-extrabold text-slate-900 shadow-xs transition active:scale-95"
+                onClick={() => {
+                  stopLiveCamera();
+                  setLiveCallActive(false);
+                  setMediaSubMode('capture');
+                  mediaInputRef.current?.click();
+                }}
+                className={`flex items-center justify-center gap-1.5 rounded-2xl border px-3 py-3.5 text-sm font-extrabold shadow-xs transition active:scale-95 ${
+                  mediaSubMode === 'capture'
+                    ? 'border-white/90 bg-white/95 text-slate-900'
+                    : 'border-white/80 bg-white/75 text-slate-700'
+                }`}
               >
-                <ImagePlus className="h-5 w-5 text-sky-600" />
-                <span>写真・動画を選ぶ</span>
+                <ImagePlus className="h-4 w-4 shrink-0 text-sky-600" />
+                <span>メディア</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setMediaSubMode('live')}
+                className={`flex items-center justify-center gap-1.5 rounded-2xl border px-3 py-3.5 text-sm font-extrabold shadow-xs transition active:scale-95 ${
+                  mediaSubMode === 'live'
+                    ? 'border-emerald-500 bg-emerald-50/90 text-emerald-950'
+                    : 'border-white/80 bg-white/75 text-slate-700'
+                }`}
+              >
+                <Radio className="h-4 w-4 shrink-0 text-emerald-600" />
+                <span>Live</span>
               </button>
             </div>
+
+            {mediaSubMode === 'capture' && (
+              <>
 
             {/* 選択中メディアのプレビュー */}
             {mediaPreviewUrl && (
@@ -974,116 +998,115 @@ export function GeminiAssistantModal({
                 </div>
               </div>
             )}
-          </div>
-        )}
-
-        {/* ==================== 機能C：Live 会話（リアルタイム音声・映像 UI） ==================== */}
-        {activeTab === 'live' && (
-          <div className="space-y-4">
-            {/* ステータス・カメラプレビュー枠 */}
-            <div className="relative flex min-h-[220px] flex-col items-center justify-center overflow-hidden rounded-3xl border border-white/80 bg-slate-900/90 text-white shadow-inner">
-              {liveCameraOn ? (
-                <video
-                  ref={liveVideoRef}
-                  autoPlay
-                  playsInline
-                  muted
-                  className="h-56 w-full object-cover"
-                />
-              ) : (
-                <div className="flex flex-col items-center gap-3 p-6 text-center">
-                  <div
-                    className={`flex h-16 w-16 items-center justify-center rounded-full ${
-                      liveCallActive
-                        ? 'bg-emerald-500/20 text-emerald-300 ring-4 ring-emerald-400/30 animate-pulse'
-                        : 'bg-white/10 text-white/80'
-                    }`}
-                  >
-                    <Radio className="h-8 w-8" />
-                  </div>
-                  <div className="text-base font-extrabold">
-                    {liveCallActive
-                      ? 'リアルタイム会話モード（待機中）'
-                      : 'Gemini Live リアルタイム会話'}
-                  </div>
-                  <div className="text-xs font-semibold text-white/65">
-                    通話ボタンでハンズフリー会話、カメラONで映像共有
-                  </div>
-                </div>
-              )}
-
-              {/* 右上ライブバッジ */}
-              <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-black/50 px-3 py-1 text-[11px] font-extrabold backdrop-blur-md">
-                <span
-                  className={`h-2 w-2 rounded-full ${
-                    liveCallActive ? 'bg-emerald-400 animate-pulse' : 'bg-slate-400'
-                  }`}
-                />
-                <span>{liveCallActive ? 'LIVE 待機中' : 'スタンバイ'}</span>
-              </div>
-            </div>
-
-            {liveNotice && (
-              <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/90 px-4 py-3 text-xs font-bold leading-relaxed text-indigo-900">
-                {liveNotice}
-              </div>
+              </>
             )}
 
-            {/* コントロールバー（マイク・通話開始/終了・カメラ） */}
-            <div className="flex items-center justify-center gap-4 pt-1">
-              <button
-                type="button"
-                onClick={() => setLiveMicOn((prev) => !prev)}
-                aria-label={liveMicOn ? 'マイクをミュート' : 'マイクをオン'}
-                className={`flex h-14 w-14 items-center justify-center rounded-full border transition active:scale-95 ${
-                  liveMicOn
-                    ? 'border-white/90 bg-white/90 text-slate-800 shadow-sm'
-                    : 'border-rose-200 bg-rose-500/15 text-rose-700'
-                }`}
-              >
-                {liveMicOn ? <Mic className="h-6 w-6" /> : <MicOff className="h-6 w-6" />}
-              </button>
+            {/* Live 会話（リアルタイム音声・映像 UI） */}
+            {mediaSubMode === 'live' && (
+              <div className="space-y-4">
+                {/* ステータス・カメラプレビュー枠 */}
+                <div className="relative flex min-h-[220px] flex-col items-center justify-center overflow-hidden rounded-3xl border border-white/80 bg-slate-900/90 text-white shadow-inner">
+                  {liveCameraOn ? (
+                    <video
+                      ref={liveVideoRef}
+                      autoPlay
+                      playsInline
+                      muted
+                      className="h-56 w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex flex-col items-center gap-3 p-6 text-center">
+                      <div
+                        className={`flex h-16 w-16 items-center justify-center rounded-full ${
+                          liveCallActive
+                            ? 'bg-emerald-500/20 text-emerald-300 ring-4 ring-emerald-400/30 animate-pulse'
+                            : 'bg-white/10 text-white/80'
+                        }`}
+                      >
+                        <Radio className="h-8 w-8" />
+                      </div>
+                      <div className="text-base font-extrabold">
+                        {liveCallActive
+                          ? 'リアルタイム会話モード（待機中）'
+                          : 'Gemini Live リアルタイム会話'}
+                      </div>
+                    </div>
+                  )}
 
-              <button
-                type="button"
-                onClick={handleToggleLiveCall}
-                aria-label={liveCallActive ? '通話を終了' : 'リアルタイム会話を開始'}
-                className={`flex h-16 w-28 items-center justify-center gap-2 rounded-full font-extrabold text-white shadow-lg transition active:scale-95 ${
-                  liveCallActive
-                    ? 'bg-rose-600'
-                    : 'bg-gradient-to-r from-emerald-500 to-teal-600'
-                }`}
-              >
-                {liveCallActive ? (
-                  <>
-                    <PhoneOff className="h-5 w-5" />
-                    <span className="text-sm">終了</span>
-                  </>
-                ) : (
-                  <>
-                    <Phone className="h-5 w-5" />
-                    <span className="text-sm">開始</span>
-                  </>
-                )}
-              </button>
+                  {/* 右上ライブバッジ */}
+                  <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-black/50 px-3 py-1 text-[11px] font-extrabold backdrop-blur-md">
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        liveCallActive ? 'bg-emerald-400 animate-pulse' : 'bg-slate-400'
+                      }`}
+                    />
+                    <span>{liveCallActive ? 'LIVE 待機中' : 'スタンバイ'}</span>
+                  </div>
+                </div>
 
-              <button
-                type="button"
-                onClick={() => void handleToggleLiveCamera()}
-                aria-label={liveCameraOn ? 'カメラをオフ' : 'カメラをオン'}
-                className={`flex h-14 w-14 items-center justify-center rounded-full border transition active:scale-95 ${
-                  liveCameraOn
-                    ? 'border-indigo-300 bg-indigo-600 text-white shadow-sm'
-                    : 'border-white/90 bg-white/90 text-slate-800 shadow-sm'
-                }`}
-              >
-                {liveCameraOn ? (
-                  <Video className="h-6 w-6" />
-                ) : (
-                  <VideoOff className="h-6 w-6" />
+                {liveNotice && (
+                  <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/90 px-4 py-3 text-xs font-bold leading-relaxed text-indigo-900">
+                    {liveNotice}
+                  </div>
                 )}
-              </button>
-            </div>
+
+                {/* コントロールバー（マイク・通話開始/終了・カメラ） */}
+                <div className="flex items-center justify-center gap-4 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setLiveMicOn((prev) => !prev)}
+                    aria-label={liveMicOn ? 'マイクをミュート' : 'マイクをオン'}
+                    className={`flex h-14 w-14 items-center justify-center rounded-full border transition active:scale-95 ${
+                      liveMicOn
+                        ? 'border-white/90 bg-white/90 text-slate-800 shadow-sm'
+                        : 'border-rose-200 bg-rose-500/15 text-rose-700'
+                    }`}
+                  >
+                    {liveMicOn ? <Mic className="h-6 w-6" /> : <MicOff className="h-6 w-6" />}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleToggleLiveCall}
+                    aria-label={liveCallActive ? '通話を終了' : 'リアルタイム会話を開始'}
+                    className={`flex h-16 w-28 items-center justify-center gap-2 rounded-full font-extrabold text-white shadow-lg transition active:scale-95 ${
+                      liveCallActive
+                        ? 'bg-rose-600'
+                        : 'bg-gradient-to-r from-emerald-500 to-teal-600'
+                    }`}
+                  >
+                    {liveCallActive ? (
+                      <>
+                        <PhoneOff className="h-5 w-5" />
+                        <span className="text-sm">終了</span>
+                      </>
+                    ) : (
+                      <>
+                        <Phone className="h-5 w-5" />
+                        <span className="text-sm">開始</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleToggleLiveCamera()}
+                    aria-label={liveCameraOn ? 'カメラをオフ' : 'カメラをオン'}
+                    className={`flex h-14 w-14 items-center justify-center rounded-full border transition active:scale-95 ${
+                      liveCameraOn
+                        ? 'border-indigo-300 bg-indigo-600 text-white shadow-sm'
+                        : 'border-white/90 bg-white/90 text-slate-800 shadow-sm'
+                    }`}
+                  >
+                    {liveCameraOn ? (
+                      <Video className="h-6 w-6" />
+                    ) : (
+                      <VideoOff className="h-6 w-6" />
+                    )}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

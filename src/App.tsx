@@ -17,6 +17,7 @@ import {
   Menu,
   MessageCircle,
   Phone,
+  RefreshCw,
   Settings,
   Share,
   X,
@@ -68,7 +69,7 @@ import {
   updateTransaction,
   uploadReceiptImage,
 } from './lib/accountingService';
-import { checkForNewAppVersion } from './lib/appVersion';
+import { checkForNewAppVersion, forceHardReloadToLatest } from './lib/appVersion';
 import {
   APP_MODULES,
   DEFAULT_SETTINGS,
@@ -236,6 +237,7 @@ export function App() {
   const [callNumberCopied, setCallNumberCopied] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [geminiOpen, setGeminiOpen] = useState(false);
+  const [updatingAppFromMenu, setUpdatingAppFromMenu] = useState(false);
 
   const copyCallNumber = async (rawNumber: string) => {
     try {
@@ -2376,6 +2378,31 @@ export function App() {
               </button>
             );
           })}
+
+          <div className="pt-2">
+            <div className="mb-2 border-t border-slate-200/80" />
+            <button
+              type="button"
+              disabled={updatingAppFromMenu}
+              onClick={() => {
+                if (updatingAppFromMenu) return;
+                setUpdatingAppFromMenu(true);
+                void forceHardReloadToLatest();
+              }}
+              className="flex w-full items-center gap-3 rounded-2xl bg-emerald-500/12 px-3 py-2.5 text-left text-emerald-900 transition active:scale-[0.98] disabled:opacity-60"
+            >
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-700">
+                <RefreshCw
+                  className={`h-5 w-5 ${updatingAppFromMenu ? 'animate-spin' : ''}`}
+                />
+              </div>
+              <div className="min-w-0 flex-1">
+                <span className="truncate text-[15px] font-extrabold">
+                  {updatingAppFromMenu ? '更新中...' : 'アプリを最新に更新'}
+                </span>
+              </div>
+            </button>
+          </div>
         </div>
       </FloatingModal>
 
