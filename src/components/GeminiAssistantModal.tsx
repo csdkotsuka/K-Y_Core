@@ -582,6 +582,17 @@ export function GeminiAssistantModal({
     setActiveTab(nextTab);
   };
 
+  useEffect(() => {
+    if (!liveCameraOn) return;
+    const video = liveVideoRef.current;
+    const stream = liveStreamRef.current;
+    if (!video || !stream) return;
+    if (video.srcObject !== stream) {
+      video.srcObject = stream;
+    }
+    void video.play().catch(() => undefined);
+  }, [liveCameraOn]);
+
   const handleToggleLiveCamera = async () => {
     if (liveCameraOn) {
       stopLiveCamera();
@@ -594,16 +605,15 @@ export function GeminiAssistantModal({
     setLiveNotice(null);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' },
+        video: { facingMode: { ideal: 'environment' } },
         audio: false,
       });
       liveStreamRef.current = stream;
       setLiveCameraOn(true);
-      window.setTimeout(() => {
-        if (liveVideoRef.current) {
-          liveVideoRef.current.srcObject = stream;
-        }
-      }, 0);
+      if (liveVideoRef.current) {
+        liveVideoRef.current.srcObject = stream;
+        void liveVideoRef.current.play().catch(() => undefined);
+      }
     } catch {
       setLiveNotice('カメラの使用が許可されていません。設定をご確認ください。');
     }
@@ -1054,15 +1064,14 @@ export function GeminiAssistantModal({
               <div className="space-y-4">
                 {/* ステータス・カメラプレビュー枠 */}
                 <div className="relative flex min-h-[220px] flex-col items-center justify-center overflow-hidden rounded-3xl border border-white/80 bg-slate-900/90 text-white shadow-inner">
-                  {liveCameraOn ? (
-                    <video
-                      ref={liveVideoRef}
-                      autoPlay
-                      playsInline
-                      muted
-                      className="h-56 w-full object-cover"
-                    />
-                  ) : (
+                  <video
+                    ref={liveVideoRef}
+                    autoPlay
+                    playsInline
+                    muted
+                    className={`h-56 w-full object-cover ${liveCameraOn ? 'block' : 'hidden'}`}
+                  />
+                  {!liveCameraOn && (
                     <div className="flex flex-col items-center gap-3 p-6 text-center">
                       <div
                         className={`flex h-16 w-16 items-center justify-center rounded-full ${
