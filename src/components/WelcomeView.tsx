@@ -144,9 +144,9 @@ export function WelcomeView({
             type="button"
             disabled={updatingApp}
             onClick={onUpdateApp}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-2xl bg-emerald-500/15 px-3 py-2 text-xs font-extrabold text-emerald-900 transition hover:bg-emerald-500/25 active:scale-95 disabled:opacity-60"
+            className="inline-flex min-h-[56px] shrink-0 items-center gap-1.5 rounded-2xl bg-emerald-500/15 px-4 py-3.5 text-xs font-extrabold text-emerald-900 transition hover:bg-emerald-500/25 active:scale-95 disabled:opacity-60"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${updatingApp ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 ${updatingApp ? 'animate-spin' : ''}`} />
             <span>{updatingApp ? '更新中...' : 'アプリ更新'}</span>
           </button>
         </div>
