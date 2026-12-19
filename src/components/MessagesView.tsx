@@ -492,7 +492,7 @@ export function MessagesView({
   let lastDateLabel = '';
 
   return (
-    <div className="-mx-1.5 flex flex-col pb-24">
+    <div className="-mx-1.5 flex flex-col pb-[calc(10.5rem+env(safe-area-inset-bottom))]">
       {sendError && (
         <div
           role="alert"
@@ -756,7 +756,7 @@ export function MessagesView({
       <form
         ref={composerRef}
         onSubmit={handleSubmit}
-        className="fixed inset-x-0 bottom-24 z-30 mx-auto w-full max-w-4xl px-4 sm:px-6"
+        className="fixed inset-x-0 bottom-[calc(5.125rem+max(0.5rem,env(safe-area-inset-bottom)))] z-30 mx-auto w-full max-w-4xl px-4 sm:px-6"
       >
         {pickerOpen && (
           <div className="liquid-glass mb-2 overflow-hidden rounded-3xl p-3 shadow-xl">
