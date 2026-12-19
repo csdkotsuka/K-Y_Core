@@ -3,6 +3,8 @@ import {
   BookmarkPlus,
   Building2,
   Check,
+  ChevronDown,
+  ChevronUp,
   Download,
   ExternalLink,
   EyeOff,
@@ -11,11 +13,17 @@ import {
   Pencil,
   Plus,
   RotateCcw,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
 import { FloatingModal } from './FloatingModal';
 import { DeleteConfirmModal } from './DeleteConfirmModal';
 import { deliverPdfBlob } from '../lib/invoicePdf';
+import {
+  inferHonorific,
+  normalizePartyName,
+  parseInvoiceText,
+} from '../lib/invoiceTextParser';
 import type { InvoiceTab } from './InvoiceBottomNav';
 import type {
   InvoiceHonorific,
@@ -114,6 +122,13 @@ export function InvoiceView({
   const [lines, setLines] = useState<InvoiceLineItem[]>(() => [createEmptyLine()]);
   const [remarks, setRemarks] = useState('');
   const [voiceDraftReady, setVoiceDraftReady] = useState(false);
+  const [importText, setImportText] = useState('');
+  const [importOpen, setImportOpen] = useState(true);
+  const [importingText, setImportingText] = useState(false);
+  const [importSummary, setImportSummary] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
 
   useEffect(() => {
     if (!initialDraft) return;
@@ -355,12 +370,272 @@ export function InvoiceView({
     }
   };
 
+  const handleApplyImportText = async () => {
+    const trimmed = importText.trim();
+    if (!trimmed || importingText) return;
+    setImportingText(true);
+    setImportSummary(null);
+
+    try {
+      const parsed = parseInvoiceText(trimmed);
+      const hasAnyField = Boolean(
+        parsed.recipientName ||
+          parsed.senderName ||
+          parsed.subject ||
+          parsed.itemPersonName ||
+          parsed.amount !== undefined ||
+          parsed.bankName ||
+          parsed.branchName ||
+          parsed.accountNumber ||
+          parsed.accountHolder
+      );
+
+      if (!hasAnyField) {
+        setImportSummary({
+          ok: false,
+          message:
+            '読み取れる項目が見つかりませんでした。【宛名】【請求者】【件名】【振込先】などの見出しを含めて貼り付けてください。',
+        });
+        return;
+      }
+
+      const actions: string[] = [];
+      let workingParties = [...parties];
+
+      const findPartyByName = (name: string) => {
+        const target = normalizePartyName(name);
+        return workingParties.find(
+          (p) => normalizePartyName(p.name) === target || p.name.trim() === name.trim()
+        );
+      };
+
+      // 1. 宛名（請求先）
+      if (parsed.recipientName) {
+        const existingRecipient = findPartyByName(parsed.recipientName);
+        if (existingRecipient) {
+          setRecipientId(existingRecipient.id);
+          actions.push(`宛名「${existingRecipient.name}」（既存）`);
+        } else {
+          const now = Date.now();
+          const newRecipient: InvoiceParty = {
+            id: `inv_party_${now}_${crypto.randomUUID().slice(0, 6)}`,
+            name: parsed.recipientName,
+            honorific:
+              parsed.recipientHonorific || inferHonorific(parsed.recipientName),
+            createdAt: now,
+            updatedAt: now,
+          };
+          await onSaveParty(newRecipient);
+          workingParties = [...workingParties, newRecipient];
+          setRecipientId(newRecipient.id);
+          actions.push(`宛名「${newRecipient.name}」を新規登録`);
+        }
+      }
+
+      // 2. 請求者（＋振込先）
+      const hasSenderDetails = Boolean(
+        parsed.senderPostalCode ||
+          parsed.senderAddress ||
+          parsed.senderTel ||
+          parsed.senderEmail ||
+          parsed.bankName ||
+          parsed.branchName ||
+          parsed.accountType ||
+          parsed.accountNumber ||
+          parsed.accountHolder
+      );
+
+      if (parsed.senderName) {
+        const existingSender = findPartyByName(parsed.senderName);
+        if (existingSender) {
+          if (hasSenderDetails) {
+            const updatedSender: InvoiceParty = {
+              ...existingSender,
+              postalCode: parsed.senderPostalCode || existingSender.postalCode,
+              address: parsed.senderAddress || existingSender.address,
+              tel: parsed.senderTel || existingSender.tel,
+              email: parsed.senderEmail || existingSender.email,
+              bankName: parsed.bankName || existingSender.bankName,
+              branchName: parsed.branchName || existingSender.branchName,
+              accountType:
+                parsed.accountType ||
+                existingSender.accountType ||
+                (parsed.bankName || existingSender.bankName ? '普通' : undefined),
+              accountNumber: parsed.accountNumber || existingSender.accountNumber,
+              accountHolder: parsed.accountHolder || existingSender.accountHolder,
+              updatedAt: Date.now(),
+            };
+            await onSaveParty(updatedSender);
+            actions.push(`請求者「${updatedSender.name}」（既存情報を更新）`);
+          } else {
+            actions.push(`請求者「${existingSender.name}」（既存）`);
+          }
+          setSenderId(existingSender.id);
+        } else {
+          const now = Date.now();
+          const newSender: InvoiceParty = {
+            id: `inv_party_${now}_${crypto.randomUUID().slice(0, 6)}`,
+            name: parsed.senderName,
+            honorific: inferHonorific(parsed.senderName),
+            postalCode: parsed.senderPostalCode,
+            address: parsed.senderAddress,
+            tel: parsed.senderTel,
+            email: parsed.senderEmail,
+            bankName: parsed.bankName,
+            branchName: parsed.branchName,
+            accountType:
+              parsed.accountType || (parsed.bankName ? '普通' : undefined),
+            accountNumber: parsed.accountNumber,
+            accountHolder: parsed.accountHolder,
+            createdAt: now,
+            updatedAt: now,
+          };
+          await onSaveParty(newSender);
+          setSenderId(newSender.id);
+          actions.push(`請求者「${newSender.name}」を新規登録`);
+        }
+      } else if (hasSenderDetails && sender) {
+        const updatedSender: InvoiceParty = {
+          ...sender,
+          postalCode: parsed.senderPostalCode || sender.postalCode,
+          address: parsed.senderAddress || sender.address,
+          tel: parsed.senderTel || sender.tel,
+          email: parsed.senderEmail || sender.email,
+          bankName: parsed.bankName || sender.bankName,
+          branchName: parsed.branchName || sender.branchName,
+          accountType:
+            parsed.accountType ||
+            sender.accountType ||
+            (parsed.bankName || sender.bankName ? '普通' : undefined),
+          accountNumber: parsed.accountNumber || sender.accountNumber,
+          accountHolder: parsed.accountHolder || sender.accountHolder,
+          updatedAt: Date.now(),
+        };
+        await onSaveParty(updatedSender);
+        actions.push(`請求者「${updatedSender.name}」の情報を更新`);
+      }
+
+      // 3. 件名・明細金額
+      const effectiveSubject = parsed.subject || subject || '活動行動費';
+      if (parsed.subject) {
+        setSubject(parsed.subject);
+        actions.push(`件名「${parsed.subject}」`);
+      }
+
+      if (parsed.amount !== undefined || parsed.itemPersonName) {
+        const nextAmount =
+          parsed.amount !== undefined
+            ? Math.round(parsed.amount)
+            : Math.round(lines[0]?.amount || 0);
+        const lineName = parsed.itemPersonName
+          ? `${effectiveSubject}（${parsed.itemPersonName}）`
+          : effectiveSubject;
+        setLines([
+          {
+            id: `line_${Date.now()}_${crypto.randomUUID().slice(0, 6)}`,
+            name: lineName,
+            unit: 1,
+            unitPrice: nextAmount,
+            amount: nextAmount,
+          },
+        ]);
+        actions.push(`明細「${lineName}」¥${nextAmount.toLocaleString('ja-JP')}`);
+      }
+
+      setImportSummary({
+        ok: true,
+        message: `反映しました：${actions.join(' / ')}`,
+      });
+    } catch (err) {
+      setImportSummary({
+        ok: false,
+        message:
+          err instanceof Error
+            ? `反映に失敗しました: ${err.message}`
+            : 'テキストの反映に失敗しました。',
+      });
+    } finally {
+      setImportingText(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       {tab === 'editor' ? (
         <>
           {/* 入力フォーム（印刷時は非表示） */}
           <div className="space-y-4 print:hidden">
+            {/* テキスト貼り付け自動入力（継続用 / 初回用 / 一部テキスト対応） */}
+            <section className="liquid-glass rounded-3xl p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setImportOpen((prev) => !prev)}
+                  className="flex items-center gap-2 text-left text-xs font-extrabold text-slate-800"
+                >
+                  <Sparkles className="h-4 w-4 text-amber-500" />
+                  <span>テキストから自動入力（継続用 / 初回用）</span>
+                  {importOpen ? (
+                    <ChevronUp className="h-4 w-4 text-slate-400" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4 text-slate-400" />
+                  )}
+                </button>
+                {importText && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setImportText('');
+                      setImportSummary(null);
+                    }}
+                    className="rounded-full bg-slate-900/5 px-2.5 py-1 text-[11px] font-bold text-slate-500 hover:text-slate-800"
+                  >
+                    クリア
+                  </button>
+                )}
+              </div>
+
+              {importOpen && (
+                <div className="space-y-2">
+                  <textarea
+                    rows={4}
+                    value={importText}
+                    onChange={(e) => setImportText(e.target.value)}
+                    placeholder={`提出テキスト（全部または一部）をそのまま貼り付け\n例：\n【宛名】株式会社〇〇\n【請求者】山田太郎\n【件名】活動行動費\n・山田太郎、30,000円`}
+                    className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none focus:border-slate-900"
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-medium text-slate-500">
+                      未登録の宛名・請求者は自動でレコード登録されます
+                    </span>
+                    <button
+                      type="button"
+                      disabled={!importText.trim() || importingText}
+                      onClick={() => void handleApplyImportText()}
+                      className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-900 px-4 py-2 text-xs font-extrabold text-white shadow-sm transition active:scale-95 disabled:opacity-40"
+                    >
+                      {importingText ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Sparkles className="h-3.5 w-3.5" />
+                      )}
+                      <span>{importingText ? '反映中...' : '解析して反映'}</span>
+                    </button>
+                  </div>
+                  {importSummary && (
+                    <div
+                      className={`rounded-2xl px-3.5 py-2 text-xs font-bold ${
+                        importSummary.ok
+                          ? 'bg-emerald-500/15 text-emerald-900'
+                          : 'bg-rose-500/15 text-rose-900'
+                      }`}
+                    >
+                      {importSummary.message}
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
             {voiceDraftReady && (
               <section className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-sky-200 bg-sky-50/90 px-4 py-3.5 shadow-sm">
                 <div className="text-xs font-extrabold text-sky-900">
