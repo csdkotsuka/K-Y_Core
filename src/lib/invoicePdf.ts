@@ -55,10 +55,11 @@ export async function generateInvoicePdfBlob(
 
     const pageWidth = pdf.internal.pageSize.getWidth(); // 210mm
     const pageHeight = pdf.internal.pageSize.getHeight(); // 297mm
-    const marginX = 16; // mm（参照PDFの左右余白に合わせたA4余白）
-    const marginY = 24; // mm（参照PDFの上部余白に合わせたA4余白）
+    const marginX = 26; // mm（左右の余白を広げてコンテンツ横幅を狭める）
+    const marginY = 30; // mm（上部の余白を広めに確保）
+    const marginBottom = 18; // mm
     const maxW = pageWidth - marginX * 2;
-    const maxH = pageHeight - marginY * 2;
+    const maxH = pageHeight - marginY - marginBottom;
 
     const aspect = img.width / img.height;
     let renderW = maxW;
