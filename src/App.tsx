@@ -168,6 +168,7 @@ import {
   updateInvoicePdfFilename,
 } from './lib/invoiceService';
 import { deliverPdfBlob, generateInvoicePdfBlob } from './lib/invoicePdf';
+import { uploadInvoicePdfToDrive } from './lib/invoiceDriveClient';
 import { savePspoFavorites, subscribePspoFavorites } from './lib/pspoService';
 import {
   deleteGeminiLiveHistorySession,
@@ -1642,13 +1643,21 @@ export function App() {
         prev.some((item) => item.id === saved.id) ? prev : [saved, ...prev]
       );
 
+      let driveSaved = false;
+      if (isFirebaseConfigured && authUser) {
+        setInvoicePdfStatus('Googleドライブに保存しています...');
+        const driveRes = await uploadInvoicePdfToDrive(authUser, filename, blob);
+        driveSaved = driveRes.uploaded;
+      }
+
       await deliverPdfBlob(blob, filename);
 
-      setInvoicePdfStatus('PDFを共有・履歴に保存しました');
+      const doneMsg = driveSaved
+        ? 'PDFを共有・履歴＆Googleドライブに保存しました'
+        : 'PDFを共有・履歴に保存しました';
+      setInvoicePdfStatus(doneMsg);
       window.setTimeout(() => {
-        setInvoicePdfStatus((prev) =>
-          prev === 'PDFを共有・履歴に保存しました' ? null : prev
-        );
+        setInvoicePdfStatus((prev) => (prev === doneMsg ? null : prev));
       }, 2800);
     } catch (err) {
       setInvoicePdfStatus(

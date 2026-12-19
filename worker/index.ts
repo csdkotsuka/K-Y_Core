@@ -5,6 +5,7 @@ import {
   handleGeminiLiveToken,
   handleGeminiMediaAnalyze,
 } from './gemini';
+import { handleInvoiceDriveUpload, type InvoiceDriveEnv } from './invoiceDrive';
 import { handleNotifyRequest } from './notify';
 import {
   handlePasskeyRequest,
@@ -12,7 +13,7 @@ import {
   verifyFirebaseIdToken,
 } from './passkey';
 
-interface Env extends CalendarEnv {
+interface Env extends CalendarEnv, InvoiceDriveEnv {
   ASSETS: {
     fetch: (request: Request) => Promise<Response>;
   };
@@ -301,6 +302,10 @@ export default {
 
     if (url.pathname === '/api/gemini-live-token' && request.method === 'POST') {
       return withSecurityHeaders(await handleGeminiLiveToken(request, env), true);
+    }
+
+    if (url.pathname === '/api/invoice/upload-drive' && request.method === 'POST') {
+      return withSecurityHeaders(await handleInvoiceDriveUpload(request, env), true);
     }
 
     const passkeyResponse = await handlePasskeyRequest(request, env, url.pathname);
