@@ -18,7 +18,6 @@ interface YuPasskeyGateViewProps {
  * ゆうアカウントでログインした際に必ず表示する Passkey 認証ゲート
  */
 export function YuPasskeyGateView({ user, onVerified }: YuPasskeyGateViewProps) {
-  const [checking, setChecking] = useState(true);
   const [hasPasskey, setHasPasskey] = useState(true);
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -26,18 +25,13 @@ export function YuPasskeyGateView({ user, onVerified }: YuPasskeyGateViewProps) 
 
   useEffect(() => {
     let active = true;
-    setChecking(true);
     void listPasskeys(user)
       .then((items) => {
         if (!active) return;
         setHasPasskey(items.length > 0);
       })
       .catch(() => {
-        if (!active) return;
-        setHasPasskey(true);
-      })
-      .finally(() => {
-        if (active) setChecking(false);
+        // 取得失敗時は通常のPasskey認証ボタンを維持する
       });
     return () => {
       active = false;
@@ -109,11 +103,6 @@ export function YuPasskeyGateView({ user, onVerified }: YuPasskeyGateViewProps) 
           {!passkeySupported ? (
             <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs font-bold text-amber-800">
               このブラウザは Passkey に対応していません。Safari 等の対応ブラウザから開いてください。
-            </div>
-          ) : checking ? (
-            <div className="mt-6 flex items-center justify-center gap-2 py-4 text-sm font-bold text-slate-500">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              <span>Passkey 状態を確認しています...</span>
             </div>
           ) : (
             <div className="mt-6 space-y-3">

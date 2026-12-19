@@ -493,31 +493,49 @@ export function App() {
       return;
     }
     let cancelled = false;
-    setYuPasskeyChecking(true);
+    const syncRole = inferRoleFromUser(authUser);
+
+    const resolvePasskeyGate = async (role: UserAvatarRole) => {
+      if (cancelled) return;
+      if (role !== 'yu') {
+        setYuPasskeyVerified(true);
+        setYuPasskeyChecking(false);
+        return;
+      }
+      try {
+        const sessionOk =
+          window.sessionStorage.getItem(`ky_yu_passkey_verified_${authUser.uid}`) === '1';
+        if (sessionOk) {
+          if (!cancelled) setYuPasskeyVerified(true);
+        } else {
+          const tokenRes = await authUser.getIdTokenResult();
+          const isPasskeySignIn = tokenRes.signInProvider === 'custom';
+          if (isPasskeySignIn) {
+            window.sessionStorage.setItem(`ky_yu_passkey_verified_${authUser.uid}`, '1');
+          }
+          if (!cancelled) setYuPasskeyVerified(isPasskeySignIn);
+        }
+      } catch {
+        if (!cancelled) setYuPasskeyVerified(false);
+      } finally {
+        if (!cancelled) setYuPasskeyChecking(false);
+      }
+    };
+
+    if (syncRole) {
+      setAvatarRole(syncRole);
+      setYuPasskeyChecking(false);
+      void resolvePasskeyGate(syncRole);
+    } else {
+      setYuPasskeyChecking(true);
+    }
+
     void fetchUserAvatarRole(authUser).then(async (loadedAvatarRole) => {
       if (cancelled) return;
       setAvatarRole(loadedAvatarRole);
-      if (loadedAvatarRole === 'yu') {
-        try {
-          const sessionOk =
-            window.sessionStorage.getItem(`ky_yu_passkey_verified_${authUser.uid}`) === '1';
-          if (sessionOk) {
-            if (!cancelled) setYuPasskeyVerified(true);
-          } else {
-            const tokenRes = await authUser.getIdTokenResult();
-            const isPasskeySignIn = tokenRes.signInProvider === 'custom';
-            if (isPasskeySignIn) {
-              window.sessionStorage.setItem(`ky_yu_passkey_verified_${authUser.uid}`, '1');
-            }
-            if (!cancelled) setYuPasskeyVerified(isPasskeySignIn);
-          }
-        } catch {
-          if (!cancelled) setYuPasskeyVerified(false);
-        }
-      } else {
-        setYuPasskeyVerified(true);
+      if (!syncRole) {
+        await resolvePasskeyGate(loadedAvatarRole);
       }
-      if (!cancelled) setYuPasskeyChecking(false);
     });
     void fetchCompanionEnabled(authUser.uid).then((enabled) => {
       if (!cancelled) {
