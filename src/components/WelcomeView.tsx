@@ -11,6 +11,7 @@ import {
   Images,
   MapPin,
   MessageCircle,
+  RefreshCw,
   Settings,
   type LucideIcon,
 } from 'lucide-react';
@@ -21,6 +22,8 @@ interface WelcomeViewProps {
   userRole: UserAvatarRole;
   moduleBadges: Partial<Record<AppModuleId, string>>;
   onNavigate: (mod: AppModuleId) => void;
+  onUpdateApp: () => void;
+  updatingApp?: boolean;
 }
 
 interface WelcomeFeatureItem {
@@ -112,6 +115,8 @@ export function WelcomeView({
   userRole,
   moduleBadges,
   onNavigate,
+  onUpdateApp,
+  updatingApp = false,
 }: WelcomeViewProps) {
   const greetingName = userRole === 'yu' ? 'ゆう' : 'かずひろ';
 
@@ -135,6 +140,15 @@ export function WelcomeView({
               かずひろ＆ゆうアプリ
             </h2>
           </div>
+          <button
+            type="button"
+            disabled={updatingApp}
+            onClick={onUpdateApp}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-2xl bg-emerald-500/15 px-3 py-2 text-xs font-extrabold text-emerald-900 transition hover:bg-emerald-500/25 active:scale-95 disabled:opacity-60"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${updatingApp ? 'animate-spin' : ''}`} />
+            <span>{updatingApp ? '更新中...' : 'アプリ更新'}</span>
+          </button>
         </div>
       </section>
 

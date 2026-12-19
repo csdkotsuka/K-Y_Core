@@ -1892,6 +1892,12 @@ export function App() {
             userRole={avatarRole}
             moduleBadges={moduleBadges}
             onNavigate={navigateModule}
+            updatingApp={updatingAppFromMenu}
+            onUpdateApp={() => {
+              if (updatingAppFromMenu) return;
+              setUpdatingAppFromMenu(true);
+              void forceHardReloadToLatest();
+            }}
           />
         ) : activeModule === 'accounting' ? (
           <>
