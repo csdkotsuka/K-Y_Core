@@ -1662,21 +1662,28 @@ export function App() {
       );
 
       let driveSaved = false;
+      let driveError: string | null = null;
       if (isFirebaseConfigured && authUser) {
         setInvoicePdfStatus('Googleドライブに保存しています...');
         const driveRes = await uploadInvoicePdfToDrive(authUser, filename, blob);
         driveSaved = driveRes.uploaded;
+        if (!driveRes.uploaded && driveRes.error) {
+          driveError = driveRes.error;
+          console.error('[InvoiceDrive] upload failed:', driveRes.error);
+        }
       }
 
       await deliverPdfBlob(blob, filename);
 
       const doneMsg = driveSaved
         ? 'PDFを共有・履歴＆Googleドライブに保存しました'
-        : 'PDFを共有・履歴に保存しました';
+        : driveError
+          ? `履歴に保存しました（Drive保存失敗: ${driveError}）`
+          : 'PDFを共有・履歴に保存しました';
       setInvoicePdfStatus(doneMsg);
       window.setTimeout(() => {
         setInvoicePdfStatus((prev) => (prev === doneMsg ? null : prev));
-      }, 2800);
+      }, driveError ? 8000 : 2800);
     } catch (err) {
       setInvoicePdfStatus(
         err instanceof Error ? err.message : 'PDFの作成に失敗しました。'

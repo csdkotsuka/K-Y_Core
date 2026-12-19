@@ -85,8 +85,28 @@ export async function handleInvoiceDriveUpload(
     try {
       parsed = JSON.parse(text) as typeof parsed;
     } catch {
+      const isLoginRedirect =
+        gasRes.url.includes('accounts.google.com') ||
+        text.includes('ServiceLogin') ||
+        text.includes('accounts.google.com');
+      if (isLoginRedirect) {
+        return json(
+          {
+            error:
+              'GASがGoogleログインを要求しています。GASのデプロイ設定で「アクセスできるユーザー」を「全員」にして再デプロイしてください。',
+          },
+          502
+        );
+      }
+      const snippet = text
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 120);
       return json(
-        { error: `GAS からの応答解析に失敗しました (${gasRes.status})` },
+        {
+          error: `GAS からの応答解析に失敗しました (${gasRes.status})${snippet ? `: ${snippet}` : ''}`,
+        },
         502
       );
     }
