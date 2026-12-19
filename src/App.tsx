@@ -1673,17 +1673,20 @@ export function App() {
         }
       }
 
-      await deliverPdfBlob(blob, filename);
-
       const doneMsg = driveSaved
         ? 'PDFを共有・履歴＆Googleドライブに保存しました'
         : driveError
           ? `履歴に保存しました（Drive保存失敗: ${driveError}）`
           : 'PDFを共有・履歴に保存しました';
       setInvoicePdfStatus(doneMsg);
-      window.setTimeout(() => {
-        setInvoicePdfStatus((prev) => (prev === doneMsg ? null : prev));
-      }, driveError ? 8000 : 2800);
+
+      await deliverPdfBlob(blob, filename);
+
+      if (!driveError) {
+        window.setTimeout(() => {
+          setInvoicePdfStatus((prev) => (prev === doneMsg ? null : prev));
+        }, 3500);
+      }
     } catch (err) {
       setInvoicePdfStatus(
         err instanceof Error ? err.message : 'PDFの作成に失敗しました。'
@@ -2113,11 +2116,21 @@ export function App() {
       {/* PDF作成中のフローティング進捗バナー */}
       {activeModule === 'invoice' && invoicePdfStatus && (
         <div className="pointer-events-none fixed inset-x-0 bottom-24 z-40 flex justify-center px-4 print:hidden">
-          <div className="liquid-glass-bar flex items-center gap-2 rounded-full px-4 py-2 text-xs font-extrabold text-slate-900 shadow-lg">
+          <div className="pointer-events-auto liquid-glass-bar flex max-w-md items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-extrabold text-slate-900 shadow-lg">
             {exportingInvoicePdf && (
-              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-300 border-t-slate-900" />
+              <span className="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-slate-300 border-t-slate-900" />
             )}
-            <span>{invoicePdfStatus}</span>
+            <span className="break-words">{invoicePdfStatus}</span>
+            {!exportingInvoicePdf && (
+              <button
+                type="button"
+                onClick={() => setInvoicePdfStatus(null)}
+                className="ml-1 shrink-0 rounded-full px-1.5 py-0.5 text-slate-500 hover:bg-slate-200/60 hover:text-slate-900"
+                aria-label="閉じる"
+              >
+                ×
+              </button>
+            )}
           </div>
         </div>
       )}
