@@ -91,7 +91,36 @@ export function triggerBlobDownload(blob: Blob, filename: string): void {
 }
 
 /**
- * 請求書シートから 1ページの PDF Blob を生成し、直接ダウンロードする。
+ * スマホ（iOS等）では PDF ファイルのみを共有シートで渡し、アプリのURLが混ざらないようにする。
+ * ファイル共有非対応の環境（PC等）では通常のダウンロードを実行する。
+ */
+export async function deliverPdfBlob(blob: Blob, filename: string): Promise<void> {
+  const safeName = filename.endsWith('.pdf') ? filename : `${filename}.pdf`;
+
+  if (
+    typeof navigator !== 'undefined' &&
+    typeof navigator.share === 'function' &&
+    typeof navigator.canShare === 'function' &&
+    typeof File === 'function'
+  ) {
+    const pdfFile = new File([blob], safeName, { type: 'application/pdf' });
+    if (navigator.canShare({ files: [pdfFile] })) {
+      try {
+        await navigator.share({ files: [pdfFile] });
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
+      }
+    }
+  }
+
+  triggerBlobDownload(blob, safeName);
+}
+
+/**
+ * 請求書シートから 1ページの PDF Blob を生成し、共有またはダウンロードする。
  * 保存用に生成した Blob も返却する。
  */
 export async function downloadInvoicePdf(
@@ -99,6 +128,6 @@ export async function downloadInvoicePdf(
   filename: string
 ): Promise<Blob> {
   const blob = await generateInvoicePdfBlob(sourceElement);
-  triggerBlobDownload(blob, filename);
+  await deliverPdfBlob(blob, filename);
   return blob;
 }

@@ -65,6 +65,7 @@ import { WelcomeView } from './components/WelcomeView';
 import { WishlistBottomNav } from './components/WishlistBottomNav';
 import { WishlistModal } from './components/WishlistModal';
 import { WishlistView, type WishlistAuthorFilter } from './components/WishlistView';
+import { YuPasskeyGateView } from './components/YuPasskeyGateView';
 import {
   fetchSettings,
   fetchTransactions,
@@ -166,7 +167,7 @@ import {
   subscribeInvoiceParties,
   updateInvoicePdfFilename,
 } from './lib/invoiceService';
-import { downloadInvoicePdf } from './lib/invoicePdf';
+import { deliverPdfBlob, generateInvoicePdfBlob } from './lib/invoicePdf';
 import { savePspoFavorites, subscribePspoFavorites } from './lib/pspoService';
 import {
   deleteGeminiLiveHistorySession,
@@ -340,6 +341,8 @@ export function App() {
 
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState<boolean>(!isFirebaseConfigured || !auth);
+  const [yuPasskeyVerified, setYuPasskeyVerified] = useState(false);
+  const [yuPasskeyChecking, setYuPasskeyChecking] = useState(false);
 
   const [activeTab, setActiveTab] = useState<AccountingTab>('home');
   const [scanOpen, setScanOpen] = useState(false);
@@ -467,6 +470,8 @@ export function App() {
   useEffect(() => {
     if (!isFirebaseConfigured) return;
     if (!authUser) {
+      setYuPasskeyVerified(false);
+      setYuPasskeyChecking(false);
       setRecords([]);
       setSettings(DEFAULT_SETTINGS);
       setTodos([]);
@@ -487,10 +492,31 @@ export function App() {
       return;
     }
     let cancelled = false;
-    void fetchUserAvatarRole(authUser).then((loadedAvatarRole) => {
-      if (!cancelled) {
-        setAvatarRole(loadedAvatarRole);
+    setYuPasskeyChecking(true);
+    void fetchUserAvatarRole(authUser).then(async (loadedAvatarRole) => {
+      if (cancelled) return;
+      setAvatarRole(loadedAvatarRole);
+      if (loadedAvatarRole === 'yu') {
+        try {
+          const sessionOk =
+            window.sessionStorage.getItem(`ky_yu_passkey_verified_${authUser.uid}`) === '1';
+          if (sessionOk) {
+            if (!cancelled) setYuPasskeyVerified(true);
+          } else {
+            const tokenRes = await authUser.getIdTokenResult();
+            const isPasskeySignIn = tokenRes.signInProvider === 'custom';
+            if (isPasskeySignIn) {
+              window.sessionStorage.setItem(`ky_yu_passkey_verified_${authUser.uid}`, '1');
+            }
+            if (!cancelled) setYuPasskeyVerified(isPasskeySignIn);
+          }
+        } catch {
+          if (!cancelled) setYuPasskeyVerified(false);
+        }
+      } else {
+        setYuPasskeyVerified(true);
       }
+      if (!cancelled) setYuPasskeyChecking(false);
     });
     void fetchCompanionEnabled(authUser.uid).then((enabled) => {
       if (!cancelled) {
@@ -1596,7 +1622,7 @@ export function App() {
         ? `請求書 ${senderName}${recipientName ? `（${recipientName}）` : ''}${dateCompact}.pdf`
         : `請求書 ${senderName}${dateCompact}.pdf`;
 
-      const blob = await downloadInvoicePdf(sheetEl, filename);
+      const blob = await generateInvoicePdfBlob(sheetEl);
 
       setInvoicePdfStatus('履歴に保存しています...');
       const recordId = `inv_pdf_${Date.now()}_${crypto.randomUUID().slice(0, 6)}`;
@@ -1612,14 +1638,16 @@ export function App() {
         createdBy: avatarRole,
       });
 
-      if (!isFirebaseConfigured || !authUser) {
-        setInvoiceHistory((prev) => [saved, ...prev]);
-      }
+      setInvoiceHistory((prev) =>
+        prev.some((item) => item.id === saved.id) ? prev : [saved, ...prev]
+      );
 
-      setInvoicePdfStatus('PDFをダウンロード＆履歴に保存しました');
+      await deliverPdfBlob(blob, filename);
+
+      setInvoicePdfStatus('PDFを共有・履歴に保存しました');
       window.setTimeout(() => {
         setInvoicePdfStatus((prev) =>
-          prev === 'PDFをダウンロード＆履歴に保存しました' ? null : prev
+          prev === 'PDFを共有・履歴に保存しました' ? null : prev
         );
       }, 2800);
     } catch (err) {
@@ -1693,6 +1721,32 @@ export function App() {
 
   if (isFirebaseConfigured && !authUser) {
     return <LoginView />;
+  }
+
+  if (isFirebaseConfigured && authUser && yuPasskeyChecking) {
+    return (
+      <div className="mx-auto flex min-h-dvh w-full max-w-4xl items-center justify-center px-4 sm:px-6">
+        <div className="liquid-glass rounded-3xl px-6 py-5 text-base font-bold text-slate-700">
+          認証状態を確認中...
+        </div>
+      </div>
+    );
+  }
+
+  if (isFirebaseConfigured && authUser && avatarRole === 'yu' && !yuPasskeyVerified) {
+    return (
+      <YuPasskeyGateView
+        user={authUser}
+        onVerified={() => {
+          try {
+            window.sessionStorage.setItem(`ky_yu_passkey_verified_${authUser.uid}`, '1');
+          } catch {
+            // ignore
+          }
+          setYuPasskeyVerified(true);
+        }}
+      />
+    );
   }
 
   return (

@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { FloatingModal } from './FloatingModal';
 import { DeleteConfirmModal } from './DeleteConfirmModal';
-import { triggerBlobDownload } from '../lib/invoicePdf';
+import { deliverPdfBlob } from '../lib/invoicePdf';
 import type { InvoiceTab } from './InvoiceBottomNav';
 import type {
   InvoiceHonorific,
@@ -1048,7 +1048,7 @@ export function InvoiceView({
                                 const res = await fetch(item.pdfUrl);
                                 if (!res.ok) throw new Error('fetch failed');
                                 const blob = await res.blob();
-                                triggerBlobDownload(blob, item.filename);
+                                await deliverPdfBlob(blob, item.filename);
                               } catch {
                                 window.open(item.pdfUrl, '_blank', 'noopener,noreferrer');
                               } finally {
