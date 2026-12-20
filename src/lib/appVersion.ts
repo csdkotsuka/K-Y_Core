@@ -56,11 +56,23 @@ export async function checkForNewAppVersion(): Promise<void> {
     const latestId = typeof data?.buildId === 'string' ? data.buildId.trim() : '';
     if (!latestId || latestId === __APP_BUILD_ID__) return;
 
-    // 同一ビルドへの無限リロードを防止
+    // 短時間での無限リロードを防止しつつ、時間が経ってから再開した際は再試行する
     try {
-      const lastAttempted = window.sessionStorage.getItem(RELOAD_GUARD_KEY);
-      if (lastAttempted === latestId) return;
-      window.sessionStorage.setItem(RELOAD_GUARD_KEY, latestId);
+      const rawGuard = window.sessionStorage.getItem(RELOAD_GUARD_KEY);
+      if (rawGuard) {
+        const parsed = JSON.parse(rawGuard) as { id?: string; at?: number };
+        if (
+          parsed.id === latestId &&
+          typeof parsed.at === 'number' &&
+          Date.now() - parsed.at < 5 * 60 * 1000
+        ) {
+          return;
+        }
+      }
+      window.sessionStorage.setItem(
+        RELOAD_GUARD_KEY,
+        JSON.stringify({ id: latestId, at: Date.now() })
+      );
     } catch {
       // sessionStorage が使えない環境は無視
     }

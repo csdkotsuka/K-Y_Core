@@ -355,7 +355,7 @@ export function App() {
     const runCheck = () => {
       void checkForNewAppVersion();
     };
-    const timer = window.setTimeout(runCheck, 1200);
+    runCheck();
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
         runCheck();
@@ -368,10 +368,11 @@ export function App() {
     };
     document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('pageshow', handlePageShow);
+    window.addEventListener('focus', runCheck);
     return () => {
-      window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('pageshow', handlePageShow);
+      window.removeEventListener('focus', runCheck);
     };
   }, []);
 
@@ -2041,12 +2042,6 @@ export function App() {
             userRole={avatarRole}
             moduleBadges={moduleBadges}
             onNavigate={navigateModule}
-            updatingApp={updatingAppFromMenu}
-            onUpdateApp={() => {
-              if (updatingAppFromMenu) return;
-              setUpdatingAppFromMenu(true);
-              void forceHardReloadToLatest();
-            }}
             moodStatus={moodStatus}
             onOpenMoodModal={() => setAvatarModalOpen(true)}
           />
