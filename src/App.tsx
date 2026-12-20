@@ -1989,7 +1989,7 @@ export function App() {
       <div
         className={`mx-auto min-h-full w-full max-w-4xl px-4 pt-2 sm:px-6 print:min-h-0 print:max-w-none print:p-0 ${
           activeModule === 'messages'
-            ? 'pb-[calc(5.25rem+env(safe-area-inset-bottom))]'
+            ? 'pb-[calc(5.75rem+env(safe-area-inset-bottom))]'
             : 'pb-[calc(9.5rem+env(safe-area-inset-bottom))]'
         }`}
       >

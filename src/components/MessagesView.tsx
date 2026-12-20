@@ -593,7 +593,10 @@ export function MessagesView({
             );
           })
         )}
-        <div ref={bottomRef} />
+        <div
+          ref={bottomRef}
+          className="scroll-mb-[calc(5.25rem+max(0.75rem,env(safe-area-inset-bottom)))]"
+        />
       </div>
 
       {/* 下部入力バー */}
