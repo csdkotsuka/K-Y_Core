@@ -17,13 +17,17 @@ import {
   type PasskeySummary,
 } from '../lib/passkeyClient';
 import type { UserAvatarRole } from '../lib/userProfileService';
+import type { MessageNotificationSettings } from '../types/message';
 import { ChangelogSection } from './ChangelogSection';
+import { MessageNotificationSettingsSection } from './MessageNotificationSettingsSection';
 
 interface PasskeyHubViewProps {
   user: User | null;
   avatarRole: UserAvatarRole;
   companionEnabled: boolean;
   onToggleCompanion: (enabled: boolean) => void;
+  notificationSettings: MessageNotificationSettings;
+  onSaveNotificationSettings: (next: MessageNotificationSettings) => Promise<void>;
 }
 
 export function PasskeyHubView({
@@ -31,6 +35,8 @@ export function PasskeyHubView({
   avatarRole,
   companionEnabled,
   onToggleCompanion,
+  notificationSettings,
+  onSaveNotificationSettings,
 }: PasskeyHubViewProps) {
   const [passkeys, setPasskeys] = useState<PasskeySummary[]>([]);
   const [loadingList, setLoadingList] = useState(false);
@@ -248,6 +254,12 @@ export function PasskeyHubView({
           </div>
         )}
       </section>
+
+      <MessageNotificationSettingsSection
+        currentUid={user?.uid || ''}
+        notificationSettings={notificationSettings}
+        onSaveNotificationSettings={onSaveNotificationSettings}
+      />
 
       <ChangelogSection />
     </div>

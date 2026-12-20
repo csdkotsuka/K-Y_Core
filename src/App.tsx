@@ -47,7 +47,6 @@ import { InvoiceBottomNav, type InvoiceTab } from './components/InvoiceBottomNav
 import { InvoiceView } from './components/InvoiceView';
 import { KazuhiroBackgroundPhotos } from './components/KazuhiroBackgroundPhotos';
 import { LoginView } from './components/LoginView';
-import { MessagesBottomNav, type MessagesTab } from './components/MessagesBottomNav';
 import { MessagesView } from './components/MessagesView';
 import { MochikunCompanion } from './components/MochikunCompanion';
 import { PasskeyHubView } from './components/PasskeyHubView';
@@ -429,7 +428,6 @@ export function App() {
   } | null>(null);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [messagesTab, setMessagesTab] = useState<MessagesTab>('chat');
   const [consultingState, setConsultingState] = useState<ConsultingStudioState>(() =>
     createEmptyConsultingState()
   );
@@ -2063,13 +2061,10 @@ export function App() {
           />
         ) : activeModule === 'messages' ? (
           <MessagesView
-            tab={messagesTab}
             currentUid={authUser?.uid || ''}
             messages={messages}
-            notificationSettings={notificationSettings}
             onSendMessage={handleSendMessage}
             onDeleteMessage={handleDeleteMessage}
-            onSaveNotificationSettings={handleSaveNotificationSettings}
           />
         ) : activeModule === 'consulting' ? (
           <ConsultingView
@@ -2130,6 +2125,8 @@ export function App() {
             avatarRole={avatarRole}
             companionEnabled={companionEnabled}
             onToggleCompanion={handleToggleCompanion}
+            notificationSettings={notificationSettings}
+            onSaveNotificationSettings={handleSaveNotificationSettings}
           />
         )}
       </main>
@@ -2234,13 +2231,6 @@ export function App() {
             setAlbumUploadOpen(true);
           }}
           totalCount={photos.length}
-        />
-      )}
-
-      {activeModule === 'messages' && (
-        <MessagesBottomNav
-          activeTab={messagesTab}
-          onSelectTab={setMessagesTab}
         />
       )}
 
@@ -2552,8 +2542,8 @@ export function App() {
               onClick={() => setGeminiOpen(true)}
               aria-label="Gemini アシスタントを開く"
               className={`fixed right-4 z-40 flex h-14 w-14 items-center justify-center rounded-[18px] border border-white/95 bg-white/95 shadow-[0_12px_28px_-6px_rgba(15,23,42,0.22),0_0_0_1px_rgba(148,163,184,0.16)] backdrop-blur-xl transition-all hover:scale-105 active:scale-95 sm:right-6 print:hidden ${
-                activeModule === 'messages' && messagesTab === 'chat'
-                  ? 'bottom-[calc(9.5rem+max(0.5rem,env(safe-area-inset-bottom)))]'
+                activeModule === 'messages'
+                  ? 'bottom-[calc(5.25rem+max(0.75rem,env(safe-area-inset-bottom)))]'
                   : 'bottom-[calc(5.75rem+env(safe-area-inset-bottom))]'
               }`}
             >

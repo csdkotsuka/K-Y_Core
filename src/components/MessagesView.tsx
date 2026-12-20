@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
-  Bell,
   Check,
   Clock,
   Copy,
@@ -15,11 +14,9 @@ import {
   X,
 } from 'lucide-react';
 import { FloatingModal } from './FloatingModal';
-import type { MessagesTab } from './MessagesBottomNav';
 import { EMOJI_CATEGORIES, REACTION_GIFS } from '../lib/emojiCatalog';
 import { markMessagesAsRead } from '../lib/messageService';
-import { registerPushToken } from '../lib/pushClient';
-import type { ChatMessage, MessageLocation, MessageNotificationSettings } from '../types/message';
+import type { ChatMessage, MessageLocation } from '../types/message';
 
 function resolveSenderDisplayName(msg: ChatMessage): string {
   if (msg.senderName === 'ゆう' || msg.senderName === 'かずひろ') {
@@ -32,10 +29,8 @@ function resolveSenderDisplayName(msg: ChatMessage): string {
 }
 
 interface MessagesViewProps {
-  tab: MessagesTab;
   currentUid: string;
   messages: ChatMessage[];
-  notificationSettings: MessageNotificationSettings;
   onSendMessage: (
     text: string,
     file?: File | null,
@@ -43,7 +38,6 @@ interface MessagesViewProps {
     options?: { location?: MessageLocation; expiresAt?: number }
   ) => Promise<void>;
   onDeleteMessage: (msg: ChatMessage) => Promise<void>;
-  onSaveNotificationSettings: (next: MessageNotificationSettings) => Promise<void>;
 }
 
 function formatTimeHm(ts: number): string {
@@ -66,13 +60,10 @@ function formatBytes(bytes: number): string {
 }
 
 export function MessagesView({
-  tab,
   currentUid,
   messages,
-  notificationSettings,
   onSendMessage,
   onDeleteMessage,
-  onSaveNotificationSettings,
 }: MessagesViewProps) {
   const [text, setText] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -100,31 +91,12 @@ export function MessagesView({
   const longPressTimerRef = useRef<number | null>(null);
   const longPressOriginRef = useRef<{ x: number; y: number } | null>(null);
 
-  const [enabled, setEnabled] = useState(notificationSettings.enabled);
-  const [startTime, setStartTime] = useState(notificationSettings.startTime);
-  const [endTime, setEndTime] = useState(notificationSettings.endTime);
-  const [savingSettings, setSavingSettings] = useState(false);
-  const [settingsSavedMsg, setSettingsSavedMsg] = useState<string | null>(null);
-  const [permState, setPermState] = useState<NotificationPermission | 'unsupported'>(() =>
-    typeof window !== 'undefined' && 'Notification' in window
-      ? Notification.permission
-      : 'unsupported'
-  );
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages.length]);
 
   useEffect(() => {
-    setEnabled(notificationSettings.enabled);
-    setStartTime(notificationSettings.startTime);
-    setEndTime(notificationSettings.endTime);
-  }, [notificationSettings]);
-
-  useEffect(() => {
-    if (tab === 'chat') {
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [messages.length, tab]);
-
-  useEffect(() => {
-    if (tab !== 'chat' || !currentUid) return;
+    if (!currentUid) return;
     const unreadIds = messages
       .filter(
         (m) =>
@@ -135,7 +107,7 @@ export function MessagesView({
     if (unreadIds.length > 0) {
       void markMessagesAsRead(unreadIds, currentUid);
     }
-  }, [messages, tab, currentUid]);
+  }, [messages, currentUid]);
 
   const cancelLongPress = () => {
     if (longPressTimerRef.current !== null) {
@@ -350,149 +322,10 @@ export function MessagesView({
     }
   };
 
-  const handleRequestPermission = async () => {
-    setSettingsSavedMsg(null);
-    const result = await registerPushToken(currentUid, true);
-    if (typeof window !== 'undefined' && 'Notification' in window) {
-      setPermState(Notification.permission);
-    }
-    if (result.ok) {
-      setSettingsSavedMsg('この端末へのプッシュ通知を有効にしました。');
-    } else if (result.reason) {
-      setSettingsSavedMsg(result.reason);
-    }
-  };
-
-  const handleSaveSettings = async (e: FormEvent) => {
-    e.preventDefault();
-    if (savingSettings) return;
-    setSavingSettings(true);
-    setSettingsSavedMsg(null);
-    try {
-      await onSaveNotificationSettings({
-        ...notificationSettings,
-        enabled,
-        startTime,
-        endTime,
-        updatedAt: Date.now(),
-      });
-      if (permState === 'granted') {
-        await registerPushToken(currentUid, false);
-      }
-      setSettingsSavedMsg('通知設定を保存しました。');
-    } finally {
-      setSavingSettings(false);
-    }
-  };
-
-  if (tab === 'settings') {
-    return (
-      <div className="space-y-4">
-        <section className="liquid-glass rounded-3xl p-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-slate-900 text-white">
-              <Bell className="h-6 w-6" />
-            </div>
-            <div>
-              <h2 className="text-xl font-black text-slate-900">通知の時間設定</h2>
-              <div className="text-xs font-bold text-slate-500">
-                メッセージ通知を受け取る時間帯を設定します
-              </div>
-            </div>
-          </div>
-
-          {settingsSavedMsg && (
-            <div className="mt-4 rounded-2xl bg-emerald-500/10 px-4 py-3 text-sm font-bold text-emerald-800">
-              {settingsSavedMsg}
-            </div>
-          )}
-
-          <form onSubmit={handleSaveSettings} className="mt-5 space-y-4">
-            <label className="flex cursor-pointer items-center justify-between rounded-2xl bg-white/75 px-4 py-3.5">
-              <span className="text-base font-extrabold text-slate-900">
-                メッセージ通知を有効にする
-              </span>
-              <input
-                type="checkbox"
-                checked={enabled}
-                onChange={(e) => setEnabled(e.target.checked)}
-                className="h-5 w-5 accent-slate-900"
-              />
-            </label>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="min-w-0">
-                <label className="mb-1.5 block text-xs font-extrabold text-slate-600">
-                  通知開始時刻
-                </label>
-                <input
-                  type="time"
-                  value={startTime}
-                  disabled={!enabled}
-                  onChange={(e) => setStartTime(e.target.value)}
-                  className="w-full min-w-0 max-w-full appearance-none rounded-2xl border border-slate-200 bg-white px-3 py-3 text-base font-bold text-slate-900 outline-none focus:border-slate-900 disabled:opacity-50"
-                />
-              </div>
-              <div className="min-w-0">
-                <label className="mb-1.5 block text-xs font-extrabold text-slate-600">
-                  通知終了時刻
-                </label>
-                <input
-                  type="time"
-                  value={endTime}
-                  disabled={!enabled}
-                  onChange={(e) => setEndTime(e.target.value)}
-                  className="w-full min-w-0 max-w-full appearance-none rounded-2xl border border-slate-200 bg-white px-3 py-3 text-base font-bold text-slate-900 outline-none focus:border-slate-900 disabled:opacity-50"
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={savingSettings}
-              className="w-full rounded-2xl bg-slate-900 px-5 py-4 text-base font-extrabold text-white transition active:scale-[0.99] disabled:opacity-50"
-            >
-              {savingSettings ? '保存中...' : '通知設定を保存'}
-            </button>
-          </form>
-        </section>
-
-        <section className="liquid-glass rounded-3xl p-5 space-y-3">
-          <div className="text-sm font-extrabold text-slate-900">
-            端末の通知許可状態:{' '}
-            <span className="text-sky-700">
-              {permState === 'granted'
-                ? '許可済み'
-                : permState === 'denied'
-                  ? 'ブロック中（ブラウザ設定から変更）'
-                  : permState === 'unsupported'
-                    ? 'このブラウザは未対応'
-                    : '未許可'}
-            </span>
-          </div>
-          {(permState === 'default' || permState === 'granted') && (
-            <button
-              type="button"
-              onClick={handleRequestPermission}
-              className="w-full rounded-2xl bg-sky-500/15 px-4 py-3 text-sm font-extrabold text-sky-900 transition active:scale-[0.99]"
-            >
-              {permState === 'granted'
-                ? 'この端末のプッシュ通知を再登録する'
-                : 'プッシュ通知を許可する'}
-            </button>
-          )}
-          <p className="text-xs font-semibold leading-relaxed text-slate-500">
-            ※ iPhone でアプリを閉じていても通知を受け取るには、Safari の共有ボタン →「ホーム画面に追加」から開いたアプリ上で「プッシュ通知を許可する」を押してください。
-          </p>
-        </section>
-      </div>
-    );
-  }
-
   let lastDateLabel = '';
 
   return (
-    <div className="-mx-1.5 flex flex-col pb-[calc(10.5rem+env(safe-area-inset-bottom))]">
+    <div className="-mx-1.5 flex flex-col pb-[calc(6rem+env(safe-area-inset-bottom))]">
       {sendError && (
         <div
           role="alert"
@@ -752,11 +585,11 @@ export function MessagesView({
         <div ref={bottomRef} />
       </div>
 
-      {/* 下部入力バー（ボトムナビの上） */}
+      {/* 下部入力バー */}
       <form
         ref={composerRef}
         onSubmit={handleSubmit}
-        className="fixed inset-x-0 bottom-[calc(5.125rem+max(0.5rem,env(safe-area-inset-bottom)))] z-30 mx-auto w-full max-w-4xl px-4 sm:px-6"
+        className="fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto w-full max-w-4xl px-4 sm:px-6"
       >
         {pickerOpen && (
           <div className="liquid-glass mb-2 overflow-hidden rounded-3xl p-3 shadow-xl">
