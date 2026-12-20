@@ -1884,20 +1884,16 @@ export function App() {
   }
 
   return (
-    <div
-      ref={appScrollRef}
-      onScroll={(e) => setIsScrolled(e.currentTarget.scrollTop > 8)}
-      className="h-dvh w-full overflow-y-auto overflow-x-hidden overscroll-y-contain print:h-auto print:overflow-visible"
-    >
-      <div className="mx-auto min-h-full w-full max-w-4xl px-4 pb-[calc(9.5rem+env(safe-area-inset-bottom))] sm:px-6 print:min-h-0 print:max-w-none print:p-0">
-      {/* ヘッダー（ハンバーガーメニュー・固定ヘッダー） */}
+    <div className="flex h-dvh w-full flex-col overflow-hidden print:h-auto print:overflow-visible">
+      {/* ヘッダー（ハンバーガーメニュー・常時固定ヘッダー） */}
       <header
-        className={`sticky top-0 z-30 -mx-4 mb-4 flex items-center justify-between px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] transition-all duration-200 sm:-mx-6 sm:px-6 print:hidden ${
+        className={`z-30 w-full shrink-0 transition-all duration-200 print:hidden ${
           isScrolled
             ? 'border-b border-white/75 bg-white/75 shadow-[0_8px_24px_-8px_rgba(15,23,42,0.16)] backdrop-blur-xl'
             : 'bg-transparent'
         }`}
       >
+        <div className="mx-auto flex w-full max-w-4xl items-center justify-between px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
@@ -1982,7 +1978,21 @@ export function App() {
             </button>
           )}
         </div>
+        </div>
       </header>
+
+      <div
+        ref={appScrollRef}
+        onScroll={(e) => setIsScrolled(e.currentTarget.scrollTop > 8)}
+        className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain print:overflow-visible"
+      >
+      <div
+        className={`mx-auto min-h-full w-full max-w-4xl px-4 pt-2 sm:px-6 print:min-h-0 print:max-w-none print:p-0 ${
+          activeModule === 'messages'
+            ? 'pb-[calc(5.25rem+env(safe-area-inset-bottom))]'
+            : 'pb-[calc(9.5rem+env(safe-area-inset-bottom))]'
+        }`}
+      >
 
       {/* PWA（ホーム画面に追加）案内バナー：スマホの通常ブラウザ時のみ表示 */}
       {showPwaInstallPrompt && (
@@ -2790,6 +2800,7 @@ export function App() {
       {companionEnabled && avatarRole === 'kazuhiro' && (
         <KazuhiroBackgroundPhotos />
       )}
+      </div>
       </div>
     </div>
   );

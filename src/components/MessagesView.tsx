@@ -91,8 +91,19 @@ export function MessagesView({
   const longPressTimerRef = useRef<number | null>(null);
   const longPressOriginRef = useRef<{ x: number; y: number } | null>(null);
 
+  const initialScrollDoneRef = useRef(false);
+
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (messages.length === 0) return;
+    const isInitial = !initialScrollDoneRef.current;
+    initialScrollDoneRef.current = true;
+    const id = window.requestAnimationFrame(() => {
+      bottomRef.current?.scrollIntoView({
+        behavior: isInitial ? 'auto' : 'smooth',
+        block: 'end',
+      });
+    });
+    return () => window.cancelAnimationFrame(id);
   }, [messages.length]);
 
   useEffect(() => {
@@ -325,7 +336,7 @@ export function MessagesView({
   let lastDateLabel = '';
 
   return (
-    <div className="-mx-1.5 flex flex-col pb-[calc(6rem+env(safe-area-inset-bottom))]">
+    <div className="-mx-1.5 flex flex-col pb-2">
       {sendError && (
         <div
           role="alert"
