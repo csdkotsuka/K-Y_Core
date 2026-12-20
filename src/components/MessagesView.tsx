@@ -20,7 +20,20 @@ import { EMOJI_CATEGORIES, REACTION_GIFS } from '../lib/emojiCatalog';
 import { markMessagesAsRead } from '../lib/messageService';
 import type { ChatMessage, MessageLocation } from '../types/message';
 
-const QUICK_REACTIONS = ['❤️', '😂', '👍', '🥹', '👏', '✨'] as const;
+const QUICK_REACTIONS = [
+  '❤️',
+  '😂',
+  '👍',
+  '🥹',
+  '👏',
+  '✨',
+  '😍',
+  '🙏',
+  '😘',
+  '🤗',
+  '😢',
+  '🫶',
+] as const;
 
 function resolveSenderDisplayName(msg: ChatMessage): string {
   if (msg.senderName === 'ゆう' || msg.senderName === 'かずひろ') {
@@ -660,52 +673,58 @@ export function MessagesView({
                   {/* クイックリアクション＆（自分のメッセージは）削除バー */}
                   {reactionMenuMsgId === msg.id && (
                     <div
-                      className={`mt-1.5 flex items-center gap-1 rounded-full border border-white/90 bg-white/95 px-2 py-1 shadow-lg backdrop-blur-xl ${
+                      className={`mt-1.5 rounded-2xl border border-white/90 bg-white/95 p-2 shadow-lg backdrop-blur-xl ${
                         isMine ? 'self-end' : 'self-start'
                       }`}
                     >
-                      {QUICK_REACTIONS.map((emoji) => {
-                        const reactors = Array.isArray(msg.reactions?.[emoji])
-                          ? msg.reactions![emoji]
-                          : [];
-                        const active = reactors.includes(currentUid);
-                        return (
+                      <div className="grid grid-cols-6 gap-1">
+                        {QUICK_REACTIONS.map((emoji) => {
+                          const reactors = Array.isArray(msg.reactions?.[emoji])
+                            ? msg.reactions![emoji]
+                            : [];
+                          const active = reactors.includes(currentUid);
+                          return (
+                            <button
+                              key={emoji}
+                              type="button"
+                              onClick={() => {
+                                setReactionMenuMsgId(null);
+                                void onToggleReaction(msg, emoji);
+                              }}
+                              className={`flex h-9 w-9 items-center justify-center rounded-full text-xl leading-none transition hover:scale-110 active:scale-90 ${
+                                active ? 'bg-pink-100 ring-1 ring-pink-300' : 'hover:bg-slate-100'
+                              }`}
+                            >
+                              {emoji}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="mt-1.5 flex items-center justify-end gap-1.5 border-t border-slate-100 pt-1.5">
+                        {isMine && (
                           <button
-                            key={emoji}
                             type="button"
                             onClick={() => {
                               setReactionMenuMsgId(null);
-                              void onToggleReaction(msg, emoji);
+                              setDeleteTargetMsg(msg);
                             }}
-                            className={`flex h-8 w-8 items-center justify-center rounded-full text-lg leading-none transition hover:scale-110 active:scale-90 ${
-                              active ? 'bg-pink-100 ring-1 ring-pink-300' : 'hover:bg-slate-100'
-                            }`}
+                            aria-label="メッセージを削除"
+                            className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1 text-[11px] font-extrabold text-rose-600 transition hover:bg-rose-100 active:scale-95"
                           >
-                            {emoji}
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>削除</span>
                           </button>
-                        );
-                      })}
-                      {isMine && (
+                        )}
                         <button
                           type="button"
-                          onClick={() => {
-                            setReactionMenuMsgId(null);
-                            setDeleteTargetMsg(msg);
-                          }}
-                          aria-label="メッセージを削除"
-                          className="ml-0.5 flex h-8 w-8 items-center justify-center rounded-full bg-rose-50 text-rose-600 transition hover:bg-rose-100 active:scale-90"
+                          onClick={() => setReactionMenuMsgId(null)}
+                          aria-label="閉じる"
+                          className="inline-flex items-center gap-0.5 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600 transition hover:bg-slate-200 active:scale-95"
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <X className="h-3 w-3" />
+                          <span>閉じる</span>
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setReactionMenuMsgId(null)}
-                        aria-label="閉じる"
-                        className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
+                      </div>
                     </div>
                   )}
 
