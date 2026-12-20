@@ -17,6 +17,7 @@ import {
   MapPin,
   Menu,
   MessageCircle,
+  Navigation,
   Phone,
   Radio,
   RefreshCw,
@@ -1824,6 +1825,20 @@ export function App() {
         </div>
 
         <div className="mr-12 flex shrink-0 items-center gap-2">
+          {avatarRole === 'kazuhiro' && (
+            <a
+              href={`https://maps.apple.com/?daddr=${encodeURIComponent(
+                '〒791-3134 愛媛県伊予郡松前町西古泉140-1'
+              )}&dirflg=d`}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Appleマップでルート案内（愛媛県伊予郡松前町西古泉140-1）"
+              title="Appleマップでルート案内"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-sky-500/15 text-sky-600 shadow-xs transition active:scale-95"
+            >
+              <Navigation className="h-5 w-5" />
+            </a>
+          )}
           <button
             type="button"
             onClick={handleOpenCallModal}
