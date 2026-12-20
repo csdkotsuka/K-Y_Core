@@ -101,7 +101,6 @@ import {
   DEFAULT_NOTIFICATION_SETTINGS,
   deleteMessage,
   fetchNotificationSettings,
-  isWithinNotificationWindow,
   saveNotificationSettings,
   sendMessage,
   subscribeMessages,
@@ -486,13 +485,6 @@ export function App() {
   const [moduleActivity, setModuleActivity] = useState<ModuleActivityMap>({});
   const lastSeenMsgIdRef = useRef<string | null>(null);
   const messagesInitializedRef = useRef(false);
-  const notificationSettingsRef = useRef<MessageNotificationSettings>(
-    DEFAULT_NOTIFICATION_SETTINGS
-  );
-
-  useEffect(() => {
-    notificationSettingsRef.current = notificationSettings;
-  }, [notificationSettings]);
 
   useEffect(() => {
     if (!isFirebaseConfigured || !auth) {
@@ -695,73 +687,6 @@ export function App() {
       }
       if (latest && latest.id !== lastSeenMsgIdRef.current) {
         lastSeenMsgIdRef.current = latest.id;
-        if (
-          latest.senderUid !== authUser.uid &&
-          typeof window !== 'undefined' &&
-          'Notification' in window &&
-          Notification.permission === 'granted' &&
-          isWithinNotificationWindow(notificationSettingsRef.current)
-        ) {
-          const notifTitle = latest.senderName || '新着メッセージ';
-          const notifBody =
-            latest.text ||
-            (latest.attachment ? `添付: ${latest.attachment.name}` : '');
-          if ('serviceWorker' in navigator) {
-            void navigator.serviceWorker
-              .getRegistration()
-              .then((reg) => {
-                if (reg) {
-                  return reg.showNotification(notifTitle, {
-                    body: notifBody,
-                    icon: '/icon-192.png',
-                    badge: '/icon-192.png',
-                    data: { url: '/messages' },
-                  });
-                }
-                const notif = new Notification(notifTitle, {
-                  body: notifBody,
-                  icon: '/icon-192.png',
-                });
-                notif.onclick = () => {
-                  window.focus();
-                  setActiveModule('messages');
-                  if (window.location.pathname !== MODULE_PATHS.messages) {
-                    window.history.pushState({}, '', MODULE_PATHS.messages);
-                  }
-                  appScrollRef.current?.scrollTo({ top: 0 });
-                  notif.close();
-                };
-                return undefined;
-              })
-              .catch(() => {
-                const notif = new Notification(notifTitle, {
-                  body: notifBody,
-                  icon: '/icon-192.png',
-                });
-                notif.onclick = () => {
-                  window.focus();
-                  setActiveModule('messages');
-                  if (window.location.pathname !== MODULE_PATHS.messages) {
-                    window.history.pushState({}, '', MODULE_PATHS.messages);
-                  }
-                  notif.close();
-                };
-              });
-          } else {
-            const notif = new Notification(notifTitle, {
-              body: notifBody,
-              icon: '/icon-192.png',
-            });
-            notif.onclick = () => {
-              window.focus();
-              setActiveModule('messages');
-              if (window.location.pathname !== MODULE_PATHS.messages) {
-                window.history.pushState({}, '', MODULE_PATHS.messages);
-              }
-              notif.close();
-            };
-          }
-        }
       }
     });
     return () => {

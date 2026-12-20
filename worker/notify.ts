@@ -149,9 +149,13 @@ export async function handleNotifyRequest(
       const endTime = fields.endTime?.stringValue || '22:00';
       if (!isWithinJstWindow(startTime, endTime)) continue;
 
-      const tokens = (fields.fcmTokens?.arrayValue?.values || [])
-        .map((v) => v.stringValue)
-        .filter((t): t is string => Boolean(t));
+      const tokens = Array.from(
+        new Set(
+          (fields.fcmTokens?.arrayValue?.values || [])
+            .map((v) => v.stringValue)
+            .filter((t): t is string => Boolean(t))
+        )
+      );
 
       for (const token of tokens) {
         const fcmRes = await fetch(
