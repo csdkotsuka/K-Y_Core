@@ -64,7 +64,8 @@ export async function registerPushToken(
 export async function triggerPushNotify(
   user: User,
   senderName: string,
-  text: string
+  text: string,
+  url = '/messages'
 ): Promise<void> {
   try {
     const idToken = await user.getIdToken();
@@ -74,7 +75,7 @@ export async function triggerPushNotify(
         'Content-Type': 'application/json',
         Authorization: `Bearer ${idToken}`,
       },
-      body: JSON.stringify({ senderName, text }),
+      body: JSON.stringify({ senderName, text, url }),
     });
   } catch {
     // 通知送信失敗はチャット送信自体のエラーにしない

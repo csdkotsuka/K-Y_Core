@@ -104,7 +104,12 @@ export async function handleNotifyRequest(
     const body = (await request.json()) as {
       senderName?: string;
       text?: string;
+      url?: string;
     };
+
+    const rawUrl = typeof body.url === 'string' ? body.url.trim() : '';
+    const targetUrl =
+      rawUrl.startsWith('/') && !rawUrl.startsWith('//') ? rawUrl : '/messages';
 
     const accessToken = await getGoogleAccessToken(sa);
     const docsRes = await fetch(
@@ -164,9 +169,12 @@ export async function handleNotifyRequest(
                   title,
                   body: messageBody,
                 },
+                data: {
+                  url: targetUrl,
+                },
                 webpush: {
                   fcm_options: {
-                    link: '/messages',
+                    link: targetUrl,
                   },
                 },
               },

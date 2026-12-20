@@ -308,6 +308,35 @@ export function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
+  // 通知タップ時のディープリンク遷移（iOS PWA 等の既存ウィンドウ向け）
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    const handleSwMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; url?: string } | undefined;
+      if (!data || data.type !== 'KY_NOTIFICATION_NAVIGATE' || typeof data.url !== 'string') {
+        return;
+      }
+      try {
+        const parsed = new URL(data.url, window.location.origin);
+        if (parsed.origin !== window.location.origin) return;
+        const targetMod = getModuleFromPathname(parsed.pathname);
+        setActiveModule(targetMod);
+        const targetPath = MODULE_PATHS[targetMod];
+        if (window.location.pathname !== targetPath) {
+          window.history.pushState({}, '', targetPath);
+        }
+        appScrollRef.current?.scrollTo({ top: 0 });
+        window.scrollTo({ top: 0 });
+      } catch {
+        // ignore invalid URL from message
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', handleSwMessage);
+    return () => {
+      navigator.serviceWorker.removeEventListener('message', handleSwMessage);
+    };
+  }, []);
+
   // PWA再起動・フォアグラウンド復帰時にサーバー上の最新ビルドを自動検知して更新する
   useEffect(() => {
     const runCheck = () => {

@@ -4,8 +4,38 @@ function sanitizeTargetUrl(rawUrl) {
   if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
     return trimmed;
   }
+  try {
+    const parsed = new URL(trimmed, self.location.origin);
+    if (parsed.origin === self.location.origin) {
+      return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    }
+  } catch {
+    // ignore invalid URL
+  }
   return '/messages';
 }
+
+function extractTargetUrl(payload) {
+  const data = (payload && payload.data) || {};
+  const candidate =
+    data.url ||
+    data.link ||
+    (payload && payload.fcmOptions && payload.fcmOptions.link) ||
+    (payload &&
+      payload.webpush &&
+      payload.webpush.fcm_options &&
+      payload.webpush.fcm_options.link) ||
+    (payload && payload.notification && payload.notification.click_action);
+  return sanitizeTargetUrl(candidate);
+}
+
+self.addEventListener('install', () => {
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(self.clients.claim());
+});
 
 self.addEventListener('push', (event) => {
   if (!event.data) return;
@@ -21,7 +51,7 @@ self.addEventListener('push', (event) => {
   const data = payload.data || {};
   const title = notif.title || data.title || 'かずひろ＆ゆうアプリ';
   const body = notif.body || data.body || '新しいメッセージが届きました';
-  const targetUrl = sanitizeTargetUrl(data.url);
+  const targetUrl = extractTargetUrl(payload);
 
   event.waitUntil(
     self.registration.showNotification(title, {
@@ -38,22 +68,45 @@ self.addEventListener('notificationclick', (event) => {
   const targetUrl = sanitizeTargetUrl(
     event.notification.data && event.notification.data.url
   );
+  const absoluteUrl = new URL(targetUrl, self.location.origin).href;
 
   event.waitUntil(
     self.clients
       .matchAll({ type: 'window', includeUncontrolled: true })
-      .then((clientList) => {
-        for (const client of clientList) {
-          if ('focus' in client) {
-            client.focus();
-            if ('navigate' in client) {
-              return client.navigate(targetUrl);
-            }
-            return client;
+      .then(async (clientList) => {
+        const sameOriginClients = clientList.filter((c) => {
+          try {
+            return new URL(c.url).origin === self.location.origin;
+          } catch {
+            return false;
           }
+        });
+        const targetClient = sameOriginClients[0] || clientList[0];
+
+        if (targetClient) {
+          if ('focus' in targetClient) {
+            try {
+              await targetClient.focus();
+            } catch {
+              // ignore focus failure on some mobile WebViews
+            }
+          }
+          // iOS PWA では client.navigate() が無視される場合があるため postMessage で即座に遷移させる
+          if ('postMessage' in targetClient) {
+            targetClient.postMessage({
+              type: 'KY_NOTIFICATION_NAVIGATE',
+              url: targetUrl,
+            });
+            return targetClient;
+          }
+          if ('navigate' in targetClient) {
+            return targetClient.navigate(absoluteUrl).catch(() => undefined);
+          }
+          return targetClient;
         }
+
         if (self.clients.openWindow) {
-          return self.clients.openWindow(targetUrl);
+          return self.clients.openWindow(absoluteUrl);
         }
         return undefined;
       })
