@@ -11,7 +11,8 @@ export type MoodId =
   | 'tired'
   | 'hungry'
   | 'moving'
-  | 'focused';
+  | 'focused'
+  | 'lonely';
 
 export interface MoodOption {
   id: MoodId;
@@ -54,6 +55,14 @@ export const MOOD_OPTIONS: MoodOption[] = [
     bgClass: 'bg-rose-50',
     textClass: 'text-rose-800',
     ringClass: 'ring-rose-300',
+  },
+  {
+    id: 'lonely',
+    emoji: '😢',
+    label: '寂しい',
+    bgClass: 'bg-violet-50',
+    textClass: 'text-violet-800',
+    ringClass: 'ring-violet-300',
   },
   {
     id: 'happy',
