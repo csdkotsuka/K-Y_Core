@@ -84,17 +84,26 @@ export async function sendMessage(params: {
     if (!storage) {
       throw new Error('Firebase Storage が設定されていません。');
     }
-    const isImage = params.file.type.startsWith('image/');
-    const isGif = params.file.type === 'image/gif';
+    const isImage =
+      params.file.type.startsWith('image/') ||
+      /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(params.file.name);
+    const isGif =
+      params.file.type === 'image/gif' || /\.gif$/i.test(params.file.name);
     let uploadBlob: Blob = params.file;
     let contentType = params.file.type || 'application/octet-stream';
     const safeName = params.file.name.replace(/[^a-zA-Z0-9._-]/g, '_') || 'file';
     let storagePath = `messages/${id}_${safeName}`;
 
     if (isImage && !isGif) {
-      uploadBlob = await compressImageToJpeg(params.file);
-      contentType = 'image/jpeg';
-      storagePath = `messages/${id}.jpg`;
+      try {
+        uploadBlob = await compressImageToJpeg(params.file);
+        contentType = 'image/jpeg';
+        storagePath = `messages/${id}.jpg`;
+      } catch {
+        // HEIC等で変換に失敗した場合は元ファイルをそのまま送信する
+        uploadBlob = params.file;
+        contentType = params.file.type || 'application/octet-stream';
+      }
     } else if (isGif) {
       contentType = 'image/gif';
       storagePath = `messages/${id}.gif`;

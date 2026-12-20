@@ -65,13 +65,70 @@ export function MessagesView({
   onSendMessage,
   onDeleteMessage,
 }: MessagesViewProps) {
-  const [text, setText] = useState('');
+  const DRAFT_KEY = 'ky_core_message_draft_v1';
+  const DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
+
+  const [text, setText] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    try {
+      const raw = window.localStorage.getItem(DRAFT_KEY);
+      if (!raw) return '';
+      const parsed = JSON.parse(raw) as { text?: string; savedAt?: number };
+      if (
+        typeof parsed?.text === 'string' &&
+        typeof parsed?.savedAt === 'number' &&
+        Date.now() - parsed.savedAt <= DRAFT_TTL_MS
+      ) {
+        return parsed.text;
+      }
+      window.localStorage.removeItem(DRAFT_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    return '';
+  });
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedFilePreviewUrl, setSelectedFilePreviewUrl] = useState<string | null>(null);
   const [attachmentExpirePreset, setAttachmentExpirePreset] = useState<
     'none' | '24h' | '3d' | '7d' | 'custom'
   >('none');
   const [attachmentExpireCustom, setAttachmentExpireCustom] = useState('');
   const [sending, setSending] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      if (text) {
+        window.localStorage.setItem(
+          DRAFT_KEY,
+          JSON.stringify({ text, savedAt: Date.now() })
+        );
+      } else {
+        window.localStorage.removeItem(DRAFT_KEY);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [text]);
+
+  useEffect(() => {
+    if (!selectedFile) {
+      setSelectedFilePreviewUrl(null);
+      return;
+    }
+    const looksLikeImage =
+      selectedFile.type.startsWith('image/') ||
+      /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(selectedFile.name);
+    if (!looksLikeImage) {
+      setSelectedFilePreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(selectedFile);
+    setSelectedFilePreviewUrl(url);
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [selectedFile]);
   const [sendingLocation, setSendingLocation] = useState(false);
   const [copiedLocId, setCopiedLocId] = useState<string | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
@@ -764,10 +821,45 @@ export function MessagesView({
         )}
 
         <div className="liquid-glass-bar rounded-3xl p-2">
+          {sendError && (
+            <div
+              role="alert"
+              className="mb-1.5 flex items-center justify-between gap-2 rounded-2xl bg-rose-500/12 px-3 py-2 text-xs font-bold text-rose-700"
+            >
+              <span className="min-w-0 flex-1 break-words">{sendError}</span>
+              <button
+                type="button"
+                onClick={() => setSendError(null)}
+                aria-label="エラーを閉じる"
+                className="shrink-0"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
           {selectedFile && (
             <div className="mb-1.5 space-y-1.5 rounded-2xl bg-slate-900/5 px-3 py-2 text-xs font-bold text-slate-700">
               <div className="flex items-center justify-between gap-2">
-                <span className="truncate">添付: {selectedFile.name}</span>
+                <div className="flex min-w-0 items-center gap-2">
+                  {selectedFilePreviewUrl ? (
+                    <img
+                      src={selectedFilePreviewUrl}
+                      alt={selectedFile.name}
+                      className="h-9 w-9 shrink-0 rounded-lg border border-white object-cover shadow-2xs"
+                    />
+                  ) : (
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-slate-600">
+                      <FileText className="h-4 w-4" />
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="truncate">{selectedFile.name}</div>
+                    <div className="text-[10px] font-semibold text-slate-400">
+                      {formatBytes(selectedFile.size)}
+                    </div>
+                  </div>
+                </div>
                 <button
                   type="button"
                   onClick={() => {
@@ -776,6 +868,7 @@ export function MessagesView({
                     setAttachmentExpireCustom('');
                   }}
                   aria-label="添付を取消"
+                  className="shrink-0 rounded-full p-1 hover:bg-slate-900/10"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -827,7 +920,8 @@ export function MessagesView({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              aria-label="ファイルを添付"
+              title="画像・ファイルを添付"
+              aria-label="画像・ファイルを添付"
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-900/5 text-slate-700 active:scale-95"
             >
               <Paperclip className="h-5 w-5" />
@@ -835,7 +929,6 @@ export function MessagesView({
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*,application/pdf,.pdf,.txt,.csv,.doc,.docx,.xls,.xlsx"
               onChange={handleFileChange}
               className="hidden"
             />
@@ -889,7 +982,11 @@ export function MessagesView({
               aria-label="送信"
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-900 text-white transition active:scale-95 disabled:opacity-40"
             >
-              <Send className="h-4 w-4" />
+              {sending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Send className="h-4 w-4" />
+              )}
             </button>
           </div>
         </div>
