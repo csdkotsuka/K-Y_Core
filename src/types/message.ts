@@ -25,6 +25,7 @@ export interface ChatMessage {
   location?: MessageLocation;
   expiresAt?: number;
   readBy?: string[];
+  reactions?: Record<string, string[]>;
   createdAt: number;
 }
 

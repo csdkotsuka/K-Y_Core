@@ -105,6 +105,7 @@ import {
   saveNotificationSettings,
   sendMessage,
   subscribeMessages,
+  toggleMessageReaction,
 } from './lib/messageService';
 import { registerPushToken, triggerPushNotify } from './lib/pushClient';
 import { deleteTodo, saveTodo, subscribeTodos, updateTodo } from './lib/todoService';
@@ -1499,6 +1500,37 @@ export function App() {
     await deleteMessage(msg);
   };
 
+  const handleToggleReaction = async (msg: ChatMessage, emoji: string) => {
+    if (!authUser) return;
+    const currentReactors = Array.isArray(msg.reactions?.[emoji])
+      ? msg.reactions![emoji]
+      : [];
+    const alreadyReacted = currentReactors.includes(authUser.uid);
+    const shouldAdd = !alreadyReacted;
+
+    await toggleMessageReaction(msg.id, emoji, authUser.uid, shouldAdd);
+
+    if (shouldAdd && msg.senderUid !== authUser.uid) {
+      const senderName = avatarRole === 'yu' ? 'ゆう' : 'かずひろ';
+      const trimmedText = (msg.text || '').trim();
+      const preview = trimmedText
+        ? `「${trimmedText.slice(0, 24)}${trimmedText.length > 24 ? '…' : ''}」`
+        : msg.attachment
+          ? '添付ファイル'
+          : msg.gifUrl
+            ? 'GIF'
+            : msg.location
+              ? '現在地'
+              : 'メッセージ';
+      void triggerPushNotify(
+        authUser,
+        `${senderName}がリアクション`,
+        `${preview} に ${emoji}`,
+        '/messages'
+      );
+    }
+  };
+
   const handleExecuteGeminiTask = async (draft: GeminiAppActionDraft) => {
     const now = Date.now();
     const actorEmail = authUser?.email || avatarRole;
@@ -2246,6 +2278,7 @@ export function App() {
             messages={messages}
             onSendMessage={handleSendMessage}
             onDeleteMessage={handleDeleteMessage}
+            onToggleReaction={handleToggleReaction}
           />
         ) : activeModule === 'consulting' ? (
           <ConsultingView

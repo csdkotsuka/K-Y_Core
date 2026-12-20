@@ -11,12 +11,16 @@ import {
   Search,
   Send,
   Smile,
+  SmilePlus,
+  Trash2,
   X,
 } from 'lucide-react';
 import { FloatingModal } from './FloatingModal';
 import { EMOJI_CATEGORIES, REACTION_GIFS } from '../lib/emojiCatalog';
 import { markMessagesAsRead } from '../lib/messageService';
 import type { ChatMessage, MessageLocation } from '../types/message';
+
+const QUICK_REACTIONS = ['❤️', '😂', '👍', '🥹', '👏', '✨'] as const;
 
 function resolveSenderDisplayName(msg: ChatMessage): string {
   if (msg.senderName === 'ゆう' || msg.senderName === 'かずひろ') {
@@ -38,6 +42,7 @@ interface MessagesViewProps {
     options?: { location?: MessageLocation; expiresAt?: number }
   ) => Promise<void>;
   onDeleteMessage: (msg: ChatMessage) => Promise<void>;
+  onToggleReaction: (msg: ChatMessage, emoji: string) => Promise<void>;
 }
 
 function formatTimeHm(ts: number): string {
@@ -64,7 +69,9 @@ export function MessagesView({
   messages,
   onSendMessage,
   onDeleteMessage,
+  onToggleReaction,
 }: MessagesViewProps) {
+  const [reactionMenuMsgId, setReactionMenuMsgId] = useState<string | null>(null);
   const DRAFT_KEY = 'ky_core_message_draft_v1';
   const DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -446,57 +453,47 @@ export function MessagesView({
                     }`}
                   >
                     <div
-                      onPointerDown={
+                      onPointerDown={(e) => {
+                        if (e.button !== 0 && e.pointerType === 'mouse') return;
+                        cancelLongPress();
+                        setLongPressMsgId(msg.id);
+                        longPressOriginRef.current = {
+                          x: e.clientX,
+                          y: e.clientY,
+                        };
+                        longPressTimerRef.current = window.setTimeout(() => {
+                          longPressTimerRef.current = null;
+                          longPressOriginRef.current = null;
+                          setLongPressMsgId(null);
+                          setReactionMenuMsgId(msg.id);
+                        }, 450);
+                      }}
+                      onPointerMove={(e) => {
+                        const origin = longPressOriginRef.current;
+                        if (!origin) return;
+                        if (
+                          Math.abs(e.clientX - origin.x) > 10 ||
+                          Math.abs(e.clientY - origin.y) > 10
+                        ) {
+                          cancelLongPress();
+                        }
+                      }}
+                      onPointerUp={cancelLongPress}
+                      onPointerCancel={cancelLongPress}
+                      onPointerLeave={cancelLongPress}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        cancelLongPress();
+                        setReactionMenuMsgId(msg.id);
+                      }}
+                      className={`select-none rounded-2xl px-3.5 py-2.5 text-sm font-semibold leading-relaxed shadow-xs transition-transform ${
                         isMine
-                          ? (e) => {
-                              if (e.button !== 0 && e.pointerType === 'mouse') return;
-                              cancelLongPress();
-                              setLongPressMsgId(msg.id);
-                              longPressOriginRef.current = {
-                                x: e.clientX,
-                                y: e.clientY,
-                              };
-                              longPressTimerRef.current = window.setTimeout(() => {
-                                longPressTimerRef.current = null;
-                                longPressOriginRef.current = null;
-                                setLongPressMsgId(null);
-                                setDeleteTargetMsg(msg);
-                              }, 500);
-                            }
-                          : undefined
-                      }
-                      onPointerMove={
-                        isMine
-                          ? (e) => {
-                              const origin = longPressOriginRef.current;
-                              if (!origin) return;
-                              if (
-                                Math.abs(e.clientX - origin.x) > 10 ||
-                                Math.abs(e.clientY - origin.y) > 10
-                              ) {
-                                cancelLongPress();
-                              }
-                            }
-                          : undefined
-                      }
-                      onPointerUp={isMine ? cancelLongPress : undefined}
-                      onPointerCancel={isMine ? cancelLongPress : undefined}
-                      onPointerLeave={isMine ? cancelLongPress : undefined}
-                      onContextMenu={
-                        isMine
-                          ? (e) => {
-                              e.preventDefault();
-                              cancelLongPress();
-                              setDeleteTargetMsg(msg);
-                            }
-                          : undefined
-                      }
-                      className={`rounded-2xl px-3.5 py-2.5 text-sm font-semibold leading-relaxed shadow-xs transition-transform ${
-                        isMine
-                          ? `select-none bg-slate-900 text-white ${
+                          ? `bg-slate-900 text-white ${
                               isPressing ? 'scale-[0.97] opacity-90' : ''
                             }`
-                          : 'liquid-glass text-slate-900'
+                          : `liquid-glass text-slate-900 ${
+                              isPressing ? 'scale-[0.97] opacity-90' : ''
+                            }`
                       }`}
                     >
                       {msg.attachment && (
@@ -635,6 +632,20 @@ export function MessagesView({
                     </div>
 
                     <div className="flex shrink-0 flex-col items-end gap-0.5 pb-0.5">
+                      {!isMine && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setReactionMenuMsgId((prev) =>
+                              prev === msg.id ? null : msg.id
+                            )
+                          }
+                          aria-label="リアクションを追加"
+                          className="mb-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-white/75 text-slate-400 shadow-2xs transition hover:bg-white hover:text-slate-700 active:scale-90"
+                        >
+                          <SmilePlus className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                       {isRead && (
                         <span className="text-[10px] font-extrabold text-sky-700">
                           既読
@@ -645,6 +656,93 @@ export function MessagesView({
                       </span>
                     </div>
                   </div>
+
+                  {/* クイックリアクション＆（自分のメッセージは）削除バー */}
+                  {reactionMenuMsgId === msg.id && (
+                    <div
+                      className={`mt-1.5 flex items-center gap-1 rounded-full border border-white/90 bg-white/95 px-2 py-1 shadow-lg backdrop-blur-xl ${
+                        isMine ? 'self-end' : 'self-start'
+                      }`}
+                    >
+                      {QUICK_REACTIONS.map((emoji) => {
+                        const reactors = Array.isArray(msg.reactions?.[emoji])
+                          ? msg.reactions![emoji]
+                          : [];
+                        const active = reactors.includes(currentUid);
+                        return (
+                          <button
+                            key={emoji}
+                            type="button"
+                            onClick={() => {
+                              setReactionMenuMsgId(null);
+                              void onToggleReaction(msg, emoji);
+                            }}
+                            className={`flex h-8 w-8 items-center justify-center rounded-full text-lg leading-none transition hover:scale-110 active:scale-90 ${
+                              active ? 'bg-pink-100 ring-1 ring-pink-300' : 'hover:bg-slate-100'
+                            }`}
+                          >
+                            {emoji}
+                          </button>
+                        );
+                      })}
+                      {isMine && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReactionMenuMsgId(null);
+                            setDeleteTargetMsg(msg);
+                          }}
+                          aria-label="メッセージを削除"
+                          className="ml-0.5 flex h-8 w-8 items-center justify-center rounded-full bg-rose-50 text-rose-600 transition hover:bg-rose-100 active:scale-90"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setReactionMenuMsgId(null)}
+                        aria-label="閉じる"
+                        className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
+
+                  {/* 付いているリアクション一覧 */}
+                  {msg.reactions &&
+                    Object.entries(msg.reactions).some(
+                      ([, uids]) => Array.isArray(uids) && uids.length > 0
+                    ) && (
+                      <div
+                        className={`mt-1 flex flex-wrap gap-1 ${
+                          isMine ? 'justify-end' : 'justify-start'
+                        }`}
+                      >
+                        {Object.entries(msg.reactions)
+                          .filter(([, uids]) => Array.isArray(uids) && uids.length > 0)
+                          .map(([emoji, uids]) => {
+                            const reactedByMe = uids.includes(currentUid);
+                            return (
+                              <button
+                                key={emoji}
+                                type="button"
+                                onClick={() => void onToggleReaction(msg, emoji)}
+                                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-extrabold shadow-2xs transition active:scale-90 ${
+                                  reactedByMe
+                                    ? 'bg-pink-50 text-pink-700 ring-1 ring-pink-300'
+                                    : 'bg-white/90 text-slate-700 ring-1 ring-slate-200/80'
+                                }`}
+                              >
+                                <span className="text-sm leading-none">{emoji}</span>
+                                {uids.length > 1 && (
+                                  <span className="text-[10px]">{uids.length}</span>
+                                )}
+                              </button>
+                            );
+                          })}
+                      </div>
+                    )}
                 </div>
               </div>
             );

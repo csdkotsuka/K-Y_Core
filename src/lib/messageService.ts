@@ -1,4 +1,6 @@
 import {
+  FieldPath,
+  arrayRemove,
   arrayUnion,
   collection,
   deleteDoc,
@@ -154,6 +156,20 @@ export async function markMessagesAsRead(
         readBy: arrayUnion(readerUid),
       })
     )
+  );
+}
+
+export async function toggleMessageReaction(
+  messageId: string,
+  emoji: string,
+  uid: string,
+  shouldAdd: boolean
+): Promise<void> {
+  if (!isFirebaseConfigured || !db || !messageId || !emoji || !uid) return;
+  await updateDoc(
+    doc(db, MESSAGES_COLLECTION, messageId),
+    new FieldPath('reactions', emoji),
+    shouldAdd ? arrayUnion(uid) : arrayRemove(uid)
   );
 }
 
