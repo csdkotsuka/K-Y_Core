@@ -143,6 +143,12 @@ export function PasskeyHubView({
         </div>
       </section>
 
+      <MessageNotificationSettingsSection
+        currentUid={user?.uid || ''}
+        notificationSettings={notificationSettings}
+        onSaveNotificationSettings={onSaveNotificationSettings}
+      />
+
       {isFirebaseConfigured && user && (
         <section className="liquid-glass rounded-3xl p-6">
           <div className="flex items-center gap-3">
@@ -254,12 +260,6 @@ export function PasskeyHubView({
           </div>
         )}
       </section>
-
-      <MessageNotificationSettingsSection
-        currentUid={user?.uid || ''}
-        notificationSettings={notificationSettings}
-        onSaveNotificationSettings={onSaveNotificationSettings}
-      />
 
       <ChangelogSection />
     </div>
