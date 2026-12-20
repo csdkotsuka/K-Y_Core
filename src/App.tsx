@@ -170,6 +170,17 @@ import {
 import { deliverPdfBlob, generateInvoicePdfBlob } from './lib/invoicePdf';
 import { uploadInvoicePdfToDrive } from './lib/invoiceDriveClient';
 import { savePspoFavorites, subscribePspoFavorites } from './lib/pspoService';
+import { MoodStatusPanel } from './components/MoodStatusPanel';
+import {
+  MAX_MOOD_HISTORY,
+  getMoodOption,
+  isMoodEntryActive,
+  loadLocalMoodStatus,
+  saveMoodStatusState,
+  subscribeMoodStatus,
+  type MoodId,
+  type MoodStatusState,
+} from './lib/moodService';
 import {
   deleteGeminiLiveHistorySession,
   saveGeminiLiveHistorySession,
@@ -248,6 +259,8 @@ export function App() {
   const [avatarRole, setAvatarRole] = useState<UserAvatarRole>('kazuhiro');
   const [companionEnabled, setCompanionEnabled] = useState<boolean>(true);
   const [avatarModalOpen, setAvatarModalOpen] = useState(false);
+  const [moodStatus, setMoodStatus] = useState<MoodStatusState>(() => loadLocalMoodStatus());
+  const [savingMood, setSavingMood] = useState(false);
   const [callModalOpen, setCallModalOpen] = useState(false);
   const [callTargetRole, setCallTargetRole] = useState<UserAvatarRole>('yu');
   const [callNumberCopied, setCallNumberCopied] = useState(false);
@@ -656,6 +669,9 @@ export function App() {
     const unsubscribeGeminiHistory = subscribeGeminiLiveHistory((items) => {
       setGeminiHistory(items);
     });
+    const unsubscribeMoodStatus = subscribeMoodStatus((next) => {
+      setMoodStatus(next);
+    });
     const unsubscribeMessages = subscribeMessages((items) => {
       const now = Date.now();
       const active: ChatMessage[] = [];
@@ -705,6 +721,7 @@ export function App() {
       if (unsubscribeInvoiceHistory) unsubscribeInvoiceHistory();
       if (unsubscribePspoFavorites) unsubscribePspoFavorites();
       if (unsubscribeGeminiHistory) unsubscribeGeminiHistory();
+      if (unsubscribeMoodStatus) unsubscribeMoodStatus();
       if (unsubscribeMessages) unsubscribeMessages();
     };
   }, [authUser]);
@@ -1773,6 +1790,58 @@ export function App() {
   };
 
   const currentModuleMeta = APP_MODULES.find((m) => m.id === activeModule);
+  const myMoodEntry = moodStatus.current[avatarRole];
+  const myActiveMood = isMoodEntryActive(myMoodEntry) ? myMoodEntry : null;
+  const myMoodOption = myActiveMood ? getMoodOption(myActiveMood.moodId) : undefined;
+
+  const handleSelectMood = async (moodId: MoodId) => {
+    if (savingMood) return;
+    const option = getMoodOption(moodId);
+    if (!option) return;
+    setSavingMood(true);
+    try {
+      const now = Date.now();
+      const entry = { role: avatarRole, moodId, updatedAt: now };
+      const next: MoodStatusState = {
+        current: {
+          ...moodStatus.current,
+          [avatarRole]: entry,
+        },
+        history: [entry, ...moodStatus.history].slice(0, MAX_MOOD_HISTORY),
+      };
+      setMoodStatus(next);
+      await saveMoodStatusState(next);
+
+      if (isFirebaseConfigured && authUser) {
+        const senderName = avatarRole === 'yu' ? 'ゆう' : 'かずひろ';
+        void triggerPushNotify(
+          authUser,
+          `${senderName}の今の気分`,
+          `${senderName}が「${option.label} ${option.emoji}」になりました`,
+          '/'
+        );
+      }
+    } finally {
+      setSavingMood(false);
+    }
+  };
+
+  const handleClearMood = async () => {
+    if (savingMood) return;
+    setSavingMood(true);
+    try {
+      const nextCurrent = { ...moodStatus.current };
+      delete nextCurrent[avatarRole];
+      const next: MoodStatusState = {
+        current: nextCurrent,
+        history: moodStatus.history,
+      };
+      setMoodStatus(next);
+      await saveMoodStatusState(next);
+    } finally {
+      setSavingMood(false);
+    }
+  };
 
   if (isFirebaseConfigured && !authReady) {
     return (
@@ -1887,14 +1956,29 @@ export function App() {
             <button
               type="button"
               onClick={() => setAvatarModalOpen(true)}
-              aria-label="ログイン中のユーザーアイコン"
-              className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-white shadow-md transition active:scale-95"
+              aria-label={
+                myMoodOption
+                  ? `ログイン中のユーザーアイコン（今の気分: ${myMoodOption.label}）`
+                  : 'ログイン中のユーザーアイコン（今の気分を入力する）'
+              }
+              title={myMoodOption ? `今の気分: ${myMoodOption.label}` : 'タップして今の気分を入力'}
+              className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-white bg-white shadow-md transition active:scale-95 ${
+                myMoodOption ? '' : 'animate-avatar-nudge ring-2 ring-pink-300/80'
+              }`}
             >
               <img
                 src={avatarRole === 'yu' ? '/avatar-yu.png' : '/avatar-kazuhiro.png'}
                 alt={avatarRole === 'yu' ? '裕子' : '和宏'}
-                className="h-full w-full object-cover"
+                className="h-full w-full rounded-full object-cover"
               />
+              {myMoodOption && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border border-white bg-white text-[12px] leading-none shadow-sm"
+                >
+                  {myMoodOption.emoji}
+                </span>
+              )}
             </button>
           )}
         </div>
@@ -1940,6 +2024,8 @@ export function App() {
               setUpdatingAppFromMenu(true);
               void forceHardReloadToLatest();
             }}
+            moodStatus={moodStatus}
+            onOpenMoodModal={() => setAvatarModalOpen(true)}
           />
         ) : activeModule === 'accounting' ? (
           <>
@@ -2293,9 +2379,17 @@ export function App() {
       <FloatingModal
         open={avatarModalOpen}
         onClose={() => setAvatarModalOpen(false)}
-        title="ログイン中のアイコン"
+        title="今の気分・アイコン"
       >
         <div className="space-y-4">
+          <MoodStatusPanel
+            myRole={avatarRole}
+            moodStatus={moodStatus}
+            saving={savingMood}
+            onSelectMood={(moodId) => void handleSelectMood(moodId)}
+            onClearMood={() => void handleClearMood()}
+          />
+
           <div className="grid grid-cols-2 gap-3">
             <button
               type="button"

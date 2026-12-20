@@ -17,6 +17,12 @@ import {
 } from 'lucide-react';
 import type { AppModuleId } from '../types/accounting';
 import type { UserAvatarRole } from '../lib/userProfileService';
+import {
+  formatMoodRelativeTime,
+  getMoodOption,
+  isMoodEntryActive,
+  type MoodStatusState,
+} from '../lib/moodService';
 
 interface WelcomeViewProps {
   userRole: UserAvatarRole;
@@ -24,6 +30,8 @@ interface WelcomeViewProps {
   onNavigate: (mod: AppModuleId) => void;
   onUpdateApp: () => void;
   updatingApp?: boolean;
+  moodStatus: MoodStatusState;
+  onOpenMoodModal: () => void;
 }
 
 interface WelcomeFeatureItem {
@@ -117,13 +125,16 @@ export function WelcomeView({
   onNavigate,
   onUpdateApp,
   updatingApp = false,
+  moodStatus,
+  onOpenMoodModal,
 }: WelcomeViewProps) {
   const greetingName = userRole === 'yu' ? 'ゆう' : 'かずひろ';
+  const partnerRole: UserAvatarRole = userRole === 'yu' ? 'kazuhiro' : 'yu';
 
   return (
     <div className="space-y-4">
       {/* 控えめなウェルカムヘッダーカード */}
-      <section className="liquid-glass rounded-3xl p-4 sm:p-5">
+      <section className="liquid-glass rounded-3xl p-4 sm:p-5 space-y-3">
         <div className="flex items-center gap-3.5 sm:gap-4">
           <div className="shrink-0 overflow-hidden rounded-2xl border border-slate-200/70 bg-white/90 p-1.5 shadow-xs">
             <img
@@ -150,6 +161,59 @@ export function WelcomeView({
             <span>{updatingApp ? '更新中...' : 'アプリ更新'}</span>
           </button>
         </div>
+
+        {/* ふたりの今の気分・調子（タップで登録・履歴モーダルを開く） */}
+        <button
+          type="button"
+          onClick={onOpenMoodModal}
+          className="grid w-full grid-cols-2 gap-2 text-left transition active:scale-[0.99]"
+        >
+          {([userRole, partnerRole] as const).map((role) => {
+            const raw = moodStatus.current[role];
+            const active = isMoodEntryActive(raw) ? raw : null;
+            const opt = active ? getMoodOption(active.moodId) : undefined;
+            const name = role === 'yu' ? 'ゆう' : 'かずひろ';
+            const avatar = role === 'yu' ? '/avatar-yu.png' : '/avatar-kazuhiro.png';
+            return (
+              <div
+                key={role}
+                className={`flex items-center gap-2 rounded-2xl px-3 py-2 ${
+                  opt ? `${opt.bgClass} ring-1 ${opt.ringClass}` : 'bg-white/65'
+                }`}
+              >
+                <img
+                  src={avatar}
+                  alt={name}
+                  className="h-7 w-7 shrink-0 rounded-full border border-white bg-white object-cover"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[10px] font-extrabold text-slate-500">
+                      {name}
+                    </span>
+                    {active && (
+                      <span className="text-[9px] font-semibold text-slate-400">
+                        {formatMoodRelativeTime(active.updatedAt)}
+                      </span>
+                    )}
+                  </div>
+                  {opt ? (
+                    <div className="flex items-center gap-1">
+                      <span className="text-sm leading-none">{opt.emoji}</span>
+                      <span className={`truncate text-xs font-extrabold ${opt.textClass}`}>
+                        {opt.label}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="text-[11px] font-bold text-slate-400">
+                      {role === userRole ? '気分を入力する' : 'まだ未入力'}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </button>
       </section>
 
       {/* できること一覧 */}
