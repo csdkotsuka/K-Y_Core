@@ -1,14 +1,16 @@
 export type InvoiceHonorific = '様' | '御中' | 'なし';
+export type InvoicePartyRole = 'recipient' | 'sender';
 
 export interface InvoiceParty {
   id: string;
+  role?: InvoicePartyRole;
   name: string;
   honorific?: InvoiceHonorific;
   postalCode?: string;
   address?: string;
   tel?: string;
   email?: string;
-  // 振込先（請求元・宛名と1レコードで管理）
+  // 振込先（請求元で管理）
   bankName?: string;
   branchName?: string;
   accountType?: '普通' | '当座';

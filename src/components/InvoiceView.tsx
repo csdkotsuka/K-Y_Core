@@ -30,6 +30,7 @@ import type {
   InvoiceItemPreset,
   InvoiceLineItem,
   InvoiceParty,
+  InvoicePartyRole,
   InvoicePdfRecord,
 } from '../types/invoice';
 
@@ -85,6 +86,19 @@ function formatRecipientLine(party?: InvoiceParty | null): string {
   if (party.honorific === 'なし') return party.name;
   const honorific = party.honorific || '様';
   return `${party.name}　${honorific}`;
+}
+
+function hasBankAccount(party: InvoiceParty): boolean {
+  return Boolean(
+    party.bankName?.trim() ||
+      party.accountNumber?.trim() ||
+      party.accountHolder?.trim()
+  );
+}
+
+function resolvePartyRole(party: InvoiceParty): InvoicePartyRole {
+  if (party.role === 'recipient' || party.role === 'sender') return party.role;
+  return hasBankAccount(party) ? 'sender' : 'recipient';
 }
 
 function createEmptyLine(): InvoiceLineItem {
@@ -185,6 +199,7 @@ export function InvoiceView({
   const [partyAssignTarget, setPartyAssignTarget] = useState<
     'recipient' | 'sender' | null
   >(null);
+  const [pRole, setPRole] = useState<InvoicePartyRole>('recipient');
   const [pName, setPName] = useState('');
   const [pHonorific, setPHonorific] = useState<InvoiceHonorific>('様');
   const [pPostal, setPPostal] = useState('');
@@ -209,6 +224,16 @@ export function InvoiceView({
   const [deletingParty, setDeletingParty] = useState(false);
   const [deleteTargetPreset, setDeleteTargetPreset] = useState<InvoiceItemPreset | null>(null);
   const [deletingPreset, setDeletingPreset] = useState(false);
+
+  const recipients = useMemo(
+    () => parties.filter((p) => resolvePartyRole(p) === 'recipient'),
+    [parties]
+  );
+
+  const senders = useMemo(
+    () => parties.filter((p) => resolvePartyRole(p) === 'sender'),
+    [parties]
+  );
 
   const recipient = useMemo(
     () => parties.find((p) => p.id === recipientId) || null,
@@ -287,10 +312,12 @@ export function InvoiceView({
 
   const openPartyModal = (
     party: InvoiceParty | null,
-    assignTarget: 'recipient' | 'sender' | null = null
+    assignTarget: 'recipient' | 'sender' | null = null,
+    defaultRole: InvoicePartyRole = 'recipient'
   ) => {
     setEditingParty(party);
     setPartyAssignTarget(assignTarget);
+    setPRole(party ? resolvePartyRole(party) : assignTarget || defaultRole);
     setPName(party?.name || '');
     setPHonorific(party?.honorific || '様');
     setPPostal(party?.postalCode || '');
@@ -313,24 +340,28 @@ export function InvoiceView({
       const now = Date.now();
       const party: InvoiceParty = {
         id: editingParty?.id || `inv_party_${now}_${crypto.randomUUID().slice(0, 6)}`,
+        role: pRole,
         name: pName.trim(),
         honorific: pHonorific,
         postalCode: pPostal.trim() || undefined,
         address: pAddress.trim() || undefined,
         tel: pTel.trim() || undefined,
         email: pEmail.trim() || undefined,
-        bankName: pBankName.trim() || undefined,
-        branchName: pBranchName.trim() || undefined,
-        accountType: pBankName.trim() ? pAccountType : undefined,
-        accountNumber: pAccountNumber.trim() || undefined,
-        accountHolder: pAccountHolder.trim() || undefined,
+        bankName: pRole === 'sender' ? pBankName.trim() || undefined : undefined,
+        branchName: pRole === 'sender' ? pBranchName.trim() || undefined : undefined,
+        accountType:
+          pRole === 'sender' && pBankName.trim() ? pAccountType : undefined,
+        accountNumber:
+          pRole === 'sender' ? pAccountNumber.trim() || undefined : undefined,
+        accountHolder:
+          pRole === 'sender' ? pAccountHolder.trim() || undefined : undefined,
         createdAt: editingParty?.createdAt || now,
         updatedAt: now,
       };
       await onSaveParty(party);
-      if (partyAssignTarget === 'recipient') {
+      if (partyAssignTarget === 'recipient' && pRole === 'recipient') {
         setRecipientId(party.id);
-      } else if (partyAssignTarget === 'sender') {
+      } else if (partyAssignTarget === 'sender' && pRole === 'sender') {
         setSenderId(party.id);
       }
       setPartyModalOpen(false);
@@ -402,16 +433,18 @@ export function InvoiceView({
       const actions: string[] = [];
       let workingParties = [...parties];
 
-      const findPartyByName = (name: string) => {
+      const findPartyByName = (name: string, targetRole: InvoicePartyRole) => {
         const target = normalizePartyName(name);
         return workingParties.find(
-          (p) => normalizePartyName(p.name) === target || p.name.trim() === name.trim()
+          (p) =>
+            resolvePartyRole(p) === targetRole &&
+            (normalizePartyName(p.name) === target || p.name.trim() === name.trim())
         );
       };
 
       // 1. 宛名（請求先）
       if (parsed.recipientName) {
-        const existingRecipient = findPartyByName(parsed.recipientName);
+        const existingRecipient = findPartyByName(parsed.recipientName, 'recipient');
         if (existingRecipient) {
           setRecipientId(existingRecipient.id);
           actions.push(`宛名「${existingRecipient.name}」（既存）`);
@@ -419,6 +452,7 @@ export function InvoiceView({
           const now = Date.now();
           const newRecipient: InvoiceParty = {
             id: `inv_party_${now}_${crypto.randomUUID().slice(0, 6)}`,
+            role: 'recipient',
             name: parsed.recipientName,
             honorific:
               parsed.recipientHonorific || inferHonorific(parsed.recipientName),
@@ -446,11 +480,12 @@ export function InvoiceView({
       );
 
       if (parsed.senderName) {
-        const existingSender = findPartyByName(parsed.senderName);
+        const existingSender = findPartyByName(parsed.senderName, 'sender');
         if (existingSender) {
           if (hasSenderDetails) {
             const updatedSender: InvoiceParty = {
               ...existingSender,
+              role: 'sender',
               postalCode: parsed.senderPostalCode || existingSender.postalCode,
               address: parsed.senderAddress || existingSender.address,
               tel: parsed.senderTel || existingSender.tel,
@@ -475,6 +510,7 @@ export function InvoiceView({
           const now = Date.now();
           const newSender: InvoiceParty = {
             id: `inv_party_${now}_${crypto.randomUUID().slice(0, 6)}`,
+            role: 'sender',
             name: parsed.senderName,
             honorific: inferHonorific(parsed.senderName),
             postalCode: parsed.senderPostalCode,
@@ -497,6 +533,7 @@ export function InvoiceView({
       } else if (hasSenderDetails && sender) {
         const updatedSender: InvoiceParty = {
           ...sender,
+          role: 'sender',
           postalCode: parsed.senderPostalCode || sender.postalCode,
           address: parsed.senderAddress || sender.address,
           tel: parsed.senderTel || sender.tel,
@@ -693,7 +730,7 @@ export function InvoiceView({
               </div>
             </section>
 
-            {/* 宛名・請求元（同じコレクションから選択） */}
+            {/* 宛名（請求先）・請求元（振込先） */}
             <section className="liquid-glass rounded-3xl p-4">
               <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2">
                 <div>
@@ -703,7 +740,7 @@ export function InvoiceView({
                     </label>
                     <button
                       type="button"
-                      onClick={() => openPartyModal(null, 'recipient')}
+                      onClick={() => openPartyModal(null, 'recipient', 'recipient')}
                       className="inline-flex items-center gap-1 rounded-full bg-slate-900/10 px-2.5 py-1 text-xs font-extrabold text-slate-800"
                     >
                       <Plus className="h-3.5 w-3.5" />
@@ -716,7 +753,7 @@ export function InvoiceView({
                     className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-base font-bold text-slate-900 outline-none focus:border-slate-900"
                   >
                     <option value="">選択してください...</option>
-                    {parties.map((p) => (
+                    {recipients.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name}
                         {p.honorific && p.honorific !== 'なし' ? `（${p.honorific}）` : ''}
@@ -732,7 +769,7 @@ export function InvoiceView({
                     </label>
                     <button
                       type="button"
-                      onClick={() => openPartyModal(null, 'sender')}
+                      onClick={() => openPartyModal(null, 'sender', 'sender')}
                       className="inline-flex items-center gap-1 rounded-full bg-slate-900/10 px-2.5 py-1 text-xs font-extrabold text-slate-800"
                     >
                       <Plus className="h-3.5 w-3.5" />
@@ -745,7 +782,7 @@ export function InvoiceView({
                     className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-base font-bold text-slate-900 outline-none focus:border-slate-900"
                   >
                     <option value="">選択してください...</option>
-                    {parties.map((p) => (
+                    {senders.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name}
                         {p.bankName ? `（${p.bankName}）` : ''}
@@ -1357,33 +1394,105 @@ export function InvoiceView({
           </section>
         </div>
       ) : tab === 'parties' ? (
-        /* 振込元･先タブ：宛先・請求元・振込先の管理 */
+        /* 振込元･先タブ：請求先（宛名）と請求元（振込先）を別テーブルで管理 */
         <div className="space-y-4">
+          {/* 請求先（宛名）テーブル */}
           <section className="liquid-glass rounded-3xl p-4 space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Building2 className="h-4 w-4 text-slate-700" />
+                <Building2 className="h-4 w-4 text-emerald-700" />
                 <h2 className="text-base font-extrabold text-slate-900">
-                  宛名・請求元・振込先（{parties.length}）
+                  請求先（宛名）（{recipients.length}）
                 </h2>
               </div>
               <button
                 type="button"
-                onClick={() => openPartyModal(null, null)}
+                onClick={() => openPartyModal(null, null, 'recipient')}
                 className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-3 py-1.5 text-xs font-extrabold text-white"
               >
                 <Plus className="h-3.5 w-3.5" />
-                追加
+                請求先を追加
               </button>
             </div>
 
-            {parties.length === 0 ? (
+            {recipients.length === 0 ? (
               <p className="py-4 text-center text-sm font-semibold text-slate-500">
-                まだ登録がありません
+                まだ請求先の登録がありません
               </p>
             ) : (
               <ul className="space-y-2">
-                {parties.map((p) => (
+                {recipients.map((p) => (
+                  <li
+                    key={p.id}
+                    className="flex items-start justify-between gap-2 rounded-2xl bg-white/80 p-3"
+                  >
+                    <div className="min-w-0 text-xs">
+                      <div className="text-sm font-extrabold text-slate-900">
+                        {p.name}
+                        {p.honorific && p.honorific !== 'なし'
+                          ? `（${p.honorific}）`
+                          : ''}
+                      </div>
+                      {p.address && (
+                        <div className="text-slate-600">
+                          {p.postalCode ? `〒${p.postalCode} ` : ''}
+                          {p.address}
+                        </div>
+                      )}
+                      {p.tel && (
+                        <div className="text-slate-500">TEL: {p.tel}</div>
+                      )}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openPartyModal(p, null, 'recipient')}
+                        aria-label="編集"
+                        className="rounded-xl p-2 text-slate-600 hover:bg-slate-100"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTargetParty(p)}
+                        aria-label="削除"
+                        className="rounded-xl p-2 text-rose-600 hover:bg-rose-50"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {/* 請求元（振込先あり）テーブル */}
+          <section className="liquid-glass rounded-3xl p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Building2 className="h-4 w-4 text-sky-700" />
+                <h2 className="text-base font-extrabold text-slate-900">
+                  請求元（振込先）（{senders.length}）
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => openPartyModal(null, null, 'sender')}
+                className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-3 py-1.5 text-xs font-extrabold text-white"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                請求元を追加
+              </button>
+            </div>
+
+            {senders.length === 0 ? (
+              <p className="py-4 text-center text-sm font-semibold text-slate-500">
+                まだ請求元の登録がありません
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {senders.map((p) => (
                   <li
                     key={p.id}
                     className="flex items-start justify-between gap-2 rounded-2xl bg-white/80 p-3"
@@ -1411,7 +1520,7 @@ export function InvoiceView({
                     <div className="flex shrink-0 items-center gap-1">
                       <button
                         type="button"
-                        onClick={() => openPartyModal(p, null)}
+                        onClick={() => openPartyModal(p, null, 'sender')}
                         aria-label="編集"
                         className="rounded-xl p-2 text-slate-600 hover:bg-slate-100"
                       >
@@ -1498,13 +1607,47 @@ export function InvoiceView({
         </div>
       )}
 
-      {/* 宛名・請求元・振込先 登録・編集モーダル */}
+      {/* 請求先・請求元（振込先） 登録・編集モーダル */}
       <FloatingModal
         open={partyModalOpen}
         onClose={() => setPartyModalOpen(false)}
-        title={editingParty ? '宛先・請求元を編集' : '宛先・請求元を登録'}
+        title={
+          editingParty
+            ? pRole === 'sender'
+              ? '請求元（振込先）を編集'
+              : '請求先（宛名）を編集'
+            : pRole === 'sender'
+              ? '請求元（振込先）を登録'
+              : '請求先（宛名）を登録'
+        }
       >
         <form onSubmit={handleSubmitParty} className="space-y-3">
+          {/* 請求先 / 請求元の区分切替 */}
+          <div className="grid grid-cols-2 gap-1 rounded-2xl bg-slate-900/10 p-1">
+            <button
+              type="button"
+              onClick={() => setPRole('recipient')}
+              className={`rounded-xl py-2 text-xs font-extrabold transition ${
+                pRole === 'recipient'
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'text-slate-600'
+              }`}
+            >
+              請求先（宛名）
+            </button>
+            <button
+              type="button"
+              onClick={() => setPRole('sender')}
+              className={`rounded-xl py-2 text-xs font-extrabold transition ${
+                pRole === 'sender'
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'text-slate-600'
+              }`}
+            >
+              請求元（振込先）
+            </button>
+          </div>
+
           <div className="grid grid-cols-[1fr_5.5rem] gap-2">
             <div>
               <label className="mb-1 block text-xs font-extrabold text-slate-600">
@@ -1515,7 +1658,11 @@ export function InvoiceView({
                 required
                 value={pName}
                 onChange={(e) => setPName(e.target.value)}
-                placeholder="例：望月真美 / 株式会社〇〇"
+                placeholder={
+                  pRole === 'sender'
+                    ? '例：望月真美'
+                    : '例：RAYTUS合同会社 / 株式会社〇〇'
+                }
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
               />
             </div>
@@ -1568,51 +1715,53 @@ export function InvoiceView({
             className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
           />
 
-          <div className="border-t border-slate-200 pt-2">
-            <div className="mb-1.5 text-xs font-extrabold text-slate-600">
-              紐づく振込先（請求元として使う場合）
+          {pRole === 'sender' && (
+            <div className="border-t border-slate-200 pt-2">
+              <div className="mb-1.5 text-xs font-extrabold text-slate-600">
+                振込先口座情報
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={pBankName}
+                  onChange={(e) => setPBankName(e.target.value)}
+                  placeholder="金融機関"
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+                />
+                <input
+                  type="text"
+                  value={pBranchName}
+                  onChange={(e) => setPBranchName(e.target.value)}
+                  placeholder="支店名"
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+                />
+                <select
+                  value={pAccountType}
+                  onChange={(e) =>
+                    setPAccountType(e.target.value as '普通' | '当座')
+                  }
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+                >
+                  <option value="普通">普通</option>
+                  <option value="当座">当座</option>
+                </select>
+                <input
+                  type="text"
+                  value={pAccountNumber}
+                  onChange={(e) => setPAccountNumber(e.target.value)}
+                  placeholder="口座番号"
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+                />
+              </div>
+              <input
+                type="text"
+                value={pAccountHolder}
+                onChange={(e) => setPAccountHolder(e.target.value)}
+                placeholder="口座名義（カナ）"
+                className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+              />
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                type="text"
-                value={pBankName}
-                onChange={(e) => setPBankName(e.target.value)}
-                placeholder="金融機関"
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
-              />
-              <input
-                type="text"
-                value={pBranchName}
-                onChange={(e) => setPBranchName(e.target.value)}
-                placeholder="支店名"
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
-              />
-              <select
-                value={pAccountType}
-                onChange={(e) =>
-                  setPAccountType(e.target.value as '普通' | '当座')
-                }
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
-              >
-                <option value="普通">普通</option>
-                <option value="当座">当座</option>
-              </select>
-              <input
-                type="text"
-                value={pAccountNumber}
-                onChange={(e) => setPAccountNumber(e.target.value)}
-                placeholder="口座番号"
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
-              />
-            </div>
-            <input
-              type="text"
-              value={pAccountHolder}
-              onChange={(e) => setPAccountHolder(e.target.value)}
-              placeholder="口座名義（カナ）"
-              className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
-            />
-          </div>
+          )}
 
           <button
             type="submit"
