@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState, type TouchEvent as ReactTouchEven
 import {
   Calendar as CalendarIcon,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   ImagePlus,
   MapPin,
@@ -483,11 +485,41 @@ export function CalendarView({
         onTouchEnd={handleTouchEnd}
         onTouchCancel={resetSwipe}
       >
-        <div className="mb-3 flex items-center justify-between gap-2 px-1">
-          <div className="flex items-center gap-2">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="text-xl font-black text-slate-900">
               {year}年{month}月
             </h2>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={onPrev}
+                aria-label={viewMode === 'week' ? '前の週へ' : '前の月へ'}
+                className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200/90 bg-white/90 text-slate-700 shadow-2xs transition hover:bg-white active:scale-95"
+              >
+                <ChevronLeft className="h-4 w-4" strokeWidth={2.4} />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const now = new Date();
+                  onSelectDate(
+                    formatYmd(now.getFullYear(), now.getMonth() + 1, now.getDate())
+                  );
+                }}
+                className="flex h-8 items-center justify-center rounded-xl border border-slate-200/90 bg-white/90 px-2.5 text-xs font-extrabold text-slate-700 shadow-2xs transition hover:bg-white active:scale-95"
+              >
+                {viewMode === 'week' ? '今週' : '今月'}
+              </button>
+              <button
+                type="button"
+                onClick={onNext}
+                aria-label={viewMode === 'week' ? '次の週へ' : '次の月へ'}
+                className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200/90 bg-white/90 text-slate-700 shadow-2xs transition hover:bg-white active:scale-95"
+              >
+                <ChevronRight className="h-4 w-4" strokeWidth={2.4} />
+              </button>
+            </div>
             {loading && (
               <span className="text-xs font-bold text-slate-500">同期中...</span>
             )}
