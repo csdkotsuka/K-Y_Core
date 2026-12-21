@@ -136,7 +136,7 @@ export interface MoodStatusState {
 }
 
 export const MOOD_ACTIVE_WINDOW_MS = 12 * 60 * 60 * 1000; // 12時間で自動リセット扱い
-export const MAX_MOOD_HISTORY = 5;
+export const MAX_MOOD_HISTORY = 50;
 
 const MOOD_DOC_PATH = ['settings', 'moodStatus'] as const;
 const LOCAL_STORAGE_KEY = 'ky_core_mood_status_v1';

@@ -146,7 +146,7 @@ export function MoodStatusPanel({
           </button>
 
           {historyOpen && (
-            <ul className="mt-2 space-y-1.5">
+            <ul className="mt-2 max-h-56 space-y-1.5 overflow-y-auto overscroll-contain pr-1">
               {moodStatus.history.map((item, idx) => {
                 const opt = getMoodOption(item.moodId);
                 const meta = ROLE_META[item.role];
