@@ -4,17 +4,20 @@ import type { UserAvatarRole } from './userProfileService';
 
 export type MoodId =
   | 'genki'
+  | 'happy'
   | 'sleepy'
   | 'miss_you'
   | 'attention'
-  | 'happy'
-  | 'tired'
+  | 'lonely'
+  | 'hug'
+  | 'yoshiyoshi'
+  | 'tonton'
+  | 'chu'
+  | 'fight'
+  | 'good_job'
   | 'hungry'
   | 'moving'
-  | 'focused'
-  | 'lonely'
-  | 'yoshiyoshi'
-  | 'chu';
+  | 'focused';
 
 export interface MoodOption {
   id: MoodId;
@@ -26,6 +29,7 @@ export interface MoodOption {
 }
 
 export const MOOD_OPTIONS: MoodOption[] = [
+  // 1行目：調子・テンション
   {
     id: 'genki',
     emoji: '😊',
@@ -35,6 +39,14 @@ export const MOOD_OPTIONS: MoodOption[] = [
     ringClass: 'ring-amber-300',
   },
   {
+    id: 'happy',
+    emoji: '✨',
+    label: 'ご機嫌',
+    bgClass: 'bg-yellow-50',
+    textClass: 'text-yellow-800',
+    ringClass: 'ring-yellow-300',
+  },
+  {
     id: 'sleepy',
     emoji: '🥱',
     label: '眠い',
@@ -42,6 +54,7 @@ export const MOOD_OPTIONS: MoodOption[] = [
     textClass: 'text-indigo-800',
     ringClass: 'ring-indigo-300',
   },
+  // 2行目：甘え・寂しい・気持ち
   {
     id: 'miss_you',
     emoji: '🫶',
@@ -66,6 +79,15 @@ export const MOOD_OPTIONS: MoodOption[] = [
     textClass: 'text-violet-800',
     ringClass: 'ring-violet-300',
   },
+  // 3行目：癒やし・スキンシップ
+  {
+    id: 'hug',
+    emoji: '🫂',
+    label: 'ハグ',
+    bgClass: 'bg-pink-50',
+    textClass: 'text-pink-800',
+    ringClass: 'ring-pink-300',
+  },
   {
     id: 'yoshiyoshi',
     emoji: '🤗',
@@ -75,6 +97,15 @@ export const MOOD_OPTIONS: MoodOption[] = [
     ringClass: 'ring-teal-300',
   },
   {
+    id: 'tonton',
+    emoji: '🌙',
+    label: 'トントン',
+    bgClass: 'bg-indigo-50',
+    textClass: 'text-indigo-800',
+    ringClass: 'ring-indigo-300',
+  },
+  // 4行目：愛情・応援
+  {
     id: 'chu',
     emoji: '😘',
     label: 'チュ',
@@ -83,28 +114,29 @@ export const MOOD_OPTIONS: MoodOption[] = [
     ringClass: 'ring-fuchsia-300',
   },
   {
-    id: 'happy',
-    emoji: '✨',
-    label: 'ご機嫌',
-    bgClass: 'bg-yellow-50',
-    textClass: 'text-yellow-800',
-    ringClass: 'ring-yellow-300',
+    id: 'fight',
+    emoji: '💪',
+    label: 'Fight!',
+    bgClass: 'bg-orange-50',
+    textClass: 'text-orange-800',
+    ringClass: 'ring-orange-300',
   },
   {
-    id: 'tired',
-    emoji: '😮‍💨',
-    label: 'お疲れ',
-    bgClass: 'bg-slate-100',
-    textClass: 'text-slate-700',
-    ringClass: 'ring-slate-300',
+    id: 'good_job',
+    emoji: '👏',
+    label: '頑張ったね',
+    bgClass: 'bg-emerald-50',
+    textClass: 'text-emerald-800',
+    ringClass: 'ring-emerald-300',
   },
+  // 5行目：日常・ステータス
   {
     id: 'hungry',
     emoji: '🍚',
     label: 'お腹すいた',
-    bgClass: 'bg-orange-50',
-    textClass: 'text-orange-800',
-    ringClass: 'ring-orange-300',
+    bgClass: 'bg-amber-50',
+    textClass: 'text-amber-800',
+    ringClass: 'ring-amber-300',
   },
   {
     id: 'moving',
@@ -118,9 +150,9 @@ export const MOOD_OPTIONS: MoodOption[] = [
     id: 'focused',
     emoji: '💻',
     label: '集中してる',
-    bgClass: 'bg-emerald-50',
-    textClass: 'text-emerald-800',
-    ringClass: 'ring-emerald-300',
+    bgClass: 'bg-cyan-50',
+    textClass: 'text-cyan-800',
+    ringClass: 'ring-cyan-300',
   },
 ];
 
