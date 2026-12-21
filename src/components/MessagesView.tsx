@@ -162,11 +162,23 @@ export function MessagesView({
   const [recentEmojis, setRecentEmojis] = useState<string[]>([]);
   const [gifQuery, setGifQuery] = useState('');
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const reactionMenuRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textInputRef = useRef<HTMLTextAreaElement | null>(null);
   const composerRef = useRef<HTMLFormElement | null>(null);
   const longPressTimerRef = useRef<number | null>(null);
   const longPressOriginRef = useRef<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    if (!reactionMenuMsgId) return;
+    const id = window.requestAnimationFrame(() => {
+      reactionMenuRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'nearest',
+      });
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [reactionMenuMsgId]);
 
   const initialScrollDoneRef = useRef(false);
 
@@ -673,7 +685,8 @@ export function MessagesView({
                   {/* クイックリアクション＆（自分のメッセージは）削除バー */}
                   {reactionMenuMsgId === msg.id && (
                     <div
-                      className={`mt-1.5 rounded-2xl border border-white/90 bg-white/95 p-2 shadow-lg backdrop-blur-xl ${
+                      ref={reactionMenuRef}
+                      className={`mt-1.5 scroll-mb-[calc(5.25rem+max(0.75rem,env(safe-area-inset-bottom)))] rounded-2xl border border-white/90 bg-white/95 p-2 shadow-lg backdrop-blur-xl ${
                         isMine ? 'self-end' : 'self-start'
                       }`}
                     >
