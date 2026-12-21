@@ -178,6 +178,10 @@ export function getMoodOption(moodId?: MoodId | null): MoodOption | undefined {
   return MOOD_OPTIONS.find((m) => m.id === moodId);
 }
 
+export function getMoodImagePath(role: UserAvatarRole, moodId: MoodId): string {
+  return `/moods/${role}/${moodId}.png`;
+}
+
 export function isMoodEntryActive(entry?: MoodEntry | null): entry is MoodEntry {
   if (!entry || !getMoodOption(entry.moodId)) return false;
   return Date.now() - entry.updatedAt <= MOOD_ACTIVE_WINDOW_MS;

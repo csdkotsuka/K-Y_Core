@@ -174,6 +174,7 @@ import { savePspoFavorites, subscribePspoFavorites } from './lib/pspoService';
 import { MoodStatusPanel } from './components/MoodStatusPanel';
 import {
   MAX_MOOD_HISTORY,
+  getMoodImagePath,
   getMoodOption,
   isMoodEntryActive,
   loadLocalMoodStatus,
@@ -2062,7 +2063,13 @@ export function App() {
               }`}
             >
               <img
-                src={avatarRole === 'yu' ? '/avatar-yu.png' : '/avatar-kazuhiro.png'}
+                src={
+                  myActiveMood
+                    ? getMoodImagePath(avatarRole, myActiveMood.moodId)
+                    : avatarRole === 'yu'
+                      ? '/avatar-yu.png'
+                      : '/avatar-kazuhiro.png'
+                }
                 alt={avatarRole === 'yu' ? '裕子' : '和宏'}
                 className="h-full w-full rounded-full object-cover"
               />

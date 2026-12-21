@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import {
   MOOD_OPTIONS,
   formatMoodRelativeTime,
+  getMoodImagePath,
   getMoodOption,
   isMoodEntryActive,
   type MoodId,
@@ -55,9 +56,9 @@ export function MoodStatusPanel({
               }`}
             >
               <img
-                src={meta.avatar}
+                src={entry ? getMoodImagePath(role, entry.moodId) : meta.avatar}
                 alt={meta.name}
-                className="h-8 w-8 shrink-0 rounded-full border border-white bg-white object-cover shadow-2xs"
+                className="h-11 w-11 shrink-0 rounded-full border border-white bg-white object-cover shadow-2xs"
               />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1 text-[10px] font-extrabold text-slate-500">
@@ -65,11 +66,8 @@ export function MoodStatusPanel({
                   {isMe && <span className="shrink-0 text-slate-400">（自分）</span>}
                 </div>
                 {option && entry ? (
-                  <div className="flex items-center gap-1">
-                    <span className="text-sm leading-none">{option.emoji}</span>
-                    <span className={`truncate text-xs font-extrabold ${option.textClass}`}>
-                      {option.label}
-                    </span>
+                  <div className={`truncate text-xs font-extrabold ${option.textClass}`}>
+                    {option.label}
                   </div>
                 ) : (
                   <div className="text-[11px] font-bold text-slate-400">まだ未入力</div>
@@ -85,7 +83,7 @@ export function MoodStatusPanel({
         })}
       </div>
 
-      {/* 自分の状態を登録 */}
+      {/* 自分の状態を登録（自分の顔イラストを並べて表示） */}
       <div>
         <div className="mb-2 flex items-center justify-between gap-2">
           <div className="text-xs font-extrabold text-slate-700">
@@ -113,14 +111,18 @@ export function MoodStatusPanel({
                 type="button"
                 disabled={saving}
                 onClick={() => onSelectMood(mood.id)}
-                className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl px-1.5 py-2.5 text-center transition active:scale-95 disabled:opacity-50 ${
+                className={`flex flex-col items-center justify-center gap-1 rounded-2xl px-1.5 py-2 text-center transition active:scale-95 disabled:opacity-50 ${
                   selected
                     ? `${mood.bgClass} ${mood.textClass} ring-2 ${mood.ringClass} shadow-xs`
-                    : 'bg-white/85 text-slate-700 hover:bg-white'
+                    : 'bg-white/90 text-slate-700 hover:bg-white'
                 }`}
               >
-                <span className="text-2xl leading-none">{mood.emoji}</span>
-                <span className="mt-1 text-[11px] font-extrabold leading-tight">
+                <img
+                  src={getMoodImagePath(myRole, mood.id)}
+                  alt={mood.label}
+                  className="h-14 w-14 rounded-full bg-white object-cover"
+                />
+                <span className="text-[11px] font-extrabold leading-tight">
                   {mood.label}
                 </span>
               </button>
@@ -129,7 +131,7 @@ export function MoodStatusPanel({
         </div>
       </div>
 
-      {/* 直近の履歴（最大5件・折りたたみ） */}
+      {/* 直近の履歴（スクロールで過去分を表示・折りたたみ） */}
       {moodStatus.history.length > 0 && (
         <div className="border-t border-slate-200/70 pt-2">
           <button
@@ -154,18 +156,17 @@ export function MoodStatusPanel({
                 return (
                   <li
                     key={`${item.role}-${item.updatedAt}-${idx}`}
-                    className="flex items-center justify-between gap-2 rounded-xl bg-white/80 px-2.5 py-1.5 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-xl bg-white/85 px-2.5 py-1.5 text-xs"
                   >
-                    <div className="flex min-w-0 items-center gap-1.5">
+                    <div className="flex min-w-0 items-center gap-2">
                       <img
-                        src={meta.avatar}
-                        alt={meta.name}
-                        className="h-5 w-5 shrink-0 rounded-full object-cover"
+                        src={getMoodImagePath(item.role, item.moodId)}
+                        alt={`${meta.name} ${opt.label}`}
+                        className="h-8 w-8 shrink-0 rounded-full bg-white object-cover"
                       />
                       <span className="shrink-0 font-extrabold text-slate-700">
                         {meta.name}
                       </span>
-                      <span className="text-sm leading-none">{opt.emoji}</span>
                       <span className={`truncate font-bold ${opt.textClass}`}>
                         {opt.label}
                       </span>

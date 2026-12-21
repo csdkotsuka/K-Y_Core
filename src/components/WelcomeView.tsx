@@ -18,6 +18,7 @@ import type { AppModuleId } from '../types/accounting';
 import type { UserAvatarRole } from '../lib/userProfileService';
 import {
   formatMoodRelativeTime,
+  getMoodImagePath,
   getMoodOption,
   isMoodEntryActive,
   type MoodStatusState,
@@ -168,9 +169,9 @@ export function WelcomeView({
                 }`}
               >
                 <img
-                  src={avatar}
+                  src={active ? getMoodImagePath(role, active.moodId) : avatar}
                   alt={name}
-                  className="h-7 w-7 shrink-0 rounded-full border border-white bg-white object-cover"
+                  className="h-10 w-10 shrink-0 rounded-full border border-white bg-white object-cover shadow-2xs"
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1">
@@ -184,11 +185,8 @@ export function WelcomeView({
                     )}
                   </div>
                   {opt ? (
-                    <div className="flex items-center gap-1">
-                      <span className="text-sm leading-none">{opt.emoji}</span>
-                      <span className={`truncate text-xs font-extrabold ${opt.textClass}`}>
-                        {opt.label}
-                      </span>
+                    <div className={`truncate text-xs font-extrabold ${opt.textClass}`}>
+                      {opt.label}
                     </div>
                   ) : (
                     <div className="text-[11px] font-bold text-slate-400">
