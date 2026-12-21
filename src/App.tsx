@@ -19,6 +19,7 @@ import {
   MessageCircle,
   Navigation,
   Phone,
+  Radar,
   Radio,
   RefreshCw,
   Settings,
@@ -234,7 +235,13 @@ function getModuleFromPathname(pathname: string): AppModuleId {
 
 const PARTNER_CONTACTS: Record<
   UserAvatarRole,
-  { name: string; rawNumber: string; displayNumber: string; avatar: string }
+  {
+    name: string;
+    rawNumber: string;
+    displayNumber: string;
+    avatar: string;
+    appleId?: string;
+  }
 > = {
   kazuhiro: {
     name: 'かずひろ',
@@ -247,6 +254,7 @@ const PARTNER_CONTACTS: Record<
     rawNumber: '09059152911',
     displayNumber: '090-5915-2911',
     avatar: '/avatar-yu.png',
+    appleId: 'naotomo0804@yahoo.co.jp',
   },
 };
 
@@ -264,6 +272,8 @@ export function App() {
   const [callModalOpen, setCallModalOpen] = useState(false);
   const [callTargetRole, setCallTargetRole] = useState<UserAvatarRole>('yu');
   const [callNumberCopied, setCallNumberCopied] = useState(false);
+  const [findMyModalOpen, setFindMyModalOpen] = useState(false);
+  const [findMyCopied, setFindMyCopied] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [geminiOpen, setGeminiOpen] = useState(false);
   const [updatingAppFromMenu, setUpdatingAppFromMenu] = useState(false);
@@ -283,6 +293,25 @@ export function App() {
     setCallTargetRole(partner);
     setCallModalOpen(true);
     void copyCallNumber(PARTNER_CONTACTS[partner].rawNumber);
+  };
+
+  const copyFindMyAppleId = async (appleId: string) => {
+    try {
+      await navigator.clipboard.writeText(appleId);
+      setFindMyCopied(true);
+    } catch {
+      setFindMyCopied(false);
+    }
+  };
+
+  const handleOpenFindMyModal = () => {
+    const partner: UserAvatarRole = avatarRole === 'yu' ? 'kazuhiro' : 'yu';
+    const appleId = PARTNER_CONTACTS[partner].appleId;
+    setFindMyCopied(false);
+    setFindMyModalOpen(true);
+    if (appleId) {
+      void copyFindMyAppleId(appleId);
+    }
   };
 
   const appScrollRef = useRef<HTMLDivElement | null>(null);
@@ -1977,6 +2006,15 @@ export function App() {
         </div>
 
         <div className="mr-12 flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={handleOpenFindMyModal}
+            aria-label="「探す」アプリで自分の位置情報を共有"
+            title="「探す」で位置情報を共有"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 shadow-xs transition active:scale-95"
+          >
+            <Radar className="h-5 w-5" />
+          </button>
           {avatarRole === 'kazuhiro' && (
             <a
               href={`https://maps.apple.com/?daddr=${encodeURIComponent(
@@ -2620,6 +2658,86 @@ export function App() {
                 </div>
                 <div>
                   ・標準電話になる場合は、上のボタンを<span className="font-extrabold text-slate-900">長押し</span>して「Rakuten Link」を選ぶか、コピー済みの番号を Rakuten Link に貼り付けてください。
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+      </FloatingModal>
+
+      {/* 「探す」アプリで位置情報共有モーダル */}
+      <FloatingModal
+        open={findMyModalOpen}
+        onClose={() => setFindMyModalOpen(false)}
+        title="「探す」で位置情報を共有"
+        variant="center"
+      >
+        {(() => {
+          const partner: UserAvatarRole = avatarRole === 'yu' ? 'kazuhiro' : 'yu';
+          const contact = PARTNER_CONTACTS[partner];
+          return (
+            <div className="space-y-4">
+              <div className="flex items-center gap-3.5 rounded-2xl bg-white/80 p-4">
+                <img
+                  src={contact.avatar}
+                  alt={contact.name}
+                  className="h-14 w-14 shrink-0 rounded-full border-2 border-white object-cover shadow-xs"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-bold text-slate-500">共有する相手</div>
+                  <div className="text-lg font-black text-slate-900">{contact.name}</div>
+                  {contact.appleId && (
+                    <div className="truncate text-xs font-extrabold text-emerald-700">
+                      {contact.appleId}
+                    </div>
+                  )}
+                </div>
+                {contact.appleId && (
+                  <button
+                    type="button"
+                    onClick={() => void copyFindMyAppleId(contact.appleId!)}
+                    className={`flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-extrabold transition active:scale-95 ${
+                      findMyCopied
+                        ? 'bg-emerald-500/15 text-emerald-800'
+                        : 'bg-slate-900/10 text-slate-700'
+                    }`}
+                  >
+                    {findMyCopied ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" />
+                        コピー済み
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        コピー
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+
+              <a
+                href="findmy://"
+                onClick={() => setFindMyModalOpen(false)}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-4 text-base font-extrabold text-white shadow-sm transition hover:bg-emerald-700 active:scale-[0.99]"
+              >
+                <Radar className="h-5 w-5" />
+                「探す」アプリを開く
+              </a>
+
+              <div className="space-y-1.5 rounded-2xl bg-slate-900/5 p-3.5 text-xs font-semibold leading-relaxed text-slate-600">
+                <div className="font-extrabold text-slate-800">共有オンの手順</div>
+                <div>1. 「探す」アプリ下部の <span className="font-extrabold text-slate-900">「人」</span> タブを開く</div>
+                <div>2. <span className="font-extrabold text-slate-900">「＋」→「自分の位置情報を共有」</span> をタップ</div>
+                <div>
+                  3.{' '}
+                  {contact.appleId
+                    ? <>コピー済みの <span className="font-extrabold text-slate-900">{contact.appleId}</span> を貼り付けて送信</>
+                    : <><span className="font-extrabold text-slate-900">{contact.name}</span> を選んで送信</>}
+                </div>
+                <div className="pt-1 text-[11px] text-slate-500">
+                  ※ iPhone の仕様上、Webアプリから位置情報共有のオン/オフを自動で切り替えることはできないため、「探す」アプリから操作してください。
                 </div>
               </div>
             </div>
