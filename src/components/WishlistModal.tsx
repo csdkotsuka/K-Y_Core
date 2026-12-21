@@ -141,7 +141,7 @@ export function WishlistModal({
             placeholder="例：バルミューダのトースター / 京都旅行"
             required
             autoFocus
-            className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3.5 text-lg font-bold text-slate-900 outline-none focus:border-slate-900"
+            className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3.5 text-lg font-bold text-slate-900 outline-none focus:border-sky-500"
           />
         </div>
 
@@ -158,7 +158,7 @@ export function WishlistModal({
                 onClick={() => setAddedBy(a)}
                 className={`rounded-2xl py-3 text-sm font-extrabold transition ${
                   addedBy === a
-                    ? 'bg-slate-900 text-white shadow'
+                    ? 'bg-sky-600 text-white shadow'
                     : 'bg-slate-900/5 text-slate-700'
                 }`}
               >
@@ -181,7 +181,7 @@ export function WishlistModal({
                 onClick={() => setCategory(c)}
                 className={`rounded-full px-3.5 py-2 text-xs font-extrabold transition ${
                   category === c
-                    ? 'bg-slate-900 text-white shadow'
+                    ? 'bg-sky-600 text-white shadow'
                     : 'bg-slate-900/5 text-slate-700'
                 }`}
               >
@@ -202,7 +202,7 @@ export function WishlistModal({
               onClick={() => setTicketType(undefined)}
               className={`rounded-2xl py-2.5 text-xs font-extrabold transition ${
                 !ticketType
-                  ? 'bg-slate-900 text-white shadow'
+                  ? 'bg-sky-600 text-white shadow'
                   : 'bg-slate-900/5 text-slate-700'
               }`}
             >
@@ -247,7 +247,7 @@ export function WishlistModal({
             value={priceEstimate}
             onChange={(e) => setPriceEstimate(e.target.value)}
             placeholder="例：15000"
-            className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-bold text-slate-900 outline-none focus:border-slate-900"
+            className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-bold text-slate-900 outline-none focus:border-sky-500"
           />
         </div>
 
@@ -261,7 +261,7 @@ export function WishlistModal({
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             placeholder="https://..."
-            className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+            className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
           />
         </div>
 
@@ -275,7 +275,7 @@ export function WishlistModal({
             value={memo}
             onChange={(e) => setMemo(e.target.value)}
             placeholder="色やサイズ、行きたい時期など"
-            className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+            className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
           />
         </div>
 
@@ -283,7 +283,7 @@ export function WishlistModal({
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-2xl bg-slate-900 py-4 text-lg font-extrabold text-white shadow-lg transition active:scale-[0.99] disabled:opacity-50"
+            className="w-full rounded-2xl bg-sky-600 py-4 text-lg font-extrabold text-white shadow-lg transition active:scale-[0.99] disabled:opacity-50"
           >
             {submitting ? '保存中...' : initialItem ? '変更を保存' : 'ウィッシュに追加'}
           </button>

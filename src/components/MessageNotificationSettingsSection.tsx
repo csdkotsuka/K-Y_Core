@@ -69,7 +69,7 @@ export function MessageNotificationSettingsSection({
   return (
     <section className="liquid-glass rounded-3xl p-6">
       <div className="flex items-center gap-3">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-slate-900 text-white">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sky-600 text-white">
           <Bell className="h-6 w-6" />
         </div>
         <div>
@@ -95,7 +95,7 @@ export function MessageNotificationSettingsSection({
             type="checkbox"
             checked={enabled}
             onChange={(e) => setEnabled(e.target.checked)}
-            className="h-5 w-5 accent-slate-900"
+            className="h-5 w-5 accent-sky-600"
           />
         </label>
 
@@ -109,7 +109,7 @@ export function MessageNotificationSettingsSection({
               value={startTime}
               disabled={!enabled}
               onChange={(e) => setStartTime(e.target.value)}
-              className="w-full min-w-0 max-w-full appearance-none rounded-2xl border border-slate-200 bg-white px-3 py-3 text-base font-bold text-slate-900 outline-none focus:border-slate-900 disabled:opacity-50"
+              className="w-full min-w-0 max-w-full appearance-none rounded-2xl border border-slate-200 bg-white px-3 py-3 text-base font-bold text-slate-900 outline-none focus:border-sky-500 disabled:opacity-50"
             />
           </div>
           <div className="min-w-0">
@@ -121,7 +121,7 @@ export function MessageNotificationSettingsSection({
               value={endTime}
               disabled={!enabled}
               onChange={(e) => setEndTime(e.target.value)}
-              className="w-full min-w-0 max-w-full appearance-none rounded-2xl border border-slate-200 bg-white px-3 py-3 text-base font-bold text-slate-900 outline-none focus:border-slate-900 disabled:opacity-50"
+              className="w-full min-w-0 max-w-full appearance-none rounded-2xl border border-slate-200 bg-white px-3 py-3 text-base font-bold text-slate-900 outline-none focus:border-sky-500 disabled:opacity-50"
             />
           </div>
         </div>
@@ -129,7 +129,7 @@ export function MessageNotificationSettingsSection({
         <button
           type="submit"
           disabled={savingSettings}
-          className="w-full rounded-2xl bg-slate-900 px-5 py-4 text-base font-extrabold text-white transition active:scale-[0.99] disabled:opacity-50"
+          className="w-full rounded-2xl bg-sky-600 px-5 py-4 text-base font-extrabold text-white transition active:scale-[0.99] disabled:opacity-50"
         >
           {savingSettings ? '保存中...' : '通知設定を保存'}
         </button>

@@ -116,7 +116,7 @@ export function LoginView() {
       <div className="mx-auto flex min-h-full max-w-md flex-col justify-center px-4 py-8">
       <section className="liquid-glass rounded-3xl p-6 sm:p-8">
         <div className="flex items-center gap-3.5">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-slate-900 text-white">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-sky-600 text-white">
             <LockKeyhole className="h-7 w-7" />
           </div>
           <div>
@@ -144,7 +144,7 @@ export function LoginView() {
               type="button"
               onClick={handlePasskeyLogin}
               disabled={submitting}
-              className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-slate-900 px-5 py-4 text-base font-extrabold text-white shadow-lg shadow-slate-900/15 transition active:scale-[0.99] disabled:opacity-50"
+              className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-sky-600 px-5 py-4 text-base font-extrabold text-white shadow-lg shadow-slate-900/15 transition active:scale-[0.99] disabled:opacity-50"
             >
               <Fingerprint className="h-6 w-6" />
               {submitting ? '認証中...' : 'Passkey（Face ID / Touch ID）でログイン'}
@@ -174,7 +174,7 @@ export function LoginView() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="name@example.com"
-              className="w-full rounded-2xl border border-slate-200/80 bg-white/85 px-4 py-3.5 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+              className="w-full rounded-2xl border border-slate-200/80 bg-white/85 px-4 py-3.5 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
             />
           </div>
 
@@ -193,14 +193,14 @@ export function LoginView() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="パスワードを入力"
-              className="w-full rounded-2xl border border-slate-200/80 bg-white/85 px-4 py-3.5 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+              className="w-full rounded-2xl border border-slate-200/80 bg-white/85 px-4 py-3.5 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
             />
           </div>
 
           <button
             type="submit"
             disabled={submitting}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 px-5 py-4 text-base font-extrabold text-white transition active:scale-[0.99] disabled:opacity-50"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-sky-600 px-5 py-4 text-base font-extrabold text-white transition active:scale-[0.99] disabled:opacity-50"
           >
             <LogIn className="h-5 w-5" />
             {submitting ? 'ログイン中...' : 'ログイン'}

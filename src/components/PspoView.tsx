@@ -520,7 +520,7 @@ export function PspoView({
             <img
               src={PSPO_LOGO_IMAGE}
               alt="P・SPO"
-              className="h-9 w-9 shrink-0 rounded-xl bg-slate-900 object-contain p-1.5 shadow-xs"
+              className="h-9 w-9 shrink-0 rounded-xl bg-sky-600 object-contain p-1.5 shadow-xs"
             />
             <div className="min-w-0">
               <div className="whitespace-nowrap text-sm font-black text-slate-900">
@@ -553,7 +553,7 @@ export function PspoView({
               href={PSPO_MYPAGE_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-1 whitespace-nowrap rounded-full bg-slate-900 px-3 py-1.5 text-xs font-extrabold text-white shadow-xs transition active:scale-95"
+              className="flex items-center gap-1 whitespace-nowrap rounded-full bg-sky-600 px-3 py-1.5 text-xs font-extrabold text-white shadow-xs transition active:scale-95"
               title="P・SPO 会員マイページ（ログイン・予約・会員証）"
             >
               <UserCircle2 className="h-3.5 w-3.5" />
@@ -604,7 +604,7 @@ export function PspoView({
                   onClick={() => handleSelectQuickFilter(opt.id)}
                   className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-extrabold transition active:scale-95 ${
                     selected
-                      ? 'bg-slate-900 text-white shadow-sm'
+                      ? 'bg-sky-600 text-white shadow-sm'
                       : 'bg-white/75 text-slate-700 ring-1 ring-slate-200/70 hover:bg-white'
                   }`}
                 >
@@ -751,7 +751,7 @@ export function PspoView({
                 setQuickFilter('all');
                 onSelectTab('list');
               }}
-              className="mt-4 rounded-full bg-slate-900 px-5 py-2.5 text-xs font-extrabold text-white shadow-sm transition active:scale-95"
+              className="mt-4 rounded-full bg-sky-600 px-5 py-2.5 text-xs font-extrabold text-white shadow-sm transition active:scale-95"
             >
               全店舗を見る
             </button>
@@ -832,7 +832,7 @@ export function PspoView({
                     onError={(e) => {
                       e.currentTarget.src = PSPO_LOGO_IMAGE;
                       e.currentTarget.className =
-                        'h-16 w-16 shrink-0 rounded-2xl bg-slate-900 object-contain p-2 shadow-xs';
+                        'h-16 w-16 shrink-0 rounded-2xl bg-sky-600 object-contain p-2 shadow-xs';
                     }}
                   />
                   <div className="min-w-0 flex-1">
@@ -910,7 +910,7 @@ export function PspoView({
                     href={getAppleMapsNavUrl(store)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition active:scale-[0.99]"
+                    className="flex w-full items-center justify-center gap-2 rounded-2xl bg-sky-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition active:scale-[0.99]"
                   >
                     <Navigation className="h-3.5 w-3.5" />
                     <span>Appleマップでナビ</span>

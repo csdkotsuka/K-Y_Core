@@ -111,7 +111,7 @@ export function YuPasskeyGateView({ user, onVerified }: YuPasskeyGateViewProps) 
                   type="button"
                   onClick={() => void handleVerifyPasskey()}
                   disabled={busy}
-                  className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-slate-900 px-5 py-4 text-base font-extrabold text-white shadow-lg transition active:scale-[0.99] disabled:opacity-50"
+                  className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-sky-600 px-5 py-4 text-base font-extrabold text-white shadow-lg transition active:scale-[0.99] disabled:opacity-50"
                 >
                   {busy ? (
                     <Loader2 className="h-5 w-5 animate-spin" />
@@ -125,7 +125,7 @@ export function YuPasskeyGateView({ user, onVerified }: YuPasskeyGateViewProps) 
                   type="button"
                   onClick={() => void handleRegisterAndEnter()}
                   disabled={busy}
-                  className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-slate-900 px-5 py-4 text-base font-extrabold text-white shadow-lg transition active:scale-[0.99] disabled:opacity-50"
+                  className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-sky-600 px-5 py-4 text-base font-extrabold text-white shadow-lg transition active:scale-[0.99] disabled:opacity-50"
                 >
                   {busy ? (
                     <Loader2 className="h-5 w-5 animate-spin" />

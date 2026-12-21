@@ -194,7 +194,7 @@ export function SharedSpaceModal({
             placeholder="例：自宅Wi-Fiパスワード / 確定申告書類PDF"
             required
             autoFocus
-            className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3.5 text-base font-bold text-slate-900 outline-none focus:border-slate-900"
+            className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3.5 text-base font-bold text-slate-900 outline-none focus:border-sky-500"
           />
         </div>
 
@@ -210,7 +210,7 @@ export function SharedSpaceModal({
                 onClick={() => setAddedBy(a.id)}
                 className={`rounded-2xl py-2.5 text-sm font-extrabold transition ${
                   addedBy === a.id
-                    ? 'bg-slate-900 text-white shadow'
+                    ? 'bg-sky-600 text-white shadow'
                     : 'bg-slate-900/5 text-slate-700'
                 }`}
               >
@@ -240,13 +240,13 @@ export function SharedSpaceModal({
                 value={newGroupName}
                 onChange={(e) => setNewGroupName(e.target.value)}
                 placeholder="グループ名（例：手続き・旅行・マニュアル）"
-                className="min-w-0 flex-1 rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
+                className="min-w-0 flex-1 rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-900 outline-none focus:border-sky-500"
               />
               <button
                 type="button"
                 onClick={() => void handleAddGroup()}
                 disabled={creatingGroup || !newGroupName.trim()}
-                className="shrink-0 rounded-2xl bg-slate-900 px-3.5 py-2 text-xs font-extrabold text-white disabled:opacity-50"
+                className="shrink-0 rounded-2xl bg-sky-600 px-3.5 py-2 text-xs font-extrabold text-white disabled:opacity-50"
               >
                 作成
               </button>
@@ -259,7 +259,7 @@ export function SharedSpaceModal({
               onClick={() => setGroupId('')}
               className={`rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
                 groupId === ''
-                  ? 'bg-slate-900 text-white shadow-xs'
+                  ? 'bg-sky-600 text-white shadow-xs'
                   : 'bg-slate-900/5 text-slate-600'
               }`}
             >
@@ -272,7 +272,7 @@ export function SharedSpaceModal({
                 onClick={() => setGroupId(g.id)}
                 className={`rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
                   groupId === g.id
-                    ? 'bg-slate-900 text-white shadow-xs'
+                    ? 'bg-sky-600 text-white shadow-xs'
                     : 'bg-slate-900/5 text-slate-700'
                 }`}
               >
@@ -291,7 +291,7 @@ export function SharedSpaceModal({
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             placeholder="https://..."
-            className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+            className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
           />
         </div>
 
@@ -304,7 +304,7 @@ export function SharedSpaceModal({
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder="共有したいテキストや手順、ID・メモなど"
-            className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+            className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
           />
         </div>
 
@@ -364,7 +364,7 @@ export function SharedSpaceModal({
           <button
             type="submit"
             disabled={submitting || !title.trim()}
-            className="w-full rounded-2xl bg-slate-900 py-4 text-lg font-extrabold text-white shadow-lg transition active:scale-[0.99] disabled:opacity-50"
+            className="w-full rounded-2xl bg-sky-600 py-4 text-lg font-extrabold text-white shadow-lg transition active:scale-[0.99] disabled:opacity-50"
           >
             {submitting ? '保存中...' : initialItem ? '変更を保存' : '共有スペースに保存'}
           </button>

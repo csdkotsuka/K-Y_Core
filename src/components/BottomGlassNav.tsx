@@ -45,7 +45,7 @@ export function GlassBottomBar({
               onClick={() => onSelect(item.id)}
               className={`relative flex min-h-[58px] flex-1 flex-col items-center justify-center gap-1 rounded-[22px] px-2 transition-all active:scale-95 disabled:opacity-60 ${
                 isActive
-                  ? 'bg-slate-900 text-white shadow-md'
+                  ? 'bg-sky-600 text-white shadow-md'
                   : 'text-slate-700 hover:bg-slate-900/5'
               }`}
             >

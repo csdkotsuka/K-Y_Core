@@ -639,7 +639,7 @@ export function InvoiceView({
                     value={importText}
                     onChange={(e) => setImportText(e.target.value)}
                     placeholder={`提出テキスト（全部または一部）をそのまま貼り付け\n例：\n【宛名】株式会社〇〇\n【請求者】山田太郎\n【件名】活動行動費\n・山田太郎、30,000円`}
-                    className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none focus:border-slate-900"
+                    className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none focus:border-sky-500"
                   />
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[11px] font-medium text-slate-500">
@@ -649,7 +649,7 @@ export function InvoiceView({
                       type="button"
                       disabled={!importText.trim() || importingText}
                       onClick={() => void handleApplyImportText()}
-                      className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-900 px-4 py-2 text-xs font-extrabold text-white shadow-sm transition active:scale-95 disabled:opacity-40"
+                      className="inline-flex items-center gap-1.5 rounded-2xl bg-sky-600 px-4 py-2 text-xs font-extrabold text-white shadow-sm transition active:scale-95 disabled:opacity-40"
                     >
                       {importingText ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -686,7 +686,7 @@ export function InvoiceView({
                       setVoiceDraftReady(false);
                       onPrintPdf();
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-900 px-3.5 py-2 text-xs font-extrabold text-white transition active:scale-95 disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-2xl bg-sky-600 px-3.5 py-2 text-xs font-extrabold text-white transition active:scale-95 disabled:opacity-50"
                   >
                     <Download className="h-3.5 w-3.5" />
                     <span>PDFをダウンロード</span>
@@ -712,7 +712,7 @@ export function InvoiceView({
                     type="date"
                     value={issueDate}
                     onChange={(e) => setIssueDate(e.target.value)}
-                    className="w-full min-w-0 max-w-full appearance-none rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-base font-bold text-slate-900 outline-none focus:border-slate-900"
+                    className="w-full min-w-0 max-w-full appearance-none rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-base font-bold text-slate-900 outline-none focus:border-sky-500"
                   />
                 </div>
                 <div>
@@ -724,7 +724,7 @@ export function InvoiceView({
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
                     placeholder="例：活動行動費"
-                    className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-base font-bold text-slate-900 outline-none focus:border-slate-900"
+                    className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-base font-bold text-slate-900 outline-none focus:border-sky-500"
                   />
                 </div>
               </div>
@@ -750,7 +750,7 @@ export function InvoiceView({
                   <select
                     value={recipientId}
                     onChange={(e) => setRecipientId(e.target.value)}
-                    className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-base font-bold text-slate-900 outline-none focus:border-slate-900"
+                    className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-base font-bold text-slate-900 outline-none focus:border-sky-500"
                   >
                     <option value="">選択してください...</option>
                     {recipients.map((p) => (
@@ -779,7 +779,7 @@ export function InvoiceView({
                   <select
                     value={senderId}
                     onChange={(e) => setSenderId(e.target.value)}
-                    className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-base font-bold text-slate-900 outline-none focus:border-slate-900"
+                    className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-base font-bold text-slate-900 outline-none focus:border-sky-500"
                   >
                     <option value="">選択してください...</option>
                     {senders.map((p) => (
@@ -800,7 +800,7 @@ export function InvoiceView({
                 <button
                   type="button"
                   onClick={() => setLines((prev) => [...prev, createEmptyLine()])}
-                  className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-3 py-1.5 text-xs font-extrabold text-white transition active:scale-95"
+                  className="inline-flex items-center gap-1 rounded-full bg-sky-600 px-3 py-1.5 text-xs font-extrabold text-white transition active:scale-95"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   明細を追加
@@ -864,7 +864,7 @@ export function InvoiceView({
                           onChange={(e) =>
                             handleSelectPresetForLine(line.id, e.target.value)
                           }
-                          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-800 outline-none focus:border-slate-900"
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-800 outline-none focus:border-sky-500"
                         >
                           <option value="">登録済み明細から選ぶ（任意）</option>
                           {itemPresets.map((pr) => (
@@ -883,7 +883,7 @@ export function InvoiceView({
                         value={line.name}
                         onChange={(e) => updateLine(line.id, { name: e.target.value })}
                         placeholder="例：活動行動費（大留奈津子）"
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-sky-500"
                       />
                     </div>
 
@@ -901,7 +901,7 @@ export function InvoiceView({
                           onChange={(e) =>
                             updateLine(line.id, { unit: Number(e.target.value) || 0 })
                           }
-                          className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-right text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
+                          className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-right text-sm font-bold text-slate-900 outline-none focus:border-sky-500"
                         />
                       </div>
                       <div>
@@ -920,7 +920,7 @@ export function InvoiceView({
                               unitPrice: Number(e.target.value) || 0,
                             })
                           }
-                          className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-right text-sm font-bold text-slate-900 outline-none focus:border-slate-900 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                          className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-right text-sm font-bold text-slate-900 outline-none focus:border-sky-500 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                         />
                       </div>
                       <div>
@@ -940,7 +940,7 @@ export function InvoiceView({
                               ...(line.unit === 1 ? { unitPrice: nextAmount } : {}),
                             });
                           }}
-                          className="w-full rounded-xl border border-slate-200 bg-sky-50/70 px-2.5 py-2 text-right text-sm font-extrabold text-slate-900 outline-none focus:border-slate-900"
+                          className="w-full rounded-xl border border-slate-200 bg-sky-50/70 px-2.5 py-2 text-right text-sm font-extrabold text-slate-900 outline-none focus:border-sky-500"
                         />
                       </div>
                     </div>
@@ -1009,7 +1009,7 @@ export function InvoiceView({
                   value={remarks}
                   onChange={(e) => setRemarks(e.target.value)}
                   placeholder="お振込期日や補足事項など..."
-                  className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+                  className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 outline-none focus:border-sky-500"
                 />
               </section>
             </div>
@@ -1163,7 +1163,7 @@ export function InvoiceView({
               type="button"
               onClick={onPrintPdf}
               disabled={exportingPdf}
-              className="flex min-h-[60px] w-full items-center justify-center gap-2.5 rounded-2xl bg-slate-900 px-5 py-5 text-base font-extrabold text-white shadow-lg transition active:scale-[0.99] disabled:opacity-70"
+              className="flex min-h-[60px] w-full items-center justify-center gap-2.5 rounded-2xl bg-sky-600 px-5 py-5 text-base font-extrabold text-white shadow-lg transition active:scale-[0.99] disabled:opacity-70"
             >
               {exportingPdf ? (
                 <>
@@ -1212,7 +1212,7 @@ export function InvoiceView({
                   onClick={() => setHistorySubView('visible')}
                   className={`rounded-full px-3 py-1 text-[11px] font-extrabold transition ${
                     historySubView === 'visible'
-                      ? 'bg-slate-900 text-white shadow-xs'
+                      ? 'bg-sky-600 text-white shadow-xs'
                       : 'text-slate-600'
                   }`}
                 >
@@ -1223,7 +1223,7 @@ export function InvoiceView({
                   onClick={() => setHistorySubView('hidden')}
                   className={`rounded-full px-3 py-1 text-[11px] font-extrabold transition ${
                     historySubView === 'hidden'
-                      ? 'bg-slate-900 text-white shadow-xs'
+                      ? 'bg-sky-600 text-white shadow-xs'
                       : 'text-slate-600'
                   }`}
                 >
@@ -1346,7 +1346,7 @@ export function InvoiceView({
                             href={item.pdfUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="flex items-center justify-center gap-1 rounded-xl bg-slate-900 px-2 py-2 text-xs font-extrabold text-white transition active:scale-95"
+                            className="flex items-center justify-center gap-1 rounded-xl bg-sky-600 px-2 py-2 text-xs font-extrabold text-white transition active:scale-95"
                           >
                             <ExternalLink className="h-3.5 w-3.5" />
                             <span>見る</span>
@@ -1408,7 +1408,7 @@ export function InvoiceView({
               <button
                 type="button"
                 onClick={() => openPartyModal(null, null, 'recipient')}
-                className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-3 py-1.5 text-xs font-extrabold text-white"
+                className="inline-flex items-center gap-1 rounded-full bg-sky-600 px-3 py-1.5 text-xs font-extrabold text-white"
               >
                 <Plus className="h-3.5 w-3.5" />
                 請求先を追加
@@ -1479,7 +1479,7 @@ export function InvoiceView({
               <button
                 type="button"
                 onClick={() => openPartyModal(null, null, 'sender')}
-                className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-3 py-1.5 text-xs font-extrabold text-white"
+                className="inline-flex items-center gap-1 rounded-full bg-sky-600 px-3 py-1.5 text-xs font-extrabold text-white"
               >
                 <Plus className="h-3.5 w-3.5" />
                 請求元を追加
@@ -1552,7 +1552,7 @@ export function InvoiceView({
               <button
                 type="button"
                 onClick={() => openPresetModal(null)}
-                className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-3 py-1.5 text-xs font-extrabold text-white"
+                className="inline-flex items-center gap-1 rounded-full bg-sky-600 px-3 py-1.5 text-xs font-extrabold text-white"
               >
                 <Plus className="h-3.5 w-3.5" />
                 追加
@@ -1629,7 +1629,7 @@ export function InvoiceView({
               onClick={() => setPRole('recipient')}
               className={`rounded-xl py-2 text-xs font-extrabold transition ${
                 pRole === 'recipient'
-                  ? 'bg-slate-900 text-white shadow-xs'
+                  ? 'bg-sky-600 text-white shadow-xs'
                   : 'text-slate-600'
               }`}
             >
@@ -1640,7 +1640,7 @@ export function InvoiceView({
               onClick={() => setPRole('sender')}
               className={`rounded-xl py-2 text-xs font-extrabold transition ${
                 pRole === 'sender'
-                  ? 'bg-slate-900 text-white shadow-xs'
+                  ? 'bg-sky-600 text-white shadow-xs'
                   : 'text-slate-600'
               }`}
             >
@@ -1663,7 +1663,7 @@ export function InvoiceView({
                     ? '例：望月真美'
                     : '例：RAYTUS合同会社 / 株式会社〇〇'
                 }
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-sky-500"
               />
             </div>
             <div>
@@ -1675,7 +1675,7 @@ export function InvoiceView({
                 onChange={(e) =>
                   setPHonorific(e.target.value as InvoiceHonorific)
                 }
-                className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
+                className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-sky-500"
               >
                 <option value="様">様</option>
                 <option value="御中">御中</option>
@@ -1690,14 +1690,14 @@ export function InvoiceView({
               value={pPostal}
               onChange={(e) => setPPostal(e.target.value)}
               placeholder="郵便番号（例：794-0823）"
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-sky-500"
             />
             <input
               type="text"
               value={pTel}
               onChange={(e) => setPTel(e.target.value)}
               placeholder="TEL"
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-sky-500"
             />
           </div>
           <input
@@ -1705,14 +1705,14 @@ export function InvoiceView({
             value={pAddress}
             onChange={(e) => setPAddress(e.target.value)}
             placeholder="住所"
-            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-sky-500"
           />
           <input
             type="email"
             value={pEmail}
             onChange={(e) => setPEmail(e.target.value)}
             placeholder="メールアドレス（任意）"
-            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-sky-500"
           />
 
           {pRole === 'sender' && (
@@ -1726,21 +1726,21 @@ export function InvoiceView({
                   value={pBankName}
                   onChange={(e) => setPBankName(e.target.value)}
                   placeholder="金融機関"
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-sky-500"
                 />
                 <input
                   type="text"
                   value={pBranchName}
                   onChange={(e) => setPBranchName(e.target.value)}
                   placeholder="支店名"
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-sky-500"
                 />
                 <select
                   value={pAccountType}
                   onChange={(e) =>
                     setPAccountType(e.target.value as '普通' | '当座')
                   }
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-sky-500"
                 >
                   <option value="普通">普通</option>
                   <option value="当座">当座</option>
@@ -1750,7 +1750,7 @@ export function InvoiceView({
                   value={pAccountNumber}
                   onChange={(e) => setPAccountNumber(e.target.value)}
                   placeholder="口座番号"
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-sky-500"
                 />
               </div>
               <input
@@ -1758,7 +1758,7 @@ export function InvoiceView({
                 value={pAccountHolder}
                 onChange={(e) => setPAccountHolder(e.target.value)}
                 placeholder="口座名義（カナ）"
-                className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+                className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-sky-500"
               />
             </div>
           )}
@@ -1766,7 +1766,7 @@ export function InvoiceView({
           <button
             type="submit"
             disabled={savingParty}
-            className="w-full rounded-2xl bg-slate-900 px-4 py-3.5 text-base font-extrabold text-white disabled:opacity-50"
+            className="w-full rounded-2xl bg-sky-600 px-4 py-3.5 text-base font-extrabold text-white disabled:opacity-50"
           >
             {savingParty ? '保存中...' : '保存する'}
           </button>
@@ -1790,7 +1790,7 @@ export function InvoiceView({
               value={prName}
               onChange={(e) => setPrName(e.target.value)}
               placeholder="例：活動行動費（大留奈津子）"
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-sky-500"
             />
           </div>
           <div className="grid grid-cols-2 gap-2">
@@ -1804,7 +1804,7 @@ export function InvoiceView({
                 step="any"
                 value={prUnit}
                 onChange={(e) => setPrUnit(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-right text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-right text-sm font-bold text-slate-900 outline-none focus:border-sky-500"
               />
             </div>
             <div>
@@ -1818,14 +1818,14 @@ export function InvoiceView({
                 step="1"
                 value={prUnitPrice}
                 onChange={(e) => setPrUnitPrice(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-right text-sm font-bold text-slate-900 outline-none focus:border-slate-900 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-right text-sm font-bold text-slate-900 outline-none focus:border-sky-500 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               />
             </div>
           </div>
           <button
             type="submit"
             disabled={savingPreset}
-            className="w-full rounded-2xl bg-slate-900 px-4 py-3.5 text-base font-extrabold text-white disabled:opacity-50"
+            className="w-full rounded-2xl bg-sky-600 px-4 py-3.5 text-base font-extrabold text-white disabled:opacity-50"
           >
             {savingPreset ? '保存中...' : '保存する'}
           </button>
@@ -1865,7 +1865,7 @@ export function InvoiceView({
                   value={renameValue}
                   onChange={(e) => setRenameValue(e.target.value)}
                   placeholder="例：請求書 望月真実（RAYTUS合同会社）20261219"
-                  className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
+                  className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-sky-500"
                 />
                 <span className="shrink-0 text-xs font-extrabold text-slate-500">
                   .pdf
@@ -1884,7 +1884,7 @@ export function InvoiceView({
               <button
                 type="submit"
                 disabled={renamingHistory || !renameValue.trim()}
-                className="rounded-2xl bg-slate-900 px-4 py-3 text-sm font-extrabold text-white shadow-sm transition active:scale-[0.98] disabled:opacity-50"
+                className="rounded-2xl bg-sky-600 px-4 py-3 text-sm font-extrabold text-white shadow-sm transition active:scale-[0.98] disabled:opacity-50"
               >
                 {renamingHistory ? '保存中...' : '保存する'}
               </button>
@@ -1935,7 +1935,7 @@ export function InvoiceView({
                     .then(() => setHideTargetHistory(null))
                     .finally(() => setHidingHistory(false));
                 }}
-                className="rounded-2xl bg-slate-900 px-4 py-3 text-sm font-extrabold text-white shadow-sm transition active:scale-[0.98] disabled:opacity-50"
+                className="rounded-2xl bg-sky-600 px-4 py-3 text-sm font-extrabold text-white shadow-sm transition active:scale-[0.98] disabled:opacity-50"
               >
                 {hidingHistory ? '処理中...' : '非表示にする'}
               </button>

@@ -115,7 +115,7 @@ export function AlbumView({
           <button
             type="button"
             onClick={onOpenUpload}
-            className="mt-4 rounded-2xl bg-slate-900 px-5 py-3 text-sm font-extrabold text-white transition active:scale-[0.98]"
+            className="mt-4 rounded-2xl bg-sky-600 px-5 py-3 text-sm font-extrabold text-white transition active:scale-[0.98]"
           >
             写真を追加する
           </button>
@@ -199,13 +199,13 @@ export function AlbumView({
                 value={captionDraft}
                 onChange={(e) => setCaptionDraft(e.target.value)}
                 placeholder="メモを入力..."
-                className="min-w-0 flex-1 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+                className="min-w-0 flex-1 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 outline-none focus:border-sky-500"
               />
               <button
                 type="button"
                 onClick={handleSaveCaption}
                 disabled={saving}
-                className="shrink-0 rounded-2xl bg-slate-900 px-4 py-2.5 text-sm font-extrabold text-white disabled:opacity-50"
+                className="shrink-0 rounded-2xl bg-sky-600 px-4 py-2.5 text-sm font-extrabold text-white disabled:opacity-50"
               >
                 {saving ? '保存中' : '保存'}
               </button>
@@ -233,7 +233,7 @@ export function AlbumView({
                   type="datetime-local"
                   value={expiresDraft}
                   onChange={(e) => setExpiresDraft(e.target.value)}
-                  className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:border-slate-900"
+                  className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:border-sky-500"
                 />
                 <button
                   type="button"
@@ -244,7 +244,7 @@ export function AlbumView({
                       void handleSaveExpiresAt(ts);
                     }
                   }}
-                  className="shrink-0 rounded-xl bg-slate-900 px-3 py-2 text-xs font-extrabold text-white disabled:opacity-40"
+                  className="shrink-0 rounded-xl bg-sky-600 px-3 py-2 text-xs font-extrabold text-white disabled:opacity-40"
                 >
                   {savingExpires ? '更新中' : '設定'}
                 </button>

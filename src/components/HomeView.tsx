@@ -132,7 +132,7 @@ export function HomeView({
       <button
         type="button"
         onClick={onOpenScan}
-        className="flex min-h-[68px] w-full items-center justify-center gap-3 rounded-3xl bg-slate-900 px-6 py-4 text-xl font-extrabold text-white shadow-xl shadow-slate-900/15 transition active:scale-[0.98]"
+        className="flex min-h-[68px] w-full items-center justify-center gap-3 rounded-3xl bg-sky-600 px-6 py-4 text-xl font-extrabold text-white shadow-xl shadow-slate-900/15 transition active:scale-[0.98]"
       >
         <Camera className="h-7 w-7" />
         明細を追加

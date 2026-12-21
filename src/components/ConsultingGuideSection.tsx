@@ -139,7 +139,7 @@ export function ConsultingGuideSection({
           <button
             type="button"
             onClick={onOpenSampleModal}
-            className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-900 px-4 py-3 text-sm font-extrabold text-white shadow-sm transition active:scale-95"
+            className="inline-flex items-center gap-1.5 rounded-2xl bg-sky-600 px-4 py-3 text-sm font-extrabold text-white shadow-sm transition active:scale-95"
           >
             <Sparkles className="h-4 w-4" />
             <span>美尻体操モデルで体験する</span>
@@ -162,7 +162,7 @@ export function ConsultingGuideSection({
         </h3>
         <p className="text-sm font-semibold leading-relaxed text-slate-700">
           白紙から書き始めるのが難しいときは、上部の
-          <span className="mx-1 inline-flex items-center gap-1 rounded-full bg-slate-900 px-2.5 py-0.5 text-xs font-extrabold text-white">
+          <span className="mx-1 inline-flex items-center gap-1 rounded-full bg-sky-600 px-2.5 py-0.5 text-xs font-extrabold text-white">
             <Sparkles className="h-3 w-3" />
             美尻体操モデル
           </span>
@@ -265,7 +265,7 @@ export function ConsultingGuideSection({
           <button
             type="button"
             onClick={() => onSelectTab('coaching')}
-            className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-slate-900 px-4 py-3.5 text-sm font-extrabold text-white shadow-sm transition active:scale-95"
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-sky-600 px-4 py-3.5 text-sm font-extrabold text-white shadow-sm transition active:scale-95"
           >
             <Sprout className="h-4 w-4" />
             <span>STEP 1「実践」から始める</span>

@@ -2461,7 +2461,7 @@ export function App() {
               onClick={() => void handleSelectAvatarRole('kazuhiro')}
               className={`flex flex-col items-center gap-2 rounded-2xl p-4 transition ${
                 avatarRole === 'kazuhiro'
-                  ? 'bg-slate-900 text-white shadow'
+                  ? 'bg-sky-600 text-white shadow'
                   : 'bg-slate-900/5 text-slate-800'
               }`}
             >
@@ -2478,7 +2478,7 @@ export function App() {
               onClick={() => void handleSelectAvatarRole('yu')}
               className={`flex flex-col items-center gap-2 rounded-2xl p-4 transition ${
                 avatarRole === 'yu'
-                  ? 'bg-slate-900 text-white shadow'
+                  ? 'bg-sky-600 text-white shadow'
                   : 'bg-slate-900/5 text-slate-800'
               }`}
             >
@@ -2509,7 +2509,7 @@ export function App() {
               }
               onClick={() => handleToggleCompanion(!companionEnabled)}
               className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${
-                companionEnabled ? 'bg-slate-900' : 'bg-slate-300'
+                companionEnabled ? 'bg-sky-600' : 'bg-slate-300'
               }`}
             >
               <span
@@ -2789,7 +2789,7 @@ export function App() {
                 }}
                 className={`flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition active:scale-[0.98] ${
                   isSelected
-                    ? 'bg-slate-900 text-white shadow-md'
+                    ? 'bg-sky-600 text-white shadow-md'
                     : 'bg-white/75 text-slate-900 hover:bg-white'
                 }`}
               >

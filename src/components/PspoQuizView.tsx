@@ -170,7 +170,7 @@ export function PspoQuizView() {
             onClick={() => handleSelectMode('exam')}
             className={`flex items-center justify-center gap-1 rounded-xl px-2 py-2.5 text-xs font-extrabold transition ${
               mode === 'exam'
-                ? 'bg-slate-900 text-white shadow-sm'
+                ? 'bg-sky-600 text-white shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -182,7 +182,7 @@ export function PspoQuizView() {
             onClick={() => handleSelectMode('genres')}
             className={`flex items-center justify-center gap-1 rounded-xl px-2 py-2.5 text-xs font-extrabold transition ${
               mode === 'genres'
-                ? 'bg-slate-900 text-white shadow-sm'
+                ? 'bg-sky-600 text-white shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -194,7 +194,7 @@ export function PspoQuizView() {
             onClick={() => handleSelectMode('archive')}
             className={`flex items-center justify-center gap-1 rounded-xl px-2 py-2.5 text-xs font-extrabold transition ${
               mode === 'archive'
-                ? 'bg-slate-900 text-white shadow-sm'
+                ? 'bg-sky-600 text-white shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -240,7 +240,7 @@ export function PspoQuizView() {
                 <button
                   type="button"
                   onClick={startMockExam}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 py-3.5 text-sm font-extrabold text-white shadow-md transition active:scale-[0.99]"
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-sky-600 px-4 py-3.5 text-sm font-extrabold text-white shadow-md transition active:scale-[0.99]"
                 >
                   <RotateCcw className="h-4 w-4" />
                   <span>別の問題で模擬検定に再挑戦 (10問)</span>
@@ -277,7 +277,7 @@ export function PspoQuizView() {
               {/* 進捗バー */}
               <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-900/10">
                 <div
-                  className="h-full rounded-full bg-slate-900 transition-all duration-300"
+                  className="h-full rounded-full bg-sky-600 transition-all duration-300"
                   style={{
                     width: `${((currentIndex + 1) / Math.max(1, questions.length)) * 100}%`,
                   }}
@@ -363,7 +363,7 @@ export function PspoQuizView() {
                   <button
                     type="button"
                     onClick={handleNext}
-                    className="mt-3.5 flex w-full items-center justify-center gap-1.5 rounded-2xl bg-slate-900 px-4 py-3 text-sm font-extrabold text-white shadow-sm transition active:scale-[0.99]"
+                    className="mt-3.5 flex w-full items-center justify-center gap-1.5 rounded-2xl bg-sky-600 px-4 py-3 text-sm font-extrabold text-white shadow-sm transition active:scale-[0.99]"
                   >
                     <span>
                       {currentIndex + 1 === questions.length

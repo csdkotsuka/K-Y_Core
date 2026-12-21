@@ -160,7 +160,7 @@ export function GuideView({ activeCategory, onSelectCategory }: GuideViewProps) 
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="知りたい言葉を入力（例：スクショ、保存）"
-            className="w-full rounded-2xl border border-slate-200/80 bg-white/90 py-3.5 pl-11 pr-11 text-base font-bold text-slate-900 outline-none focus:border-slate-900"
+            className="w-full rounded-2xl border border-slate-200/80 bg-white/90 py-3.5 pl-11 pr-11 text-base font-bold text-slate-900 outline-none focus:border-sky-500"
           />
           {query && (
             <button
@@ -199,7 +199,7 @@ export function GuideView({ activeCategory, onSelectCategory }: GuideViewProps) 
                 onClick={() => onSelectCategory(pill.id)}
                 className={`shrink-0 rounded-full px-3.5 py-2 text-xs font-extrabold transition active:scale-95 ${
                   selected
-                    ? 'bg-slate-900 text-white shadow-sm'
+                    ? 'bg-sky-600 text-white shadow-sm'
                     : 'bg-white/70 text-slate-700 hover:bg-white'
                 }`}
               >

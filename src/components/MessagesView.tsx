@@ -513,7 +513,7 @@ export function MessagesView({
                       }}
                       className={`select-none rounded-2xl px-3.5 py-2.5 text-sm font-semibold leading-relaxed shadow-xs transition-transform ${
                         isMine
-                          ? `bg-slate-900 text-white ${
+                          ? `bg-sky-600 text-white ${
                               isPressing ? 'scale-[0.97] opacity-90' : ''
                             }`
                           : `liquid-glass text-slate-900 ${
@@ -606,7 +606,7 @@ export function MessagesView({
                               className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold transition active:scale-[0.98] ${
                                 isMine
                                   ? 'bg-white text-slate-900'
-                                  : 'bg-slate-900 text-white'
+                                  : 'bg-sky-600 text-white'
                               }`}
                             >
                               <ExternalLink className="h-3.5 w-3.5" />
@@ -801,7 +801,7 @@ export function MessagesView({
                   onClick={() => setPickerTab('emoji')}
                   className={`rounded-full px-3.5 py-1 text-xs font-extrabold transition ${
                     pickerTab === 'emoji'
-                      ? 'bg-slate-900 text-white shadow-xs'
+                      ? 'bg-sky-600 text-white shadow-xs'
                       : 'text-slate-600'
                   }`}
                 >
@@ -812,7 +812,7 @@ export function MessagesView({
                   onClick={() => setPickerTab('gif')}
                   className={`rounded-full px-3.5 py-1 text-xs font-extrabold transition ${
                     pickerTab === 'gif'
-                      ? 'bg-slate-900 text-white shadow-xs'
+                      ? 'bg-sky-600 text-white shadow-xs'
                       : 'text-slate-600'
                   }`}
                 >
@@ -841,7 +841,7 @@ export function MessagesView({
                         onClick={() => setEmojiCategory(cat.id)}
                         className={`flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-extrabold transition ${
                           active
-                            ? 'bg-slate-900 text-white'
+                            ? 'bg-sky-600 text-white'
                             : 'bg-white/70 text-slate-700'
                         }`}
                       >
@@ -916,7 +916,7 @@ export function MessagesView({
                     type="button"
                     disabled={sending}
                     onClick={() => void handleSendGif(gifQuery.trim())}
-                    className="w-full rounded-2xl bg-slate-900 px-3 py-2 text-xs font-extrabold text-white transition active:scale-[0.99] disabled:opacity-50"
+                    className="w-full rounded-2xl bg-sky-600 px-3 py-2 text-xs font-extrabold text-white transition active:scale-[0.99] disabled:opacity-50"
                   >
                     このURLのGIFを送信する
                   </button>
@@ -1025,7 +1025,7 @@ export function MessagesView({
                         onClick={() => setAttachmentExpirePreset(opt.id)}
                         className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold transition ${
                           attachmentExpirePreset === opt.id
-                            ? 'bg-slate-900 text-white'
+                            ? 'bg-sky-600 text-white'
                             : 'bg-white/80 text-slate-600'
                         }`}
                       >
@@ -1038,7 +1038,7 @@ export function MessagesView({
                       type="datetime-local"
                       value={attachmentExpireCustom}
                       onChange={(e) => setAttachmentExpireCustom(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none focus:border-slate-900"
+                      className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none focus:border-sky-500"
                     />
                   )}
                 </div>
@@ -1084,7 +1084,7 @@ export function MessagesView({
               aria-label="絵文字・GIF"
               className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition active:scale-95 ${
                 pickerOpen
-                  ? 'bg-slate-900 text-white'
+                  ? 'bg-sky-600 text-white'
                   : 'bg-slate-900/5 text-slate-700'
               }`}
             >
@@ -1110,7 +1110,7 @@ export function MessagesView({
               type="submit"
               disabled={sending || (!text.trim() && !selectedFile)}
               aria-label="送信"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-900 text-white transition active:scale-95 disabled:opacity-40"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-600 text-white transition active:scale-95 disabled:opacity-40"
             >
               {sending ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

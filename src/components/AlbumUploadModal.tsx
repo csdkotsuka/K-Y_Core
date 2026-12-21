@@ -168,7 +168,7 @@ export function AlbumUploadModal({
             required
             value={takenDate}
             onChange={(e) => setTakenDate(e.target.value)}
-            className="w-full min-w-0 max-w-full appearance-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+            className="w-full min-w-0 max-w-full appearance-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
           />
         </div>
 
@@ -187,7 +187,7 @@ export function AlbumUploadModal({
                   setTakenDate(ev.date);
                 }
               }}
-              className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+              className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
             >
               <option value="">紐づけない</option>
               {availableEvents.map((ev) => (
@@ -208,7 +208,7 @@ export function AlbumUploadModal({
             value={caption}
             onChange={(e) => setCaption(e.target.value)}
             placeholder="例：ランチ、旅行の思い出"
-            className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+            className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
           />
         </div>
 
@@ -234,7 +234,7 @@ export function AlbumUploadModal({
                 onClick={() => setExpirePreset(opt.id)}
                 className={`rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
                   expirePreset === opt.id
-                    ? 'bg-slate-900 text-white shadow-xs'
+                    ? 'bg-sky-600 text-white shadow-xs'
                     : 'bg-slate-900/5 text-slate-700'
                 }`}
               >
@@ -247,7 +247,7 @@ export function AlbumUploadModal({
               type="datetime-local"
               value={expireCustom}
               onChange={(e) => setExpireCustom(e.target.value)}
-              className="mt-2 w-full min-w-0 max-w-full appearance-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+              className="mt-2 w-full min-w-0 max-w-full appearance-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
             />
           )}
         </div>
@@ -255,7 +255,7 @@ export function AlbumUploadModal({
         <button
           type="submit"
           disabled={files.length === 0 || uploading}
-          className="w-full rounded-2xl bg-slate-900 px-5 py-4 text-base font-extrabold text-white transition active:scale-[0.99] disabled:opacity-50"
+          className="w-full rounded-2xl bg-sky-600 px-5 py-4 text-base font-extrabold text-white transition active:scale-[0.99] disabled:opacity-50"
         >
           {uploading ? '圧縮して保存中...' : 'アルバムに保存する'}
         </button>

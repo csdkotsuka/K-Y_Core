@@ -114,7 +114,7 @@ export function ChangelogSection() {
             onClick={() => setSelectedFeature('all')}
             className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-extrabold transition active:scale-95 ${
               selectedFeature === 'all'
-                ? 'bg-slate-900 text-white'
+                ? 'bg-sky-600 text-white'
                 : 'bg-white/75 text-slate-700'
             }`}
           >
@@ -130,7 +130,7 @@ export function ChangelogSection() {
               }}
               className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-extrabold transition active:scale-95 ${
                 selectedFeature === feature
-                  ? 'bg-slate-900 text-white'
+                  ? 'bg-sky-600 text-white'
                   : 'bg-white/75 text-slate-700'
               }`}
             >

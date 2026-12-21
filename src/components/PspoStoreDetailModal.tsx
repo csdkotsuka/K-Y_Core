@@ -70,7 +70,7 @@ export function PspoStoreDetailModal({
             className="h-48 w-full object-cover"
             onError={(e) => {
               e.currentTarget.src = PSPO_LOGO_IMAGE;
-              e.currentTarget.className = 'h-48 w-full object-contain bg-slate-900 p-8';
+              e.currentTarget.className = 'h-48 w-full object-contain bg-sky-600 p-8';
             }}
           />
           <button
@@ -272,7 +272,7 @@ export function PspoStoreDetailModal({
             href={appleNavUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 py-3.5 text-sm font-extrabold text-white shadow-md transition active:scale-[0.99]"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-sky-600 px-4 py-3.5 text-sm font-extrabold text-white shadow-md transition active:scale-[0.99]"
           >
             <Navigation className="h-4 w-4" />
             <span>Appleマップでナビ開始</span>

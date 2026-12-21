@@ -83,7 +83,7 @@ export function TransactionsView({
             onClick={() => onChangeFilter(chip.id)}
             className={`min-h-[44px] shrink-0 rounded-2xl px-4 text-sm font-extrabold transition active:scale-95 ${
               filter === chip.id
-                ? 'bg-slate-900 text-white shadow'
+                ? 'bg-sky-600 text-white shadow'
                 : 'liquid-glass-pill text-slate-700'
             }`}
           >
@@ -222,7 +222,7 @@ export function TransactionsView({
                   setSelected(null);
                   onEditRecord(target);
                 }}
-                className="flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 text-base font-extrabold text-white active:scale-[0.98]"
+                className="flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl bg-sky-600 text-base font-extrabold text-white active:scale-[0.98]"
               >
                 <Pencil className="h-5 w-5" />
                 この明細を編集する

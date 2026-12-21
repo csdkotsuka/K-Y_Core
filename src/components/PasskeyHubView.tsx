@@ -131,7 +131,7 @@ export function PasskeyHubView({
             aria-label={companionTitle}
             onClick={() => onToggleCompanion(!companionEnabled)}
             className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full transition-colors ${
-              companionEnabled ? 'bg-slate-900' : 'bg-slate-300'
+              companionEnabled ? 'bg-sky-600' : 'bg-slate-300'
             }`}
           >
             <span
@@ -176,7 +176,7 @@ export function PasskeyHubView({
 
       <section className="liquid-glass rounded-3xl p-6">
         <div className="flex items-center gap-3">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-slate-900 text-white">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-sky-600 text-white">
             <Fingerprint className="h-8 w-8" />
           </div>
           <div>
@@ -209,13 +209,13 @@ export function PasskeyHubView({
               value={labelInput}
               onChange={(e) => setLabelInput(e.target.value)}
               placeholder="端末名（例：かずひろ iPhone）※省略可"
-              className="w-full rounded-2xl border border-slate-200/80 bg-white/85 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+              className="w-full rounded-2xl border border-slate-200/80 bg-white/85 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
             />
             <button
               type="button"
               onClick={handleRegister}
               disabled={registering}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 px-5 py-4 text-base font-extrabold text-white transition active:scale-[0.99] disabled:opacity-50"
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-sky-600 px-5 py-4 text-base font-extrabold text-white transition active:scale-[0.99] disabled:opacity-50"
             >
               <Plus className="h-5 w-5" />
               {registering ? '登録中...' : 'この端末に Passkey を登録する'}

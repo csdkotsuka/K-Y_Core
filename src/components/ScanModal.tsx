@@ -203,7 +203,7 @@ export function ScanModal({
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={scanning}
-            className="flex min-h-[60px] items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 text-base font-bold text-white active:scale-95 disabled:opacity-60"
+            className="flex min-h-[60px] items-center justify-center gap-2 rounded-2xl bg-sky-600 px-4 text-base font-bold text-white active:scale-95 disabled:opacity-60"
           >
             {scanning ? (
               <Loader2 className="h-6 w-6 animate-spin" />
@@ -282,7 +282,7 @@ export function ScanModal({
               placeholder="1500"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              className="w-full min-w-0 rounded-2xl border border-slate-200 bg-white/80 px-4 py-3.5 text-xl font-extrabold text-slate-900 outline-none focus:border-slate-900"
+              className="w-full min-w-0 rounded-2xl border border-slate-200 bg-white/80 px-4 py-3.5 text-xl font-extrabold text-slate-900 outline-none focus:border-sky-500"
             />
           </div>
           <div className="min-w-0">
@@ -291,7 +291,7 @@ export function ScanModal({
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full min-w-0 max-w-full appearance-none rounded-2xl border border-slate-200 bg-white/80 px-3 py-3.5 text-base font-bold text-slate-900 outline-none focus:border-slate-900"
+              className="w-full min-w-0 max-w-full appearance-none rounded-2xl border border-slate-200 bg-white/80 px-3 py-3.5 text-base font-bold text-slate-900 outline-none focus:border-sky-500"
             />
           </div>
         </div>
@@ -304,7 +304,7 @@ export function ScanModal({
             placeholder="例: スターバックス / 案件報酬"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full rounded-2xl border border-slate-200 bg-white/80 px-4 py-3.5 text-lg font-bold text-slate-900 outline-none focus:border-slate-900"
+            className="w-full rounded-2xl border border-slate-200 bg-white/80 px-4 py-3.5 text-lg font-bold text-slate-900 outline-none focus:border-sky-500"
           />
         </div>
 
@@ -379,7 +379,7 @@ export function ScanModal({
             type="checkbox"
             checked={isQualifiedInvoice}
             onChange={(e) => setIsQualifiedInvoice(e.target.checked)}
-            className="h-6 w-6 accent-slate-900"
+            className="h-6 w-6 accent-sky-600"
           />
         </label>
 
@@ -391,7 +391,7 @@ export function ScanModal({
             placeholder="例: 打ち合わせ費用 / 参加者名など"
             value={memo}
             onChange={(e) => setMemo(e.target.value)}
-            className="w-full rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+            className="w-full rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
           />
         </div>
 
@@ -406,7 +406,7 @@ export function ScanModal({
           type="button"
           onClick={() => void handleSubmit()}
           disabled={saving}
-          className="flex min-h-[60px] w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 text-lg font-extrabold text-white shadow-lg active:scale-[0.98] disabled:opacity-60"
+          className="flex min-h-[60px] w-full items-center justify-center gap-2 rounded-2xl bg-sky-600 text-lg font-extrabold text-white shadow-lg active:scale-[0.98] disabled:opacity-60"
         >
           {saving ? <Loader2 className="h-6 w-6 animate-spin" /> : <Check className="h-6 w-6" />}
           {saving ? '保存中...' : initialRecord ? '変更を保存する' : '保存する'}

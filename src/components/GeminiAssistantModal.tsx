@@ -1066,7 +1066,7 @@ export function GeminiAssistantModal({
                             (pspoResults.length === 1 ? pspoResults[0].name : undefined),
                         });
                       }}
-                      className="rounded-full bg-slate-900 px-3 py-1 text-xs font-extrabold text-white transition active:scale-95"
+                      className="rounded-full bg-sky-600 px-3 py-1 text-xs font-extrabold text-white transition active:scale-95"
                     >
                       P・SPOナビで開く
                     </button>
@@ -1090,7 +1090,7 @@ export function GeminiAssistantModal({
                           href={getAppleMapsNavUrl(store)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 text-[11px] font-extrabold text-white transition active:scale-95"
+                          className="inline-flex items-center gap-1 rounded-xl bg-sky-600 px-3 py-1.5 text-[11px] font-extrabold text-white transition active:scale-95"
                         >
                           Appleマップでナビ
                         </a>
@@ -1798,7 +1798,7 @@ function DraftEditForm({
           }
           className={`rounded-xl py-2 text-xs font-extrabold ${
             d.type === 'expense'
-              ? 'bg-slate-900 text-white'
+              ? 'bg-sky-600 text-white'
               : 'bg-slate-100 text-slate-600'
           }`}
         >

@@ -96,7 +96,7 @@ export function SettingsView({
             onClick={() =>
               exportTransactionsToCsv(records, settings, `ky_accounting_${monthKey}_all.csv`)
             }
-            className="flex min-h-[54px] items-center justify-center gap-2 rounded-2xl bg-slate-900 text-base font-extrabold text-white active:scale-[0.98]"
+            className="flex min-h-[54px] items-center justify-center gap-2 rounded-2xl bg-sky-600 text-base font-extrabold text-white active:scale-[0.98]"
           >
             <Download className="h-5 w-5" />
             全体CSVを書き出す
@@ -181,7 +181,7 @@ export function SettingsView({
             type="button"
             onClick={handleAddTaxRate}
             aria-label="税率追加"
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-slate-900 text-white"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sky-600 text-white"
           >
             <Plus className="h-6 w-6" />
           </button>
@@ -241,7 +241,7 @@ export function SettingsView({
             type="button"
             onClick={handleAddCategory}
             aria-label="区分追加"
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-slate-900 text-white"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sky-600 text-white"
           >
             <Plus className="h-6 w-6" />
           </button>

@@ -654,7 +654,7 @@ export function PspoMap({
                       href={getAppleMapsNavUrl(targetStore)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-2.5 py-0.5 text-[11px] font-extrabold text-white"
+                      className="inline-flex items-center gap-1 rounded-full bg-sky-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white"
                     >
                       <Navigation className="h-3 w-3" />
                       <span>Appleマップ起動</span>

@@ -532,7 +532,7 @@ export function CalendarView({
               onClick={() => onChangeViewMode('month')}
               className={`rounded-full px-3.5 py-2 text-xs font-extrabold transition ${
                 viewMode === 'month'
-                  ? 'bg-slate-900 text-white shadow-sm'
+                  ? 'bg-sky-600 text-white shadow-sm'
                   : 'text-slate-600'
               }`}
             >
@@ -543,7 +543,7 @@ export function CalendarView({
               onClick={() => onChangeViewMode('week')}
               className={`rounded-full px-3.5 py-2 text-xs font-extrabold transition ${
                 viewMode === 'week'
-                  ? 'bg-slate-900 text-white shadow-sm'
+                  ? 'bg-sky-600 text-white shadow-sm'
                   : 'text-slate-600'
               }`}
             >
@@ -611,7 +611,7 @@ export function CalendarView({
                     }}
                     className={`box-border flex min-h-[76px] w-full min-w-0 flex-col items-stretch justify-start overflow-hidden rounded-xl px-0.5 py-1 text-left transition ${
                       isSelected
-                        ? 'bg-slate-900 text-white shadow'
+                        ? 'bg-sky-600 text-white shadow'
                         : isToday
                           ? 'bg-sky-500/15 text-sky-900 ring-1 ring-sky-500/40'
                           : dayOfWeek === 0
@@ -1004,7 +1004,7 @@ export function CalendarView({
                         setDetailEvent(null);
                         onOpenAddEventPhoto(target);
                       }}
-                      className="flex items-center gap-1.5 rounded-full bg-slate-900 px-4 py-2.5 text-sm font-extrabold text-white transition active:scale-95"
+                      className="flex items-center gap-1.5 rounded-full bg-sky-600 px-4 py-2.5 text-sm font-extrabold text-white transition active:scale-95"
                     >
                       <ImagePlus className="h-4 w-4" />
                       写真を追加
@@ -1040,7 +1040,7 @@ export function CalendarView({
                   setDetailEvent(null);
                   onEditEvent(target);
                 }}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 py-3.5 text-base font-extrabold text-white transition active:scale-[0.99]"
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-sky-600 px-4 py-3.5 text-base font-extrabold text-white transition active:scale-[0.99]"
               >
                 <Pencil className="h-4 w-4" />
                 この予定を編集

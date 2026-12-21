@@ -267,7 +267,7 @@ export function ConsultingView({
             <button
               type="button"
               onClick={() => setSampleModalOpen(true)}
-              className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-3 py-1.5 text-xs font-extrabold text-white shadow-xs transition active:scale-95"
+              className="inline-flex items-center gap-1 rounded-full bg-sky-600 px-3 py-1.5 text-xs font-extrabold text-white shadow-xs transition active:scale-95"
             >
               <Sparkles className="h-3.5 w-3.5" />
               <span>美尻体操モデル</span>
@@ -352,7 +352,7 @@ export function ConsultingView({
                 onClick={() => setCoachPage(idx)}
                 className={`shrink-0 rounded-full px-4 py-2 text-xs font-extrabold transition active:scale-95 ${
                   coachPage === idx
-                    ? 'bg-slate-900 text-white shadow-sm'
+                    ? 'bg-sky-600 text-white shadow-sm'
                     : 'bg-white/75 text-slate-700'
                 }`}
               >
@@ -382,7 +382,7 @@ export function ConsultingView({
                       onClick={() => updateCoaching({ cycleIndex: idx })}
                       className={`rounded-2xl border p-3 text-left transition active:scale-[0.98] ${
                         active
-                          ? 'border-slate-900 bg-slate-900 text-white shadow-md'
+                          ? 'border-slate-900 bg-sky-600 text-white shadow-md'
                           : 'border-slate-200/80 bg-white/80 text-slate-800'
                       }`}
                     >
@@ -419,7 +419,7 @@ export function ConsultingView({
                     updateCoaching({ fieldCommitment: e.target.value })
                   }
                   placeholder="例：12/22の美尻体操で、参加者に『本当は何が一番気がかりか』を3人から聞き出す"
-                  className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+                  className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
                 />
               </div>
 
@@ -427,7 +427,7 @@ export function ConsultingView({
                 <button
                   type="button"
                   onClick={() => setCoachPage(1)}
-                  className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-900 px-4 py-3 text-sm font-extrabold text-white transition active:scale-95"
+                  className="inline-flex items-center gap-1.5 rounded-2xl bg-sky-600 px-4 py-3 text-sm font-extrabold text-white transition active:scale-95"
                 >
                   <span>次へ：意識点検＆算数</span>
                   <ArrowRight className="h-4 w-4" />
@@ -505,7 +505,7 @@ export function ConsultingView({
                       updateCoaching({ mindsetBlock: e.target.value })
                     }
                     placeholder="例：『まとまった時間が取れたらやる』『1,000円の体験だから単発で十分』を手放す"
-                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
                   />
                 </div>
               </section>
@@ -532,7 +532,7 @@ export function ConsultingView({
                       onChange={(e) =>
                         updateCoaching({ simGoal: Number(e.target.value) || 0 })
                       }
-                      className="w-full rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-base font-bold text-slate-900 outline-none focus:border-slate-900"
+                      className="w-full rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-base font-bold text-slate-900 outline-none focus:border-sky-500"
                     />
                   </div>
                   <div>
@@ -548,7 +548,7 @@ export function ConsultingView({
                           simLowPrice: Number(e.target.value) || 0,
                         })
                       }
-                      className="w-full rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-base font-bold text-slate-900 outline-none focus:border-slate-900"
+                      className="w-full rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-base font-bold text-slate-900 outline-none focus:border-sky-500"
                     />
                   </div>
                 </div>
@@ -566,7 +566,7 @@ export function ConsultingView({
                         simHighPrice: Number(e.target.value) || 0,
                       })
                     }
-                    className="w-full rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-base font-bold text-slate-900 outline-none focus:border-slate-900"
+                    className="w-full rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-base font-bold text-slate-900 outline-none focus:border-sky-500"
                   />
                 </div>
 
@@ -605,7 +605,7 @@ export function ConsultingView({
                   <button
                     type="button"
                     onClick={() => setCoachPage(2)}
-                    className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-900 px-4 py-2.5 text-xs font-extrabold text-white"
+                    className="inline-flex items-center gap-1.5 rounded-2xl bg-sky-600 px-4 py-2.5 text-xs font-extrabold text-white"
                   >
                     <span>次へ：気づきログ</span>
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -636,7 +636,7 @@ export function ConsultingView({
                       type="date"
                       value={logDate}
                       onChange={(e) => setLogDate(e.target.value)}
-                      className="w-full min-w-0 max-w-full appearance-none rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
+                      className="w-full min-w-0 max-w-full appearance-none rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-sky-500"
                     />
                   </div>
                   <div className="min-w-0">
@@ -646,7 +646,7 @@ export function ConsultingView({
                     <select
                       value={logType}
                       onChange={(e) => setLogType(e.target.value)}
-                      className="w-full rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
+                      className="w-full rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-sky-500"
                     >
                       {LOG_TYPES.map((t) => (
                         <option key={t} value={t}>
@@ -662,14 +662,14 @@ export function ConsultingView({
                   value={logText}
                   onChange={(e) => setLogText(e.target.value)}
                   placeholder="例：『腰が痛い』より『孫を抱っこできなくなるのが怖い』と言っていた！"
-                  className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+                  className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
                 />
 
                 <button
                   type="button"
                   onClick={handleAddLog}
                   disabled={!logText.trim()}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-2xl bg-slate-900 py-3.5 text-base font-extrabold text-white transition active:scale-[0.99] disabled:opacity-40"
+                  className="flex w-full items-center justify-center gap-1.5 rounded-2xl bg-sky-600 py-3.5 text-base font-extrabold text-white transition active:scale-[0.99] disabled:opacity-40"
                 >
                   <Plus className="h-5 w-5" />
                   <span>気づきを保存</span>
@@ -726,7 +726,7 @@ export function ConsultingView({
                   <button
                     type="button"
                     onClick={() => onSelectTab('product')}
-                    className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-900 px-4 py-2.5 text-xs font-extrabold text-white"
+                    className="inline-flex items-center gap-1.5 rounded-2xl bg-sky-600 px-4 py-2.5 text-xs font-extrabold text-white"
                   >
                     <span>次へ：商品設計 4D＋Y</span>
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -749,7 +749,7 @@ export function ConsultingView({
                 onClick={() => setPdPage(idx)}
                 className={`shrink-0 rounded-full px-4 py-2 text-xs font-extrabold transition active:scale-95 ${
                   pdPage === idx
-                    ? 'bg-slate-900 text-white shadow-sm'
+                    ? 'bg-sky-600 text-white shadow-sm'
                     : 'bg-white/75 text-slate-700'
                 }`}
               >
@@ -780,7 +780,7 @@ export function ConsultingView({
                       updateProduct({ strengthPast: e.target.value })
                     }
                     placeholder="例：理学療法士として、歩けなくなってから苦労する方を多く診て予防の大切さを痛感した"
-                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
                   />
                 </div>
                 <div>
@@ -794,7 +794,7 @@ export function ConsultingView({
                       updateProduct({ strengthNow: e.target.value })
                     }
                     placeholder="例：運動が苦手な人の体のクセを見抜き、楽しく続く簡単な体操に落とし込める"
-                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
                   />
                 </div>
                 <div>
@@ -808,7 +808,7 @@ export function ConsultingView({
                       updateProduct({ strengthOther: e.target.value })
                     }
                     placeholder="例：『先生の指導は優しくて分かりやすい！これなら続けられそう』"
-                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
                   />
                 </div>
                 <div className="flex items-center justify-between pt-1">
@@ -818,7 +818,7 @@ export function ConsultingView({
                   <button
                     type="button"
                     onClick={() => setPdPage(1)}
-                    className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-900 px-4 py-2.5 text-sm font-extrabold text-white"
+                    className="inline-flex items-center gap-1.5 rounded-2xl bg-sky-600 px-4 py-2.5 text-sm font-extrabold text-white"
                   >
                     <span>次へ：ターゲット</span>
                     <ArrowRight className="h-4 w-4" />
@@ -848,7 +848,7 @@ export function ConsultingView({
                       updateProduct({ targetWho: e.target.value })
                     }
                     placeholder="例：松山市周辺の50〜70代女性。運動が苦手でジムは続かなかったが、最近つまずきやすさを感じている"
-                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
                   />
                 </div>
                 <div>
@@ -862,7 +862,7 @@ export function ConsultingView({
                       updateProduct({ painSurface: e.target.value })
                     }
                     placeholder="例：お尻が垂れた、姿勢が悪い"
-                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
                   />
                 </div>
                 <div>
@@ -876,7 +876,7 @@ export function ConsultingView({
                       updateProduct({ painDeep: e.target.value })
                     }
                     placeholder="例：このまま自分の足で歩けなくなったらどうしよう…"
-                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
                   />
                 </div>
                 <div>
@@ -890,7 +890,7 @@ export function ConsultingView({
                       updateProduct({ targetSentence: e.target.value })
                     }
                     placeholder="私は【〇〇な人】の【〇〇な悩み】を解決するために、【〇〇という強み】を活かします"
-                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
                   />
                 </div>
                 <div className="flex items-center justify-between pt-1">
@@ -905,7 +905,7 @@ export function ConsultingView({
                   <button
                     type="button"
                     onClick={() => setPdPage(2)}
-                    className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-900 px-4 py-2.5 text-sm font-extrabold text-white"
+                    className="inline-flex items-center gap-1.5 rounded-2xl bg-sky-600 px-4 py-2.5 text-sm font-extrabold text-white"
                   >
                     <span>次へ：ゴール＆はしご</span>
                     <ArrowRight className="h-4 w-4" />
@@ -934,7 +934,7 @@ export function ConsultingView({
                       value={state.product.before}
                       onChange={(e) => updateProduct({ before: e.target.value })}
                       placeholder="例：運動が続かず不安"
-                      className="w-full rounded-2xl border border-slate-200 bg-white/90 px-3 py-2.5 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+                      className="w-full rounded-2xl border border-slate-200 bg-white/90 px-3 py-2.5 text-sm font-semibold text-slate-900 outline-none focus:border-sky-500"
                     />
                   </div>
                   <div>
@@ -946,7 +946,7 @@ export function ConsultingView({
                       value={state.product.after}
                       onChange={(e) => updateProduct({ after: e.target.value })}
                       placeholder="例：1日5分で楽に歩ける"
-                      className="w-full rounded-2xl border border-slate-200 bg-white/90 px-3 py-2.5 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+                      className="w-full rounded-2xl border border-slate-200 bg-white/90 px-3 py-2.5 text-sm font-semibold text-slate-900 outline-none focus:border-sky-500"
                     />
                   </div>
                 </div>
@@ -959,7 +959,7 @@ export function ConsultingView({
                     value={state.product.benefit}
                     onChange={(e) => updateProduct({ benefit: e.target.value })}
                     placeholder="例：10年後も自分の足で旅行や買い物に行き、家族と笑顔で過ごせる未来"
-                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
                   />
                 </div>
                 <div>
@@ -973,7 +973,7 @@ export function ConsultingView({
                       updateProduct({ frontProduct: e.target.value })
                     }
                     placeholder="例：美尻・美姿勢体験会（1,000円）"
-                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
                   />
                 </div>
                 <div>
@@ -987,7 +987,7 @@ export function ConsultingView({
                       updateProduct({ backProduct: e.target.value })
                     }
                     placeholder="例：3ヶ月美姿勢伴走講座（15万円）"
-                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
                   />
                 </div>
                 <div className="flex items-center justify-between pt-1">
@@ -1002,7 +1002,7 @@ export function ConsultingView({
                   <button
                     type="button"
                     onClick={() => setPdPage(3)}
-                    className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-900 px-4 py-2.5 text-sm font-extrabold text-white"
+                    className="inline-flex items-center gap-1.5 rounded-2xl bg-sky-600 px-4 py-2.5 text-sm font-extrabold text-white"
                   >
                     <span>次へ：逆張り 4D＋Y</span>
                     <ArrowRight className="h-4 w-4" />
@@ -1032,7 +1032,7 @@ export function ConsultingView({
                       updateProduct({ marketMyth: e.target.value })
                     }
                     placeholder="例：筋力をつけるにはキツい筋トレやジム通いが必要"
-                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
                   />
                 </div>
                 <div>
@@ -1046,7 +1046,7 @@ export function ConsultingView({
                       updateProduct({ contrarian: e.target.value })
                     }
                     placeholder="例：キツい筋トレ不要！運動が苦手な50〜70代でも1日5分の『美尻・美姿勢』で一生歩ける体づくり"
-                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
                   />
                 </div>
                 <div>
@@ -1058,7 +1058,7 @@ export function ConsultingView({
                     value={state.product.whyYou}
                     onChange={(e) => updateProduct({ whyYou: e.target.value })}
                     placeholder="例：リハビリのプロである理学療法士が、痛みや不安に寄り添って安全に伴走できるから"
-                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
                   />
                 </div>
                 <div className="flex items-center justify-between pt-1">
@@ -1073,7 +1073,7 @@ export function ConsultingView({
                   <button
                     type="button"
                     onClick={handleSyncToReels}
-                    className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-900 px-4 py-2.5 text-xs font-extrabold text-white"
+                    className="inline-flex items-center gap-1.5 rounded-2xl bg-sky-600 px-4 py-2.5 text-xs font-extrabold text-white"
                   >
                     <span>🎬 リール20本へ反映</span>
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -1084,7 +1084,7 @@ export function ConsultingView({
           </section>
 
           {/* リアルタイム商品設計書（ダークカード） */}
-          <section className="rounded-3xl bg-slate-900 p-5 text-white shadow-xl space-y-3">
+          <section className="rounded-3xl bg-sky-600 p-5 text-white shadow-xl space-y-3">
             <div className="flex items-center gap-2 text-sm font-black text-sky-300">
               <Gem className="h-4 w-4" />
               <span>あなたの商品設計書（自動生成）</span>
@@ -1217,7 +1217,7 @@ export function ConsultingView({
                   </div>
                   <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-200">
                     <div
-                      className="h-full bg-slate-900 transition-all"
+                      className="h-full bg-sky-600 transition-all"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -1286,7 +1286,7 @@ export function ConsultingView({
                         })
                       }
                       placeholder="自分の答え・現状..."
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-900 outline-none focus:border-slate-900"
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-900 outline-none focus:border-sky-500"
                     />
                     <input
                       type="text"
@@ -1301,7 +1301,7 @@ export function ConsultingView({
                         })
                       }
                       placeholder="次にやること..."
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-900 outline-none focus:border-slate-900"
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-900 outline-none focus:border-sky-500"
                     />
                   </div>
                 </li>
@@ -1360,7 +1360,7 @@ export function ConsultingView({
                   </div>
                   <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-200">
                     <div
-                      className="h-full bg-slate-900 transition-all"
+                      className="h-full bg-sky-600 transition-all"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -1429,7 +1429,7 @@ export function ConsultingView({
                         })
                       }
                       placeholder="現状メモ..."
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-900 outline-none focus:border-slate-900"
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-900 outline-none focus:border-sky-500"
                     />
                     <input
                       type="text"
@@ -1444,7 +1444,7 @@ export function ConsultingView({
                         })
                       }
                       placeholder="修正アクション..."
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-900 outline-none focus:border-slate-900"
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-900 outline-none focus:border-sky-500"
                     />
                   </div>
                 </li>
@@ -1467,7 +1467,7 @@ export function ConsultingView({
                     onClick={() => setReelPage(idx)}
                     className={`shrink-0 rounded-full px-3.5 py-2 text-xs font-extrabold transition active:scale-95 ${
                       reelPage === idx
-                        ? 'bg-slate-900 text-white shadow-sm'
+                        ? 'bg-sky-600 text-white shadow-sm'
                         : 'bg-white/75 text-slate-700'
                     }`}
                   >
@@ -1521,7 +1521,7 @@ export function ConsultingView({
                     value={state.reels[f.key]}
                     onChange={(e) => updateReels({ [f.key]: e.target.value })}
                     placeholder={f.ph}
-                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-3.5 py-2.5 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
+                    className="w-full rounded-2xl border border-slate-200 bg-white/90 px-3.5 py-2.5 text-sm font-semibold text-slate-900 outline-none focus:border-sky-500"
                   />
                 </div>
               ))}
@@ -1530,7 +1530,7 @@ export function ConsultingView({
                 <button
                   type="button"
                   onClick={() => setReelPage(1)}
-                  className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-900 px-4 py-2.5 text-sm font-extrabold text-white"
+                  className="inline-flex items-center gap-1.5 rounded-2xl bg-sky-600 px-4 py-2.5 text-sm font-extrabold text-white"
                 >
                   <span>次へ：20案を見る</span>
                   <ArrowRight className="h-4 w-4" />
@@ -1559,7 +1559,7 @@ export function ConsultingView({
                       onClick={() => setReelRange(idx)}
                       className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
                         reelRange === idx
-                          ? 'bg-slate-900 text-white'
+                          ? 'bg-sky-600 text-white'
                           : 'bg-white/80 text-slate-700'
                       }`}
                     >
@@ -1607,7 +1607,7 @@ export function ConsultingView({
                                   },
                                 })
                               }
-                              className="h-4 w-4 accent-slate-900"
+                              className="h-4 w-4 accent-sky-600"
                             />
                             採用する
                           </label>
@@ -1633,7 +1633,7 @@ export function ConsultingView({
                 <button
                   type="button"
                   onClick={() => setReelPage(2)}
-                  className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-900 px-4 py-2.5 text-sm font-extrabold text-white"
+                  className="inline-flex items-center gap-1.5 rounded-2xl bg-sky-600 px-4 py-2.5 text-sm font-extrabold text-white"
                 >
                   <span>次へ：採用ネタ仕上げ</span>
                   <ArrowRight className="h-4 w-4" />
@@ -1711,7 +1711,7 @@ export function ConsultingView({
                             })
                           }
                           placeholder="自分用タイトル..."
-                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:border-slate-900"
+                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:border-sky-500"
                         />
                         <input
                           type="text"
@@ -1725,7 +1725,7 @@ export function ConsultingView({
                             })
                           }
                           placeholder="冒頭3秒フック..."
-                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:border-slate-900"
+                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:border-sky-500"
                         />
                         <input
                           type="text"
@@ -1739,7 +1739,7 @@ export function ConsultingView({
                             })
                           }
                           placeholder="CTA..."
-                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:border-slate-900"
+                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:border-sky-500"
                         />
                       </li>
                     );
@@ -1790,7 +1790,7 @@ export function ConsultingView({
                 onChangeState(createBijiriSampleState());
                 setSampleModalOpen(false);
               }}
-              className="flex-1 rounded-2xl bg-slate-900 py-3 text-sm font-extrabold text-white"
+              className="flex-1 rounded-2xl bg-sky-600 py-3 text-sm font-extrabold text-white"
             >
               読み込む
             </button>

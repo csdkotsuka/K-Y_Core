@@ -161,7 +161,7 @@ export function TodoView({
           <button
             type="button"
             onClick={onOpenAdd}
-            className="flex h-13 items-center gap-1.5 rounded-2xl bg-slate-900 px-4 text-base font-extrabold text-white shadow-md transition active:scale-95"
+            className="flex h-13 items-center gap-1.5 rounded-2xl bg-sky-600 px-4 text-base font-extrabold text-white shadow-md transition active:scale-95"
           >
             <Plus className="h-5 w-5" strokeWidth={2.5} />
             <span>追加</span>
@@ -179,7 +179,7 @@ export function TodoView({
                 onClick={() => onChangeAssigneeFilter(f.id)}
                 className={`shrink-0 rounded-full px-4 py-2 text-sm font-extrabold transition active:scale-95 ${
                   selected
-                    ? 'bg-slate-900 text-white shadow-sm'
+                    ? 'bg-sky-600 text-white shadow-sm'
                     : 'bg-white/70 text-slate-700 hover:bg-white'
                 }`}
               >

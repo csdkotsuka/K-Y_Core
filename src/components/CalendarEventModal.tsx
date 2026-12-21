@@ -135,7 +135,7 @@ export function CalendarEventModal({
                     onClick={() => setTargetCalendarUrl(cal.url)}
                     className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
                       selected
-                        ? 'bg-slate-900 text-white shadow-sm'
+                        ? 'bg-sky-600 text-white shadow-sm'
                         : 'bg-slate-900/5 text-slate-700'
                     }`}
                   >
@@ -167,7 +167,7 @@ export function CalendarEventModal({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="例：打ち合わせ、買い物"
-            className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+            className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
           />
         </div>
 
@@ -180,7 +180,7 @@ export function CalendarEventModal({
             required
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className="w-full min-w-0 max-w-full appearance-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+            className="w-full min-w-0 max-w-full appearance-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
           />
         </div>
 
@@ -189,7 +189,7 @@ export function CalendarEventModal({
             type="checkbox"
             checked={allDay}
             onChange={(e) => setAllDay(e.target.checked)}
-            className="h-5 w-5 accent-slate-900"
+            className="h-5 w-5 accent-sky-600"
           />
           <span className="text-base font-bold text-slate-800">終日</span>
         </label>
@@ -204,7 +204,7 @@ export function CalendarEventModal({
                 type="time"
                 value={startTime}
                 onChange={(e) => setStartTime(e.target.value)}
-                className="w-full min-w-0 max-w-full appearance-none rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+                className="w-full min-w-0 max-w-full appearance-none rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
               />
             </div>
             <div className="min-w-0">
@@ -215,7 +215,7 @@ export function CalendarEventModal({
                 type="time"
                 value={endTime}
                 onChange={(e) => setEndTime(e.target.value)}
-                className="w-full min-w-0 max-w-full appearance-none rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+                className="w-full min-w-0 max-w-full appearance-none rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
               />
             </div>
           </div>
@@ -230,7 +230,7 @@ export function CalendarEventModal({
             value={location}
             onChange={(e) => setLocation(e.target.value)}
             placeholder="例：渋谷、自宅"
-            className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+            className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
           />
         </div>
 
@@ -242,14 +242,14 @@ export function CalendarEventModal({
             rows={2}
             value={memo}
             onChange={(e) => setMemo(e.target.value)}
-            className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-slate-900"
+            className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base font-semibold text-slate-900 outline-none focus:border-sky-500"
           />
         </div>
 
         <button
           type="submit"
           disabled={submitting || (!isEditing && !targetCalendarUrl)}
-          className="w-full rounded-2xl bg-slate-900 px-5 py-4 text-base font-extrabold text-white transition active:scale-[0.99] disabled:opacity-50"
+          className="w-full rounded-2xl bg-sky-600 px-5 py-4 text-base font-extrabold text-white transition active:scale-[0.99] disabled:opacity-50"
         >
           {submitting
             ? 'iCloud に保存中...'
