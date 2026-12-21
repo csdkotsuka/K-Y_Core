@@ -321,16 +321,13 @@ export function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  // 通知タップ時のディープリンク遷移（iOS PWA 等の既存ウィンドウ向け）
+  // 通知タップ時のディープリンク遷移（iOS PWA 向け：SW自動更新 + postMessage + Cache Storage フォールバック）
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
-    const handleSwMessage = (event: MessageEvent) => {
-      const data = event.data as { type?: string; url?: string } | undefined;
-      if (!data || data.type !== 'KY_NOTIFICATION_NAVIGATE' || typeof data.url !== 'string') {
-        return;
-      }
+
+    const applyNotificationUrl = (rawUrl: string) => {
       try {
-        const parsed = new URL(data.url, window.location.origin);
+        const parsed = new URL(rawUrl, window.location.origin);
         if (parsed.origin !== window.location.origin) return;
         const targetMod = getModuleFromPathname(parsed.pathname);
         setActiveModule(targetMod);
@@ -341,12 +338,61 @@ export function App() {
         appScrollRef.current?.scrollTo({ top: 0 });
         window.scrollTo({ top: 0 });
       } catch {
-        // ignore invalid URL from message
+        // ignore invalid URL
       }
     };
+
+    const consumePendingNav = async () => {
+      if (typeof caches === 'undefined') return;
+      try {
+        const cache = await caches.open('ky-core-notif-nav-v1');
+        const res = await cache.match('/__ky_pending_nav');
+        if (!res) return;
+        await cache.delete('/__ky_pending_nav');
+        const payload = (await res.json()) as { url?: string; at?: number };
+        if (
+          typeof payload?.url === 'string' &&
+          typeof payload?.at === 'number' &&
+          Date.now() - payload.at < 60_000
+        ) {
+          applyNotificationUrl(payload.url);
+        }
+      } catch {
+        // ignore cache read errors
+      }
+    };
+
+    // 最新の Service Worker を必ず取得して適用する
+    void navigator.serviceWorker
+      .register('/firebase-messaging-sw.js', { updateViaCache: 'none' })
+      .then((reg) => reg.update())
+      .catch(() => undefined);
+
+    const handleSwMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; url?: string } | undefined;
+      if (!data || data.type !== 'KY_NOTIFICATION_NAVIGATE' || typeof data.url !== 'string') {
+        return;
+      }
+      void consumePendingNav();
+      applyNotificationUrl(data.url);
+    };
+
+    const handleResume = () => {
+      if (document.visibilityState === 'visible') {
+        void consumePendingNav();
+      }
+    };
+
+    void consumePendingNav();
     navigator.serviceWorker.addEventListener('message', handleSwMessage);
+    document.addEventListener('visibilitychange', handleResume);
+    window.addEventListener('focus', handleResume);
+    window.addEventListener('pageshow', handleResume);
     return () => {
       navigator.serviceWorker.removeEventListener('message', handleSwMessage);
+      document.removeEventListener('visibilitychange', handleResume);
+      window.removeEventListener('focus', handleResume);
+      window.removeEventListener('pageshow', handleResume);
     };
   }, []);
 

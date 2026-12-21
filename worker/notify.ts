@@ -137,6 +137,9 @@ export async function handleNotifyRequest(
 
     let sentCount = 0;
 
+    const requestOrigin = new URL(request.url).origin;
+    const absoluteLink = `${requestOrigin}${targetUrl}`;
+
     for (const doc of docs) {
       const uid = doc.name.split('/').pop();
       if (!uid || uid === sender.uid) continue;
@@ -178,7 +181,7 @@ export async function handleNotifyRequest(
                 },
                 webpush: {
                   fcm_options: {
-                    link: targetUrl,
+                    link: absoluteLink,
                   },
                 },
               },

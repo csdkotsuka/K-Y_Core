@@ -1,3 +1,6 @@
+const PENDING_NAV_CACHE = 'ky-core-notif-nav-v1';
+const PENDING_NAV_KEY = '/__ky_pending_nav';
+
 function sanitizeTargetUrl(rawUrl) {
   if (typeof rawUrl !== 'string') return '/messages';
   const trimmed = rawUrl.trim();
@@ -27,6 +30,20 @@ function extractTargetUrl(payload) {
       payload.webpush.fcm_options.link) ||
     (payload && payload.notification && payload.notification.click_action);
   return sanitizeTargetUrl(candidate);
+}
+
+async function savePendingNavigation(targetUrl) {
+  try {
+    const cache = await caches.open(PENDING_NAV_CACHE);
+    await cache.put(
+      PENDING_NAV_KEY,
+      new Response(JSON.stringify({ url: targetUrl, at: Date.now() }), {
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+  } catch {
+    // ignore cache errors
+  }
 }
 
 self.addEventListener('install', () => {
@@ -71,44 +88,48 @@ self.addEventListener('notificationclick', (event) => {
   const absoluteUrl = new URL(targetUrl, self.location.origin).href;
 
   event.waitUntil(
-    self.clients
-      .matchAll({ type: 'window', includeUncontrolled: true })
-      .then(async (clientList) => {
-        const sameOriginClients = clientList.filter((c) => {
-          try {
-            return new URL(c.url).origin === self.location.origin;
-          } catch {
-            return false;
-          }
-        });
-        const targetClient = sameOriginClients[0] || clientList[0];
+    (async () => {
+      // iOS PWA で postMessage や openWindow のパスが無視されるケースに備えて保存する
+      await savePendingNavigation(targetUrl);
 
-        if (targetClient) {
-          if ('focus' in targetClient) {
-            try {
-              await targetClient.focus();
-            } catch {
-              // ignore focus failure on some mobile WebViews
-            }
+      const clientList = await self.clients.matchAll({
+        type: 'window',
+        includeUncontrolled: true,
+      });
+      const sameOriginClients = clientList.filter((c) => {
+        try {
+          return new URL(c.url).origin === self.location.origin;
+        } catch {
+          return false;
+        }
+      });
+      const targetClient = sameOriginClients[0] || clientList[0];
+
+      if (targetClient) {
+        if ('focus' in targetClient) {
+          try {
+            await targetClient.focus();
+          } catch {
+            // ignore focus failure on mobile WebViews
           }
-          // iOS PWA では client.navigate() が無視される場合があるため postMessage で即座に遷移させる
-          if ('postMessage' in targetClient) {
-            targetClient.postMessage({
-              type: 'KY_NOTIFICATION_NAVIGATE',
-              url: targetUrl,
-            });
-            return targetClient;
-          }
-          if ('navigate' in targetClient) {
-            return targetClient.navigate(absoluteUrl).catch(() => undefined);
-          }
+        }
+        if ('postMessage' in targetClient) {
+          targetClient.postMessage({
+            type: 'KY_NOTIFICATION_NAVIGATE',
+            url: targetUrl,
+          });
           return targetClient;
         }
-
-        if (self.clients.openWindow) {
-          return self.clients.openWindow(absoluteUrl);
+        if ('navigate' in targetClient) {
+          return targetClient.navigate(absoluteUrl).catch(() => undefined);
         }
-        return undefined;
-      })
+        return targetClient;
+      }
+
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(absoluteUrl);
+      }
+      return undefined;
+    })()
   );
 });
