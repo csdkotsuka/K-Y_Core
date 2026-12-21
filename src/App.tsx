@@ -248,6 +248,7 @@ const PARTNER_CONTACTS: Record<
     rawNumber: '09075498574',
     displayNumber: '090-7549-8574',
     avatar: '/avatar-kazuhiro.png',
+    appleId: 'shinpyon@mac.com',
   },
   yu: {
     name: 'ゆう',
