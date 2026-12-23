@@ -1037,18 +1037,23 @@ export function InvoiceView({
                 請求書
               </h2>
 
-              <div className="invoice-pdf-header-row mt-6 flex flex-col justify-between gap-6 sm:mt-11 sm:flex-row print:flex-row">
-                <div className="flex-1">
-                  <div className="invoice-pdf-recipient inline-block min-w-[210px] border-b border-black pb-0.5 text-base font-normal text-black sm:min-w-[270px] sm:text-[20px]">
+              <div className="invoice-pdf-header-row mt-6 flex flex-col items-stretch justify-between gap-6 sm:mt-11 sm:flex-row print:flex-row">
+                <div className="invoice-pdf-header-left flex flex-1 flex-col">
+                  <div className="invoice-pdf-recipient inline-block min-w-[210px] self-start border-b border-black pb-0.5 text-base font-normal text-black sm:min-w-[270px] sm:text-[20px]">
                     {recipient ? formatRecipientLine(recipient) : '（宛名未選択）'}
                   </div>
-                  <div className="invoice-pdf-subject mt-4 space-y-2.5 text-xs text-black sm:mt-7 sm:space-y-3.5 sm:text-[15px]">
+                  <div className="invoice-pdf-subject mt-4 space-y-1 text-xs text-black sm:mt-7 sm:space-y-1.5 sm:text-[15px]">
                     {subject.trim() && <div>件名：{subject.trim()}</div>}
                     <div>下記のとおりご請求申しあげます。</div>
                   </div>
-                  <div className="invoice-pdf-total-box mt-5 flex max-w-[260px] items-baseline justify-between border-b border-black pb-0.5 sm:mt-8 sm:max-w-[330px]">
-                    <span className="text-sm font-normal sm:text-[18px]">ご請求金額</span>
-                    <span className="text-sm font-normal tabular-nums sm:text-[18px]">
+                  <div className="invoice-pdf-total-box mt-5 flex w-full max-w-[280px] items-baseline justify-between border-b-4 border-double border-black pb-1 sm:mt-auto sm:max-w-[350px] sm:pt-6 print:mt-auto print:pt-6">
+                    <span className="invoice-pdf-total-label text-base font-bold sm:text-[21px]">
+                      ご請求金額
+                      <span className="invoice-pdf-total-tax ml-1 text-[11px] font-normal sm:text-[13px]">
+                        （税込）
+                      </span>
+                    </span>
+                    <span className="invoice-pdf-total-amount text-lg font-bold tabular-nums sm:text-[23px]">
                       {formatYen(total)}
                     </span>
                   </div>
@@ -1136,7 +1141,7 @@ export function InvoiceView({
                 </tbody>
               </table>
 
-              <div className="invoice-pdf-bank mt-4 space-y-2 text-xs leading-[1.55] text-black sm:mt-6 sm:space-y-2.5 sm:text-[15px]">
+              <div className="invoice-pdf-bank mt-2.5 space-y-1.5 text-sm leading-[1.55] text-black sm:mt-3.5 sm:space-y-2 sm:text-[18px]">
                 <div>【お振込先】</div>
                 <div>
                   <div>

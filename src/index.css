@@ -361,9 +361,15 @@
 .invoice-pdf-capture .invoice-pdf-header-row {
   display: flex !important;
   flex-direction: row !important;
+  align-items: stretch !important;
   justify-content: space-between !important;
   gap: 1.5rem !important;
   margin-top: 44px !important;
+}
+
+.invoice-pdf-capture .invoice-pdf-header-left {
+  display: flex !important;
+  flex-direction: column !important;
 }
 
 .invoice-pdf-capture .invoice-pdf-recipient {
@@ -378,17 +384,30 @@
 }
 
 .invoice-pdf-capture .invoice-pdf-subject > div + div {
-  margin-top: 14px !important;
+  margin-top: 6px !important;
 }
 
 .invoice-pdf-capture .invoice-pdf-total-box {
-  margin-top: 32px !important;
-  max-width: 330px !important;
-  padding-bottom: 3px !important;
+  margin-top: auto !important;
+  padding-top: 24px !important;
+  max-width: 350px !important;
+  padding-bottom: 4px !important;
+  border-bottom: 4px double #000000 !important;
 }
 
-.invoice-pdf-capture .invoice-pdf-total-box span {
-  font-size: 18px !important;
+.invoice-pdf-capture .invoice-pdf-total-label {
+  font-size: 21px !important;
+  font-weight: 700 !important;
+}
+
+.invoice-pdf-capture .invoice-pdf-total-tax {
+  font-size: 13px !important;
+  font-weight: 400 !important;
+}
+
+.invoice-pdf-capture .invoice-pdf-total-amount {
+  font-size: 23px !important;
+  font-weight: 700 !important;
 }
 
 .invoice-pdf-capture .invoice-pdf-sender {
@@ -431,13 +450,13 @@
 }
 
 .invoice-pdf-capture .invoice-pdf-bank {
-  margin-top: 24px !important;
-  font-size: 15px !important;
+  margin-top: 12px !important;
+  font-size: 18px !important;
   line-height: 1.55 !important;
 }
 
 .invoice-pdf-capture .invoice-pdf-bank > div + div {
-  margin-top: 10px !important;
+  margin-top: 8px !important;
 }
 
 .invoice-pdf-capture .invoice-pdf-remarks {
