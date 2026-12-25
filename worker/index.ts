@@ -1,6 +1,7 @@
 import { handleCalendarRequest, type CalendarEnv } from './calendar';
 import {
   callGeminiGenerateContent,
+  handleAnalyzeMeal,
   handleGeminiAssistant,
   handleGeminiLiveToken,
   handleGeminiMediaAnalyze,
@@ -290,6 +291,10 @@ export default {
 
     if (url.pathname === '/api/scan-receipt' && request.method === 'POST') {
       return withSecurityHeaders(await handleScanReceipt(request, env), true);
+    }
+
+    if (url.pathname === '/api/analyze-meal' && request.method === 'POST') {
+      return withSecurityHeaders(await handleAnalyzeMeal(request, env), true);
     }
 
     if (url.pathname === '/api/gemini-assistant' && request.method === 'POST') {

@@ -24,6 +24,7 @@ import {
   RefreshCw,
   Settings,
   Share,
+  Utensils,
   X,
 } from 'lucide-react';
 import { AlbumBottomNav, type AlbumFilter } from './components/AlbumBottomNav';
@@ -48,6 +49,9 @@ import { InvoiceBottomNav, type InvoiceTab } from './components/InvoiceBottomNav
 import { InvoiceView } from './components/InvoiceView';
 import { KazuhiroBackgroundPhotos } from './components/KazuhiroBackgroundPhotos';
 import { LoginView } from './components/LoginView';
+import { MealBottomNav } from './components/MealBottomNav';
+import { MealLogView } from './components/MealLogView';
+import { MealScanModal } from './components/MealScanModal';
 import { MessagesView } from './components/MessagesView';
 import { MochikunCompanion } from './components/MochikunCompanion';
 import { PasskeyHubView } from './components/PasskeyHubView';
@@ -188,6 +192,15 @@ import {
   saveGeminiLiveHistorySession,
   subscribeGeminiLiveHistory,
 } from './lib/geminiHistoryService';
+import {
+  deleteMealLog,
+  getTodayJstYmd,
+  saveMealLog,
+  shiftYmd,
+  subscribeMealLogs,
+  uploadMealPhoto,
+} from './lib/mealService';
+import type { MealLogRecord, MealPerson } from './types/meal';
 import type { GeminiLiveHistorySession } from './types/geminiHistory';
 import type { ConsultingStudioState, ConsultingTab } from './types/consulting';
 import type {
@@ -209,6 +222,7 @@ const MODULE_PATHS: Record<AppModuleId, string> = {
   calendar: '/calendar',
   album: '/album',
   messages: '/messages',
+  meals: '/meals',
   consulting: '/consulting',
   guide: '/guide',
   pspo: '/pspo',
@@ -226,6 +240,7 @@ function getModuleFromPathname(pathname: string): AppModuleId {
   if (clean === '/calendar') return 'calendar';
   if (clean === '/album') return 'album';
   if (clean === '/messages') return 'messages';
+  if (clean === '/meals') return 'meals';
   if (clean === '/consulting') return 'consulting';
   if (clean === '/guide') return 'guide';
   if (clean === '/pspo') return 'pspo';
@@ -558,6 +573,11 @@ export function App() {
   } | null>(null);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [mealLogs, setMealLogs] = useState<MealLogRecord[]>([]);
+  const [mealSelectedDate, setMealSelectedDate] = useState<string>(() => getTodayJstYmd());
+  const [mealSelectedPerson, setMealSelectedPerson] = useState<MealPerson>('kazuhiro');
+  const [mealScanOpen, setMealScanOpen] = useState(false);
+  const [editingMealLog, setEditingMealLog] = useState<MealLogRecord | null>(null);
   const [consultingState, setConsultingState] = useState<ConsultingStudioState>(() =>
     createEmptyConsultingState()
   );
@@ -583,6 +603,7 @@ export function App() {
       const inferred = inferRoleFromUser(user);
       if (inferred) {
         setAvatarRole(inferred);
+        setMealSelectedPerson(inferred);
       }
       setAuthUser(user);
       setAuthReady(true);
@@ -603,6 +624,7 @@ export function App() {
       setSharedGroups([]);
       setPhotos([]);
       setMessages([]);
+      setMealLogs([]);
       setPspoFavorites([]);
       setInvoiceHistory([]);
       setCompanionEnabled(true);
@@ -753,6 +775,9 @@ export function App() {
     const unsubscribeMoodStatus = subscribeMoodStatus((next) => {
       setMoodStatus(next);
     });
+    const unsubscribeMealLogs = subscribeMealLogs((items) => {
+      setMealLogs(items);
+    });
     const unsubscribeMessages = subscribeMessages((items) => {
       const now = Date.now();
       const active: ChatMessage[] = [];
@@ -792,6 +817,7 @@ export function App() {
       if (unsubscribePspoFavorites) unsubscribePspoFavorites();
       if (unsubscribeGeminiHistory) unsubscribeGeminiHistory();
       if (unsubscribeMoodStatus) unsubscribeMoodStatus();
+      if (unsubscribeMealLogs) unsubscribeMealLogs();
       if (unsubscribeMessages) unsubscribeMessages();
     };
   }, [authUser]);
@@ -1701,6 +1727,53 @@ export function App() {
     setGeminiHistory((prev) => prev.filter((s) => s.id !== id));
   };
 
+  const handleSaveMealLog = async (record: MealLogRecord, photoBlob: Blob | null) => {
+    let nextRecord: MealLogRecord = record;
+    if (photoBlob) {
+      if (isFirebaseConfigured) {
+        const uploaded = await uploadMealPhoto(photoBlob, record.id);
+        if (uploaded) {
+          nextRecord = {
+            ...record,
+            photoUrl: uploaded.url,
+            photoPath: uploaded.path,
+          };
+        }
+      } else {
+        nextRecord = {
+          ...record,
+          photoUrl: URL.createObjectURL(photoBlob),
+        };
+      }
+    }
+
+    if (isFirebaseConfigured) {
+      await saveMealLog(nextRecord);
+      if (authUser?.uid) {
+        void recordModuleActivity('meals', authUser.uid);
+      }
+      return;
+    }
+
+    setMealLogs((prev) => {
+      const idx = prev.findIndex((item) => item.id === nextRecord.id);
+      if (idx >= 0) {
+        const copy = [...prev];
+        copy[idx] = nextRecord;
+        return copy;
+      }
+      return [nextRecord, ...prev];
+    });
+  };
+
+  const handleDeleteMealLog = async (record: MealLogRecord) => {
+    if (isFirebaseConfigured) {
+      await deleteMealLog(record);
+      return;
+    }
+    setMealLogs((prev) => prev.filter((item) => item.id !== record.id));
+  };
+
   const handleSaveNotificationSettings = async (next: MessageNotificationSettings) => {
     if (!authUser) return;
     setNotificationSettings(next);
@@ -2303,6 +2376,24 @@ export function App() {
             onDeleteMessage={handleDeleteMessage}
             onToggleReaction={handleToggleReaction}
           />
+        ) : activeModule === 'meals' ? (
+          <MealLogView
+            logs={mealLogs}
+            selectedDate={mealSelectedDate}
+            selectedPerson={mealSelectedPerson}
+            onSelectPerson={setMealSelectedPerson}
+            onPrevDay={() => setMealSelectedDate((prev) => shiftYmd(prev, -1))}
+            onNextDay={() => setMealSelectedDate((prev) => shiftYmd(prev, 1))}
+            onToday={() => setMealSelectedDate(getTodayJstYmd())}
+            onOpenScan={() => {
+              setEditingMealLog(null);
+              setMealScanOpen(true);
+            }}
+            onEditLog={(item) => {
+              setEditingMealLog(item);
+              setMealScanOpen(true);
+            }}
+          />
         ) : activeModule === 'consulting' ? (
           <ConsultingView
             tab={consultingTab}
@@ -2468,6 +2559,19 @@ export function App() {
             setAlbumUploadOpen(true);
           }}
           totalCount={photos.length}
+        />
+      )}
+
+      {activeModule === 'meals' && (
+        <MealBottomNav
+          isToday={mealSelectedDate === getTodayJstYmd()}
+          onPrevDay={() => setMealSelectedDate((prev) => shiftYmd(prev, -1))}
+          onToday={() => setMealSelectedDate(getTodayJstYmd())}
+          onNextDay={() => setMealSelectedDate((prev) => shiftYmd(prev, 1))}
+          onOpenScan={() => {
+            setEditingMealLog(null);
+            setMealScanOpen(true);
+          }}
         />
       )}
 
@@ -2776,6 +2880,21 @@ export function App() {
         onUpload={handleUploadPhotos}
       />
 
+      {/* 食事写真 AI 栄養分析・記録モーダル */}
+      <MealScanModal
+        open={mealScanOpen}
+        onClose={() => {
+          setMealScanOpen(false);
+          setEditingMealLog(null);
+        }}
+        defaultDate={mealSelectedDate}
+        defaultPerson={mealSelectedPerson}
+        currentUid={authUser?.uid || ''}
+        editingRecord={editingMealLog}
+        onSave={handleSaveMealLog}
+        onDelete={handleDeleteMealLog}
+      />
+
       {/* iCloud カレンダー予定追加・編集モーダル */}
       <CalendarEventModal
         open={calendarModalOpen}
@@ -2907,7 +3026,9 @@ export function App() {
                             ? Images
                             : mod.id === 'messages'
                               ? MessageCircle
-                              : mod.id === 'consulting'
+                              : mod.id === 'meals'
+                                ? Utensils
+                                : mod.id === 'consulting'
                                 ? Compass
                                 : mod.id === 'guide'
                                   ? BookOpen

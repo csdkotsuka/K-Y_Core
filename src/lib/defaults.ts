@@ -48,6 +48,11 @@ export const APP_MODULES: AppModuleMeta[] = [
     subtitle: 'ふたりのチャット・ファイル共有',
   },
   {
+    id: 'meals',
+    name: '食事・カロリー',
+    subtitle: '写真からAI栄養分析・日毎集計',
+  },
+  {
     id: 'consulting',
     name: '実践スタジオ',
     subtitle: 'セミナー実践・商品設計・2週間ログ',

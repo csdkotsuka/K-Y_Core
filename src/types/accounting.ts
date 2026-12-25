@@ -79,6 +79,7 @@ export type AppModuleId =
   | 'calendar'
   | 'album'
   | 'messages'
+  | 'meals'
   | 'consulting'
   | 'guide'
   | 'pspo'

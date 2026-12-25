@@ -824,3 +824,186 @@ ${categoryGuide || '- cat-supplies: 消耗品・機材 (expense)\n- cat-sales: �
     );
   }
 }
+
+const ALLOWED_MEAL_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/heic',
+  'image/heif',
+]);
+
+const MAX_MEAL_IMAGE_BASE64_LENGTH = 10 * 1024 * 1024; // ~7.5MB binary
+
+interface MealAnalyzeRequestBody {
+  imageBase64: string;
+  mimeType: string;
+  hint?: string;
+}
+
+function toSafeNumber(value: unknown, decimals = 1): number {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num < 0) return 0;
+  const factor = 10 ** decimals;
+  return Math.round(num * factor) / factor;
+}
+
+/**
+ * 食事の写真から Gemini AI でカロリーと代表的な栄養素（PFC・食物繊維・食塩相当量）を推定する
+ */
+export async function handleAnalyzeMeal(
+  request: Request,
+  env: GeminiEnv
+): Promise<Response> {
+  const authError = await authenticateRequest(request, env);
+  if (authError) return authError;
+
+  const apiKey = env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return jsonResponse(
+      { error: 'GEMINI_API_KEY が Cloudflare の環境変数に設定されていません。' },
+      503
+    );
+  }
+
+  try {
+    const body = (await request.json()) as Partial<MealAnalyzeRequestBody>;
+    if (!body.imageBase64 || typeof body.imageBase64 !== 'string') {
+      return jsonResponse({ error: '食事の写真データがありません。' }, 400);
+    }
+    if (body.imageBase64.length > MAX_MEAL_IMAGE_BASE64_LENGTH) {
+      return jsonResponse(
+        { error: '画像サイズが大きすぎます（上限約7.5MB）。' },
+        413
+      );
+    }
+
+    const mimeType = (body.mimeType || 'image/jpeg').trim().toLowerCase();
+    if (!ALLOWED_MEAL_MIME_TYPES.has(mimeType)) {
+      return jsonResponse(
+        { error: `対応していない画像形式です (${mimeType})` },
+        400
+      );
+    }
+
+    const hint = sanitizeText(body.hint, 200);
+    const hintSection = hint
+      ? `\nユーザーからの補足メモ（量やメニュー名など）:\n「${hint}」\nこの情報も考慮して見積もってください。`
+      : '';
+
+    const prompt = `あなたは日本の食品成分（日本食品標準成分表）に精通した管理栄養士AIアシスタントです。
+添付された食事の写真を分析し、写っている料理・食品から推定されるカロリーと代表的な栄養素を計算して、必ず以下のJSON形式のみを返してください。${hintSection}
+
+出力JSONスキーマ:
+{
+  "title": "食事全体の簡潔なタイトル（20文字以内。例：唐揚げ定食、サーモン寿司と味噌汁）",
+  "mealTypeSuggestion": "breakfast" | "lunch" | "dinner" | "snack",
+  "calories": 推定総カロリー（kcal、整数）,
+  "protein": 推定たんぱく質合計（g、小数第1位まで）,
+  "fat": 推定脂質合計（g、小数第1位まで）,
+  "carbs": 推定炭水化物合計（g、小数第1位まで）,
+  "fiber": 推定食物繊維合計（g、小数第1位まで）,
+  "salt": 推定食塩相当量合計（g、小数第1位まで）,
+  "items": [
+    {
+      "name": "食品・料理名",
+      "amount": "推定量（例：1杯(150g)、2個）",
+      "calories": 整数kcal,
+      "protein": 小数第1位g,
+      "fat": 小数第1位g,
+      "carbs": 小数第1位g
+    }
+  ],
+  "confidence": 0.0から1.0の推定信頼度,
+  "aiComment": "栄養バランスについての簡潔で前向きな一言アドバイス（50文字以内、日本語）"
+}
+
+注意事項:
+- 料理が見当たらない・判別不能な場合は calories や栄養素を 0 とし、title に「判別できませんでした」、aiComment に理由を書いてください。
+- 必ず有効なJSONのみを返してください（Markdownのコードブロックは不要）。`;
+
+    const result = await callGeminiGenerateContent(apiKey, {
+      contents: [
+        {
+          parts: [
+            { text: prompt },
+            {
+              inlineData: {
+                mimeType,
+                data: body.imageBase64,
+              },
+            },
+          ],
+        },
+      ],
+      generationConfig: {
+        responseMimeType: 'application/json',
+      },
+    });
+
+    if (!result.ok) {
+      const detail = result.detail ? `: ${sanitizeText(result.detail, 140)}` : '';
+      return jsonResponse(
+        { error: `AI解析サービスでエラーが発生しました (${result.status})${detail}` },
+        502
+      );
+    }
+
+    const geminiData = result.data as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    const rawText = geminiData.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!rawText) {
+      return jsonResponse({ error: 'AIから有効な結果が返りませんでした。' }, 502);
+    }
+
+    let parsed: Record<string, unknown>;
+    try {
+      const cleaned = rawText
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim();
+      parsed = JSON.parse(cleaned) as Record<string, unknown>;
+    } catch {
+      return jsonResponse({ error: 'AIの解析結果を読み取れませんでした。' }, 502);
+    }
+
+    const validMealTypes = new Set(['breakfast', 'lunch', 'dinner', 'snack']);
+    const rawMealType = typeof parsed.mealTypeSuggestion === 'string'
+      ? parsed.mealTypeSuggestion
+      : 'lunch';
+
+    const rawItems = Array.isArray(parsed.items) ? parsed.items : [];
+    const items = rawItems.slice(0, 20).map((it) => {
+      const item = (it || {}) as Record<string, unknown>;
+      return {
+        name: sanitizeText(item.name, 50) || '食品',
+        amount: sanitizeText(item.amount, 30) || '1人前',
+        calories: Math.round(toSafeNumber(item.calories, 0)),
+        protein: toSafeNumber(item.protein, 1),
+        fat: toSafeNumber(item.fat, 1),
+        carbs: toSafeNumber(item.carbs, 1),
+      };
+    });
+
+    return jsonResponse({
+      title: sanitizeText(parsed.title, 40) || '食事記録',
+      mealTypeSuggestion: validMealTypes.has(rawMealType) ? rawMealType : 'lunch',
+      calories: Math.round(toSafeNumber(parsed.calories, 0)),
+      protein: toSafeNumber(parsed.protein, 1),
+      fat: toSafeNumber(parsed.fat, 1),
+      carbs: toSafeNumber(parsed.carbs, 1),
+      fiber: toSafeNumber(parsed.fiber, 1),
+      salt: toSafeNumber(parsed.salt, 1),
+      items,
+      confidence: Math.min(1, toSafeNumber(parsed.confidence, 2)),
+      aiComment: sanitizeText(parsed.aiComment, 120),
+    });
+  } catch (err) {
+    return jsonResponse(
+      { error: err instanceof Error ? err.message : 'Server error' },
+      500
+    );
+  }
+}
+

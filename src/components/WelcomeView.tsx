@@ -12,6 +12,7 @@ import {
   MapPin,
   MessageCircle,
   Settings,
+  Utensils,
   type LucideIcon,
 } from 'lucide-react';
 import type { AppModuleId } from '../types/accounting';
@@ -87,6 +88,12 @@ const WELCOME_FEATURES: WelcomeFeatureItem[] = [
     title: 'メッセージ',
     description: 'スタンプや画像・ファイル送信、既読確認ができるチャットです',
     icon: MessageCircle,
+  },
+  {
+    id: 'meals',
+    title: '食事・カロリー',
+    description: '食べたものの写真からAIがカロリーと栄養素を計算・日毎集計します',
+    icon: Utensils,
   },
   {
     id: 'pspo',

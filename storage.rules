@@ -50,6 +50,15 @@ service firebase.storage {
       allow delete: if isAllowedUser();
     }
 
+    // 食事ログ写真（最大 10MB、画像のみ）
+    match /meals/{fileName} {
+      allow read: if isAllowedUser();
+      allow write: if isAllowedUser()
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if isAllowedUser();
+    }
+
     // その他はデフォルト拒否
     match /{allPaths=**} {
       allow read, write: if false;
