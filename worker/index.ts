@@ -8,6 +8,7 @@ import {
   handleMealWeeklyReview,
   handleResolvePlace,
 } from './gemini';
+import { handleHealthSyncRequest, type HealthSyncEnv } from './healthSync';
 import { handleInvoiceDriveUpload, type InvoiceDriveEnv } from './invoiceDrive';
 import { handleNotifyRequest } from './notify';
 import {
@@ -16,7 +17,7 @@ import {
   verifyFirebaseIdToken,
 } from './passkey';
 
-interface Env extends CalendarEnv, InvoiceDriveEnv {
+interface Env extends CalendarEnv, HealthSyncEnv, InvoiceDriveEnv {
   ASSETS: {
     fetch: (request: Request) => Promise<Response>;
   };
@@ -331,6 +332,16 @@ export default {
     const calendarResponse = await handleCalendarRequest(request, env, url.pathname, url);
     if (calendarResponse) {
       return withSecurityHeaders(calendarResponse, true);
+    }
+
+    const healthSyncResponse = await handleHealthSyncRequest(
+      request,
+      env,
+      url.pathname,
+      url
+    );
+    if (healthSyncResponse) {
+      return withSecurityHeaders(healthSyncResponse, true);
     }
 
     const notifyResponse = await handleNotifyRequest(request, env, url.pathname);
