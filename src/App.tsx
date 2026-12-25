@@ -200,7 +200,7 @@ import {
   subscribeMealLogs,
   uploadMealPhoto,
 } from './lib/mealService';
-import type { MealLogRecord, MealPerson } from './types/meal';
+import type { MealLogRecord, MealPerson, MealTab } from './types/meal';
 import type { GeminiLiveHistorySession } from './types/geminiHistory';
 import type { ConsultingStudioState, ConsultingTab } from './types/consulting';
 import type {
@@ -574,6 +574,7 @@ export function App() {
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [mealLogs, setMealLogs] = useState<MealLogRecord[]>([]);
+  const [mealTab, setMealTab] = useState<MealTab>('logs');
   const [mealSelectedDate, setMealSelectedDate] = useState<string>(() => getTodayJstYmd());
   const [mealSelectedPerson, setMealSelectedPerson] = useState<MealPerson>('kazuhiro');
   const [mealScanOpen, setMealScanOpen] = useState(false);
@@ -2378,8 +2379,11 @@ export function App() {
           />
         ) : activeModule === 'meals' ? (
           <MealLogView
+            activeTab={mealTab}
+            onSelectTab={setMealTab}
             logs={mealLogs}
             selectedDate={mealSelectedDate}
+            onSelectDate={setMealSelectedDate}
             selectedPerson={mealSelectedPerson}
             onSelectPerson={setMealSelectedPerson}
             onPrevDay={() => setMealSelectedDate((prev) => shiftYmd(prev, -1))}
@@ -2564,10 +2568,8 @@ export function App() {
 
       {activeModule === 'meals' && (
         <MealBottomNav
-          isToday={mealSelectedDate === getTodayJstYmd()}
-          onPrevDay={() => setMealSelectedDate((prev) => shiftYmd(prev, -1))}
-          onToday={() => setMealSelectedDate(getTodayJstYmd())}
-          onNextDay={() => setMealSelectedDate((prev) => shiftYmd(prev, 1))}
+          activeTab={mealTab}
+          onSelectTab={setMealTab}
           onOpenScan={() => {
             setEditingMealLog(null);
             setMealScanOpen(true);

@@ -1007,3 +1007,275 @@ export async function handleAnalyzeMeal(
   }
 }
 
+interface ResolvePlaceBody {
+  lat: number;
+  lng: number;
+  foodTitle?: string;
+}
+
+/**
+ * GPS座標（EXIF）からおおよその住所と周辺店舗・施設名の候補を返す（OpenStreetMap Nominatim + Overpass）
+ */
+export async function handleResolvePlace(
+  request: Request,
+  env: GeminiEnv
+): Promise<Response> {
+  const authError = await authenticateRequest(request, env);
+  if (authError) return authError;
+
+  try {
+    const body = (await request.json()) as Partial<ResolvePlaceBody>;
+    const lat = Number(body.lat);
+    const lng = Number(body.lng);
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      lat < -90 ||
+      lat > 90 ||
+      lng < -180 ||
+      lng > 180
+    ) {
+      return jsonResponse({ error: '有効な緯度・経度が必要です。' }, 400);
+    }
+
+    const candidates: string[] = [];
+    const pushUnique = (raw: unknown) => {
+      const cleaned = sanitizeText(raw, 60);
+      if (cleaned && !candidates.includes(cleaned)) {
+        candidates.push(cleaned);
+      }
+    };
+
+    let address = '';
+    const nominatimUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=ja`;
+    const overpassQuery = `[out:json][timeout:6];(node(around:90,${lat},${lng})["amenity"~"restaurant|cafe|fast_food|bar|izakaya|pub|food_court|ice_cream"];node(around:90,${lat},${lng})["shop"~"bakery|convenience|supermarket|confectionery|coffee|deli|pastry"];way(around:90,${lat},${lng})["amenity"~"restaurant|cafe|fast_food|bar|izakaya|pub|food_court"];);out center 12;`;
+
+    const [nomRes, ovRes] = await Promise.allSettled([
+      fetch(nominatimUrl, {
+        headers: {
+          'User-Agent': 'KY-Core-App/1.0 (https://github.com/csdkotsuka/K-Y_Core)',
+          Accept: 'application/json',
+        },
+        signal: AbortSignal.timeout(5000),
+      }),
+      fetch('https://overpass-api.de/api/interpreter', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'User-Agent': 'KY-Core-App/1.0',
+        },
+        body: `data=${encodeURIComponent(overpassQuery)}`,
+        signal: AbortSignal.timeout(5500),
+      }),
+    ]);
+
+    if (ovRes.status === 'fulfilled' && ovRes.value.ok) {
+      try {
+        const ovData = (await ovRes.value.json()) as {
+          elements?: Array<{
+            lat?: number;
+            lon?: number;
+            center?: { lat?: number; lon?: number };
+            tags?: { name?: string; 'name:ja'?: string; brand?: string };
+          }>;
+        };
+        const sorted = (ovData.elements || [])
+          .map((el) => {
+            const elLat = el.lat ?? el.center?.lat ?? lat;
+            const elLng = el.lon ?? el.center?.lon ?? lng;
+            const d2 = (elLat - lat) ** 2 + (elLng - lng) ** 2;
+            const name = el.tags?.['name:ja'] || el.tags?.name || el.tags?.brand || '';
+            return { name, d2 };
+          })
+          .filter((item) => Boolean(item.name))
+          .sort((a, b) => a.d2 - b.d2);
+
+        for (const item of sorted.slice(0, 6)) {
+          pushUnique(item.name);
+        }
+      } catch {
+        // Overpass parse fallback
+      }
+    }
+
+    if (nomRes.status === 'fulfilled' && nomRes.value.ok) {
+      try {
+        const nomData = (await nomRes.value.json()) as {
+          name?: string;
+          display_name?: string;
+          address?: Record<string, string>;
+        };
+        if (nomData.name) {
+          pushUnique(nomData.name);
+        }
+        const addr = nomData.address || {};
+        const city = addr.city || addr.town || addr.village || addr.county || '';
+        const suburb = addr.suburb || addr.quarter || addr.neighbourhood || addr.city_district || '';
+        const road = addr.road || '';
+        const shortAddr = [city, suburb, road].filter(Boolean).join('');
+        address = shortAddr || sanitizeText(nomData.display_name, 80);
+        if (addr.amenity || addr.shop || addr.building) {
+          pushUnique(addr.amenity || addr.shop || addr.building);
+        }
+        if (suburb) {
+          pushUnique(`${city}${suburb}付近`);
+        }
+      } catch {
+        // Nominatim parse fallback
+      }
+    }
+
+    return jsonResponse({
+      suggestedName: candidates[0] || address || '',
+      address,
+      candidates: candidates.slice(0, 6),
+    });
+  } catch (err) {
+    return jsonResponse(
+      { error: err instanceof Error ? err.message : '場所の取得に失敗しました。' },
+      500
+    );
+  }
+}
+
+interface WeeklyReviewDayInput {
+  date: string;
+  calories: number;
+  protein: number;
+  fat: number;
+  carbs: number;
+  fiber: number;
+  salt: number;
+  count: number;
+}
+
+interface WeeklyReviewRequestBody {
+  personName?: string;
+  weekLabel?: string;
+  goalCalories?: number;
+  days?: WeeklyReviewDayInput[];
+  topMenus?: string[];
+}
+
+/**
+ * 1週間分の食事ログ集計をもとに Gemini AI が週次レビューを生成する
+ */
+export async function handleMealWeeklyReview(
+  request: Request,
+  env: GeminiEnv
+): Promise<Response> {
+  const authError = await authenticateRequest(request, env);
+  if (authError) return authError;
+
+  const apiKey = env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return jsonResponse(
+      { error: 'GEMINI_API_KEY が Cloudflare の環境変数に設定されていません。' },
+      503
+    );
+  }
+
+  try {
+    const body = (await request.json()) as Partial<WeeklyReviewRequestBody>;
+    const personName = sanitizeText(body.personName, 20) || 'あなた';
+    const weekLabel = sanitizeText(body.weekLabel, 40) || '今週';
+    const goalCalories = Math.max(0, Math.round(Number(body.goalCalories) || 2000));
+    const days = Array.isArray(body.days) ? body.days.slice(0, 7) : [];
+    const topMenus = Array.isArray(body.topMenus)
+      ? body.topMenus.map((m) => sanitizeText(m, 40)).filter(Boolean).slice(0, 12)
+      : [];
+
+    const recordedDays = days.filter((d) => Number(d?.count) > 0);
+    if (recordedDays.length === 0) {
+      return jsonResponse({ error: 'この週にはまだ食事記録がありません。' }, 400);
+    }
+
+    const avg = (key: keyof WeeklyReviewDayInput) => {
+      const sum = recordedDays.reduce((acc, d) => acc + (Number(d[key]) || 0), 0);
+      return Math.round((sum / recordedDays.length) * 10) / 10;
+    };
+
+    const dailyLines = days
+      .map((d) => {
+        if (!d || !(Number(d.count) > 0)) return `- ${sanitizeText(d?.date, 12)}: 記録なし`;
+        return `- ${sanitizeText(d.date, 12)}: ${Math.round(Number(d.calories) || 0)}kcal (P${Number(d.protein) || 0}g / F${Number(d.fat) || 0}g / C${Number(d.carbs) || 0}g / 繊維${Number(d.fiber) || 0}g / 塩分${Number(d.salt) || 0}g / ${Number(d.count) || 0}食)`;
+      })
+      .join('\n');
+
+    const prompt = `あなたは「${personName}」専属の、やさしく前向きな管理栄養士AIです。
+以下の「${weekLabel}」の食事ログ集計を分析し、スマホでパッと読める簡潔で温かい週次レビューを作成してください。必ず以下のJSON形式のみで返してください。
+
+目標カロリー目安: ${goalCalories} kcal/日
+記録日数: ${recordedDays.length}日 / 7日
+記録日の1日平均: ${Math.round(avg('calories'))} kcal (P ${avg('protein')}g / F ${avg('fat')}g / C ${avg('carbs')}g / 食物繊維 ${avg('fiber')}g / 食塩相当量 ${avg('salt')}g)
+
+日別内訳:
+${dailyLines}
+
+よく食べたメニュー:
+${topMenus.length > 0 ? topMenus.join('、') : '（データなし）'}
+
+出力JSONスキーマ:
+{
+  "headline": "今週のひとこと見出し（24文字以内、前向きに）",
+  "summary": "全体の振り返り（2〜3文、簡潔・親しみやすい口調で）",
+  "goodPoints": ["良かった点1（40文字以内）", "良かった点2（40文字以内）"],
+  "improvements": ["ゆるい改善ヒント1（45文字以内）", "ゆるい改善ヒント2（45文字以内）"],
+  "nextWeekTip": "来週意識すると嬉しい具体的な1アクション（50文字以内）"
+}`;
+
+    const result = await callGeminiGenerateContent(apiKey, {
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: {
+        responseMimeType: 'application/json',
+      },
+    });
+
+    if (!result.ok) {
+      const detail = result.detail ? `: ${sanitizeText(result.detail, 140)}` : '';
+      return jsonResponse(
+        { error: `AIレビュー生成でエラーが発生しました (${result.status})${detail}` },
+        502
+      );
+    }
+
+    const geminiData = result.data as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    const rawText = geminiData.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!rawText) {
+      return jsonResponse({ error: 'AIから有効な結果が返りませんでした。' }, 502);
+    }
+
+    let parsed: Record<string, unknown>;
+    try {
+      const cleaned = rawText
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim();
+      parsed = JSON.parse(cleaned) as Record<string, unknown>;
+    } catch {
+      return jsonResponse({ error: 'AIのレビュー結果を読み取れませんでした。' }, 502);
+    }
+
+    const toStringList = (val: unknown, max: number) =>
+      Array.isArray(val)
+        ? val.map((item) => sanitizeText(item, 80)).filter(Boolean).slice(0, max)
+        : [];
+
+    return jsonResponse({
+      headline: sanitizeText(parsed.headline, 40) || `${weekLabel}の栄養レビュー`,
+      summary: sanitizeText(parsed.summary, 240) || '',
+      goodPoints: toStringList(parsed.goodPoints, 3),
+      improvements: toStringList(parsed.improvements, 3),
+      nextWeekTip: sanitizeText(parsed.nextWeekTip, 120) || '',
+    });
+  } catch (err) {
+    return jsonResponse(
+      { error: err instanceof Error ? err.message : 'Server error' },
+      500
+    );
+  }
+}
+
+

@@ -1,9 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { Camera, Clock, ImagePlus, Loader2, Sparkles, Trash2 } from 'lucide-react';
+import { Camera, Clock, ImagePlus, Loader2, MapPin, Sparkles, Trash2 } from 'lucide-react';
 import { FloatingModal } from './FloatingModal';
 import { compressImageToJpeg } from '../lib/albumService';
-import { extractExifDate, type ExifDateInfo } from '../lib/exifDate';
-import { analyzeMealWithAi, blobToBase64 } from '../lib/mealApi';
+import {
+  extractExifMetadata,
+  type ExifDateInfo,
+  type ExifGpsInfo,
+} from '../lib/exifDate';
+import {
+  analyzeMealWithAi,
+  blobToBase64,
+  resolvePlaceFromGps,
+} from '../lib/mealApi';
 import {
   MEAL_PERSON_LABELS,
   MEAL_TYPE_LABELS,
@@ -70,6 +78,12 @@ export function MealScanModal({
   const [hint, setHint] = useState('');
   const [memo, setMemo] = useState('');
 
+  const [placeName, setPlaceName] = useState('');
+  const [placeCandidates, setPlaceCandidates] = useState<string[]>([]);
+  const [placeAddress, setPlaceAddress] = useState('');
+  const [location, setLocation] = useState<ExifGpsInfo | null>(null);
+  const [resolvingPlace, setResolvingPlace] = useState(false);
+
   const [photoBlob, setPhotoBlob] = useState<Blob | null>(null);
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
   const [exifDateInfo, setExifDateInfo] = useState<ExifDateInfo | null>(null);
@@ -83,9 +97,12 @@ export function MealScanModal({
     setError(null);
     setAnalyzing(false);
     setSaving(false);
+    setResolvingPlace(false);
     setHint('');
     setPhotoBlob(null);
     setExifDateInfo(null);
+    setPlaceCandidates([]);
+    setPlaceAddress('');
 
     if (editingRecord) {
       setDate(editingRecord.date);
@@ -102,6 +119,8 @@ export function MealScanModal({
       setAiComment(editingRecord.aiComment || '');
       setAiConfidence(editingRecord.aiConfidence);
       setMemo(editingRecord.memo || '');
+      setPlaceName(editingRecord.placeName || '');
+      setLocation(editingRecord.location || null);
       setPhotoPreviewUrl(editingRecord.photoUrl || null);
     } else {
       setDate(defaultDate);
@@ -118,6 +137,8 @@ export function MealScanModal({
       setAiComment('');
       setAiConfidence(undefined);
       setMemo('');
+      setPlaceName('');
+      setLocation(null);
       setPhotoPreviewUrl(null);
     }
   }, [open, editingRecord, defaultDate, defaultPerson]);
@@ -130,20 +151,43 @@ export function MealScanModal({
     };
   }, [photoPreviewUrl]);
 
+  const lookupPlace = async (gps: ExifGpsInfo) => {
+    setResolvingPlace(true);
+    try {
+      const res = await resolvePlaceFromGps({ lat: gps.lat, lng: gps.lng });
+      setPlaceAddress(res.address || '');
+      setPlaceCandidates(res.candidates || []);
+      if (res.suggestedName) {
+        setPlaceName((prev) => prev || res.suggestedName);
+      }
+    } catch {
+      // 逆ジオコーディング失敗時は手入力で継続
+    } finally {
+      setResolvingPlace(false);
+    }
+  };
+
   const handleSelectPhoto = async (file: File | null) => {
     if (!file) return;
     setError(null);
     try {
-      // 圧縮前に元ファイルから EXIF の撮影日時を読み取る
-      const exif = await extractExifDate(file);
-      if (exif) {
-        setExifDateInfo(exif);
-        setDate(exif.date);
+      // 圧縮前に元ファイルから EXIF（撮影日時・GPS位置情報）を読み取る
+      const { dateInfo, gps } = await extractExifMetadata(file);
+      if (dateInfo) {
+        setExifDateInfo(dateInfo);
+        setDate(dateInfo.date);
         if (!editingRecord) {
-          setMealType(guessMealTypeByHour(exif.hour));
+          setMealType(guessMealTypeByHour(dateInfo.hour));
         }
       } else {
         setExifDateInfo(null);
+      }
+
+      if (gps) {
+        setLocation(gps);
+        setPlaceCandidates([]);
+        setPlaceAddress('');
+        void lookupPlace(gps);
       }
 
       const compressed = await compressImageToJpeg(file, 1280, 0.8);
@@ -152,7 +196,7 @@ export function MealScanModal({
       }
       setPhotoBlob(compressed);
       setPhotoPreviewUrl(URL.createObjectURL(compressed));
-      await runAnalysis(compressed, Boolean(exif));
+      await runAnalysis(compressed, Boolean(dateInfo));
     } catch (err) {
       setError(
         err instanceof Error ? err.message : '画像の読み込みに失敗しました。'
@@ -230,6 +274,8 @@ export function MealScanModal({
         items,
         photoUrl: editingRecord?.photoUrl,
         photoPath: editingRecord?.photoPath,
+        placeName: placeName.trim() || undefined,
+        location: location || undefined,
         aiComment: aiComment.trim() || undefined,
         aiConfidence,
         memo: memo.trim() || undefined,
@@ -315,6 +361,19 @@ export function MealScanModal({
               <Clock className="h-4 w-4 shrink-0" />
               <span>
                 撮影日時（EXIF）を反映：{exifDateInfo.date} {exifDateInfo.time}
+              </span>
+            </div>
+          )}
+
+          {location && (
+            <div className="flex items-center gap-2 rounded-2xl bg-sky-500/10 px-3.5 py-2.5 text-sm font-bold text-sky-800">
+              <MapPin className="h-4 w-4 shrink-0" />
+              <span className="min-w-0 truncate">
+                {resolvingPlace
+                  ? '周辺のお店・場所を検索中…'
+                  : placeAddress
+                    ? `撮影場所（EXIF）：${placeAddress}`
+                    : `撮影座標（EXIF）：${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}`}
               </span>
             </div>
           )}
@@ -459,6 +518,48 @@ export function MealScanModal({
           />
         </div>
 
+        {/* 場所・お店名 */}
+        <div className="space-y-2">
+          <label className="flex items-center gap-1.5 text-sm font-extrabold text-slate-600">
+            <MapPin className="h-4 w-4 text-sky-600" />
+            場所・お店（EXIFから自動提案／手入力可）
+          </label>
+          <input
+            type="text"
+            value={placeName}
+            onChange={(e) => setPlaceName(e.target.value)}
+            placeholder="例：自宅、スターバックス、ラーメン屋"
+            className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-base font-bold text-slate-900 focus:border-sky-500 focus:outline-none"
+          />
+          <div className="flex flex-wrap gap-1.5">
+            {placeCandidates.map((cand) => (
+              <button
+                key={cand}
+                type="button"
+                onClick={() => setPlaceName(cand)}
+                className={`rounded-full px-3 py-1 text-xs font-extrabold transition active:scale-95 ${
+                  placeName === cand
+                    ? 'bg-sky-600 text-white'
+                    : 'bg-slate-900/5 text-slate-700 hover:bg-slate-900/10'
+                }`}
+              >
+                {cand}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setPlaceName('自宅')}
+              className={`rounded-full px-3 py-1 text-xs font-extrabold transition active:scale-95 ${
+                placeName === '自宅'
+                  ? 'bg-sky-600 text-white'
+                  : 'bg-slate-900/5 text-slate-700 hover:bg-slate-900/10'
+              }`}
+            >
+              自宅
+            </button>
+          </div>
+        </div>
+
         {/* カロリー & PFC */}
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           <div className="col-span-2 sm:col-span-1">
@@ -592,7 +693,7 @@ export function MealScanModal({
             type="text"
             value={memo}
             onChange={(e) => setMemo(e.target.value)}
-            placeholder="任意メモ（お店・感想など）"
+            placeholder="任意メモ（感想など）"
             className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-base text-slate-900 focus:border-sky-500 focus:outline-none"
           />
         </div>

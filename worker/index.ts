@@ -5,6 +5,8 @@ import {
   handleGeminiAssistant,
   handleGeminiLiveToken,
   handleGeminiMediaAnalyze,
+  handleMealWeeklyReview,
+  handleResolvePlace,
 } from './gemini';
 import { handleInvoiceDriveUpload, type InvoiceDriveEnv } from './invoiceDrive';
 import { handleNotifyRequest } from './notify';
@@ -295,6 +297,14 @@ export default {
 
     if (url.pathname === '/api/analyze-meal' && request.method === 'POST') {
       return withSecurityHeaders(await handleAnalyzeMeal(request, env), true);
+    }
+
+    if (url.pathname === '/api/resolve-place' && request.method === 'POST') {
+      return withSecurityHeaders(await handleResolvePlace(request, env), true);
+    }
+
+    if (url.pathname === '/api/meal-weekly-review' && request.method === 'POST') {
+      return withSecurityHeaders(await handleMealWeeklyReview(request, env), true);
     }
 
     if (url.pathname === '/api/gemini-assistant' && request.method === 'POST') {

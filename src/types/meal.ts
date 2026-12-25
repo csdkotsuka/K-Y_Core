@@ -2,6 +2,13 @@ export type MealPerson = 'kazuhiro' | 'yu';
 
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 
+export type MealTab = 'logs' | 'calendar' | 'charts' | 'review';
+
+export interface MealLocation {
+  lat: number;
+  lng: number;
+}
+
 export interface MealFoodItem {
   name: string;
   amount: string;
@@ -26,6 +33,8 @@ export interface MealLogRecord {
   items: MealFoodItem[];
   photoUrl?: string;
   photoPath?: string;
+  placeName?: string;
+  location?: MealLocation;
   aiComment?: string;
   aiConfidence?: number;
   memo?: string;
@@ -46,6 +55,20 @@ export interface MealAnalysisResult {
   items: MealFoodItem[];
   confidence: number;
   aiComment: string;
+}
+
+export interface PlaceResolveResult {
+  suggestedName: string;
+  address: string;
+  candidates: string[];
+}
+
+export interface WeeklyReviewResult {
+  headline: string;
+  summary: string;
+  goodPoints: string[];
+  improvements: string[];
+  nextWeekTip: string;
 }
 
 export interface DailyNutritionTotals {

@@ -1,38 +1,43 @@
-import { CalendarCheck, Camera, ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  BarChart3,
+  CalendarDays,
+  Camera,
+  Sparkles,
+  Utensils,
+} from 'lucide-react';
 import { GlassBottomBar, type GlassBottomBarItem } from './BottomGlassNav';
+import type { MealTab } from '../types/meal';
 
 interface MealBottomNavProps {
-  isToday: boolean;
-  onPrevDay: () => void;
-  onToday: () => void;
-  onNextDay: () => void;
+  activeTab: MealTab;
+  onSelectTab: (tab: MealTab) => void;
   onOpenScan: () => void;
 }
 
 export function MealBottomNav({
-  isToday,
-  onPrevDay,
-  onToday,
-  onNextDay,
+  activeTab,
+  onSelectTab,
   onOpenScan,
 }: MealBottomNavProps) {
   const items: GlassBottomBarItem[] = [
-    { id: 'prev', label: '前日', icon: ChevronLeft },
-    { id: 'scan', label: '写真で記録', icon: Camera },
-    { id: 'today', label: '今日', icon: CalendarCheck },
-    { id: 'next', label: '翌日', icon: ChevronRight },
+    { id: 'logs', label: '記録', icon: Utensils },
+    { id: 'calendar', label: '月間', icon: CalendarDays },
+    { id: 'scan', label: '撮る', icon: Camera },
+    { id: 'charts', label: '推移', icon: BarChart3 },
+    { id: 'review', label: 'AI講評', icon: Sparkles },
   ];
 
   return (
     <GlassBottomBar
       ariaLabel="食事ログナビゲーション"
       items={items}
-      activeId={isToday ? 'scan' : 'today'}
+      activeId={activeTab}
       onSelect={(id) => {
-        if (id === 'prev') onPrevDay();
-        else if (id === 'scan') onOpenScan();
-        else if (id === 'today') onToday();
-        else if (id === 'next') onNextDay();
+        if (id === 'scan') {
+          onOpenScan();
+        } else {
+          onSelectTab(id as MealTab);
+        }
       }}
     />
   );
