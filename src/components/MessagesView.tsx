@@ -48,6 +48,7 @@ function resolveSenderDisplayName(msg: ChatMessage): string {
 interface MessagesViewProps {
   currentUid: string;
   messages: ChatMessage[];
+  scrollToBottomTrigger?: number;
   onSendMessage: (
     text: string,
     file?: File | null,
@@ -80,6 +81,7 @@ function formatBytes(bytes: number): string {
 export function MessagesView({
   currentUid,
   messages,
+  scrollToBottomTrigger = 0,
   onSendMessage,
   onDeleteMessage,
   onToggleReaction,
@@ -194,6 +196,26 @@ export function MessagesView({
     });
     return () => window.cancelAnimationFrame(id);
   }, [messages.length]);
+
+  useEffect(() => {
+    if (!scrollToBottomTrigger || messages.length === 0) return;
+    const scrollToBottom = () => {
+      bottomRef.current?.scrollIntoView({
+        behavior: 'auto',
+        block: 'end',
+      });
+    };
+    const raf1 = window.requestAnimationFrame(() => {
+      const raf2 = window.requestAnimationFrame(scrollToBottom);
+      rafIds.push(raf2);
+    });
+    const rafIds: number[] = [raf1];
+    const timerId = window.setTimeout(scrollToBottom, 120);
+    return () => {
+      for (const id of rafIds) window.cancelAnimationFrame(id);
+      window.clearTimeout(timerId);
+    };
+  }, [scrollToBottomTrigger, messages.length]);
 
   useEffect(() => {
     if (!currentUid) return;

@@ -317,6 +317,7 @@ export function App() {
   };
 
   const appScrollRef = useRef<HTMLDivElement | null>(null);
+  const [messagesScrollToken, setMessagesScrollToken] = useState(0);
 
   useEffect(() => {
     const el = appScrollRef.current;
@@ -340,8 +341,12 @@ export function App() {
     if (window.location.pathname !== targetPath) {
       window.history.pushState({}, '', targetPath);
     }
-    appScrollRef.current?.scrollTo({ top: 0 });
-    window.scrollTo({ top: 0 });
+    if (mod === 'messages') {
+      setMessagesScrollToken((prev) => prev + 1);
+    } else {
+      appScrollRef.current?.scrollTo({ top: 0 });
+      window.scrollTo({ top: 0 });
+    }
   };
 
   useEffect(() => {
@@ -366,8 +371,12 @@ export function App() {
         if (window.location.pathname !== targetPath) {
           window.history.pushState({}, '', targetPath);
         }
-        appScrollRef.current?.scrollTo({ top: 0 });
-        window.scrollTo({ top: 0 });
+        if (targetMod === 'messages') {
+          setMessagesScrollToken((prev) => prev + 1);
+        } else {
+          appScrollRef.current?.scrollTo({ top: 0 });
+          window.scrollTo({ top: 0 });
+        }
       } catch {
         // ignore invalid URL
       }
@@ -2288,6 +2297,7 @@ export function App() {
           <MessagesView
             currentUid={authUser?.uid || ''}
             messages={messages}
+            scrollToBottomTrigger={messagesScrollToken}
             onSendMessage={handleSendMessage}
             onDeleteMessage={handleDeleteMessage}
             onToggleReaction={handleToggleReaction}
