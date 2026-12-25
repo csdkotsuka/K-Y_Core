@@ -223,20 +223,18 @@ export function FloatingModal({
                   : 'py-4'
               }`}
             >
-              <h2 className="text-xl font-bold text-slate-900">{title}</h2>
+              <h2 className="min-w-0 truncate text-xl font-bold text-slate-900">{title}</h2>
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="閉じる"
-                className={`flex h-11 w-11 items-center justify-center rounded-full bg-slate-900/5 text-slate-700 active:scale-95 ${
-                  fullScreen ? 'mr-12 sm:mr-0' : ''
-                }`}
+                className="mr-12 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-900/5 text-slate-700 active:scale-95 sm:mr-0"
               >
                 <X className="h-6 w-6" />
               </button>
             </div>
           )}
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+          <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 py-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6 sm:pb-[max(1.5rem,env(safe-area-inset-bottom))]">
             {children}
           </div>
           {confirmOverlay}

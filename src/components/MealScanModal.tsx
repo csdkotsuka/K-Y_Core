@@ -313,7 +313,7 @@ export function MealScanModal({
       onClose={onClose}
       title={editingRecord ? '食事ログを編集' : '写真で食事を記録'}
     >
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+      <form onSubmit={(e) => void handleSubmit(e)} className="w-full min-w-0 space-y-4 overflow-x-hidden">
         {/* 写真撮影・選択 */}
         <div className="space-y-3">
           <input
@@ -445,7 +445,7 @@ export function MealScanModal({
 
         {/* 誰の食事？ & 日付 */}
         <div className="grid grid-cols-2 gap-2.5">
-          <div>
+          <div className="min-w-0">
             <label className="mb-1.5 block text-sm font-extrabold text-slate-600">
               だれ
             </label>
@@ -455,7 +455,7 @@ export function MealScanModal({
                   key={p}
                   type="button"
                   onClick={() => setPerson(p)}
-                  className={`rounded-xl py-2.5 text-sm font-extrabold transition ${
+                  className={`min-w-0 truncate rounded-xl px-1 py-2.5 text-sm font-extrabold transition ${
                     person === p
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-500'
@@ -466,7 +466,7 @@ export function MealScanModal({
               ))}
             </div>
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="mb-1.5 block text-sm font-extrabold text-slate-600">
               日付
             </label>
@@ -474,7 +474,7 @@ export function MealScanModal({
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="h-[48px] w-full rounded-2xl border border-slate-200 bg-white px-3 text-base font-bold text-slate-900 focus:border-sky-500 focus:outline-none"
+              className="box-border h-[48px] w-full min-w-0 max-w-full rounded-2xl border border-slate-200 bg-white px-2.5 text-base font-bold text-slate-900 focus:border-sky-500 focus:outline-none"
               required
             />
           </div>
