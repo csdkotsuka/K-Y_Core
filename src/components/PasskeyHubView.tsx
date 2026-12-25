@@ -18,7 +18,6 @@ import {
 } from '../lib/passkeyClient';
 import type { UserAvatarRole } from '../lib/userProfileService';
 import type { MessageNotificationSettings } from '../types/message';
-import { AppQrCodeSection } from './AppQrCodeSection';
 import { ChangelogSection } from './ChangelogSection';
 import { MessageNotificationSettingsSection } from './MessageNotificationSettingsSection';
 
@@ -261,8 +260,6 @@ export function PasskeyHubView({
           </div>
         )}
       </section>
-
-      <AppQrCodeSection />
 
       <ChangelogSection />
     </div>
