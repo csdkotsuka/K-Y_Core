@@ -366,6 +366,7 @@ export function App() {
         const parsed = new URL(rawUrl, window.location.origin);
         if (parsed.origin !== window.location.origin) return;
         const targetMod = getModuleFromPathname(parsed.pathname);
+        setMenuOpen(false);
         setActiveModule(targetMod);
         const targetPath = MODULE_PATHS[targetMod];
         if (window.location.pathname !== targetPath) {
