@@ -214,7 +214,9 @@ export function WelcomeView({
         </div>
 
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          {WELCOME_FEATURES.map((item) => {
+          {WELCOME_FEATURES.filter(
+            (item) => item.id !== 'meals' || userRole === 'kazuhiro'
+          ).map((item) => {
             const Icon = item.icon;
             const badge = moduleBadges[item.id];
             return (

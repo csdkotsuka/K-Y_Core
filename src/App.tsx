@@ -485,6 +485,16 @@ export function App() {
       : 'かずひろ＆ゆうアプリ';
   }, [activeModule]);
 
+  useEffect(() => {
+    if (activeModule === 'meals' && avatarRole !== 'kazuhiro') {
+      setMealScanOpen(false);
+      setActiveModule('welcome');
+      if (window.location.pathname !== '/') {
+        window.history.replaceState({}, '', '/');
+      }
+    }
+  }, [activeModule, avatarRole]);
+
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState<boolean>(!isFirebaseConfigured || !auth);
   const [yuPasskeyVerified, setYuPasskeyVerified] = useState(false);
@@ -2377,7 +2387,7 @@ export function App() {
             onDeleteMessage={handleDeleteMessage}
             onToggleReaction={handleToggleReaction}
           />
-        ) : activeModule === 'meals' ? (
+        ) : activeModule === 'meals' && avatarRole === 'kazuhiro' ? (
           <MealLogView
             activeTab={mealTab}
             onSelectTab={setMealTab}
@@ -2566,7 +2576,7 @@ export function App() {
         />
       )}
 
-      {activeModule === 'meals' && (
+      {activeModule === 'meals' && avatarRole === 'kazuhiro' && (
         <MealBottomNav
           activeTab={mealTab}
           onSelectTab={setMealTab}
@@ -2884,7 +2894,7 @@ export function App() {
 
       {/* 食事写真 AI 栄養分析・記録モーダル */}
       <MealScanModal
-        open={mealScanOpen}
+        open={mealScanOpen && avatarRole === 'kazuhiro'}
         onClose={() => {
           setMealScanOpen(false);
           setEditingMealLog(null);
@@ -3007,7 +3017,9 @@ export function App() {
         variant="drawer"
       >
         <div className="space-y-2">
-          {APP_MODULES.map((mod) => {
+          {APP_MODULES.filter(
+            (mod) => mod.id !== 'meals' || avatarRole === 'kazuhiro'
+          ).map((mod) => {
             const isSelected = activeModule === mod.id;
             const Icon =
               mod.id === 'welcome'
